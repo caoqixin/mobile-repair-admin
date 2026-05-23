@@ -79,7 +79,7 @@ export const Quote = () => {
     },
     meta: {
       // 🔥 核心：通过 Supabase 关联查询，把配件详情拉出来
-      select: "*, inventory_components(*)",
+      select: "*, inventory_components(*, categories(name))",
     },
     queryOptions: {
       enabled: !!selectedModel, // 只有选了型号才发请求
@@ -94,7 +94,7 @@ export const Quote = () => {
     const comp = record.inventory_components;
     if (!comp) return;
 
-    const text = `${comp.name} (${comp.quality}): €${comp.suggested_repair_price}`;
+    const text = `${comp.sku}`;
     navigator.clipboard.writeText(text);
     open?.({
       message: translate("quote.copied"),
@@ -103,7 +103,7 @@ export const Quote = () => {
   };
 
   return (
-    <div style={{ padding: 12, maxWidth: 1000, margin: "0 auto" }}>
+    <div style={{ padding: 12, maxWidth: 1200, margin: "0 auto" }}>
       <Card variant="borderless" className="shadow-sm">
         {/* 顶部极简搜索区 */}
         <div style={{ textAlign: "center", marginBottom: 20 }}>
@@ -164,6 +164,18 @@ export const Quote = () => {
                       {comp?.quality?.toUpperCase()}
                     </Tag>
                   </Space>
+                );
+              }}
+            />
+            {/* 配件分类 */}
+            <Table.Column
+              title={translate("quote.fields.category")}
+              render={(_, record: any) => {
+                const comp = record.inventory_components;
+                return (
+                  <Text strong style={{ fontSize: 16 }}>
+                    {comp?.categories.name}
+                  </Text>
                 );
               }}
             />

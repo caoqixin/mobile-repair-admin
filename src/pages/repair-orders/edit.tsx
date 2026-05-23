@@ -63,10 +63,24 @@ export const RepairOrderEdit = () => {
   // 2. Select 数据 (配件)
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
     resource: "inventory_components",
-    optionLabel: "name",
+    optionLabel: (item) => `${item.sku} --- ${item.name}`,
     optionValue: "id",
-
-    onSearch: (value) => [{ field: "name", operator: "contains", value }],
+    onSearch: (value) => [
+      {
+        operator: "or",
+        value: [
+          { field: "name", operator: "contains", value },
+          { field: "sku", operator: "contains", value },
+        ],
+      },
+    ],
+    filters: [
+      {
+        field: "stock_quantity",
+        operator: "gt",
+        value: 0,
+      },
+    ],
   });
 
   // 3. 回显数据处理
@@ -76,7 +90,7 @@ export const RepairOrderEdit = () => {
       const formattedParts = record.repair_order_parts?.map((p: any) => ({
         component_id: {
           value: p.component_id,
-          label: p.inventory_components?.name, // 回显名称
+          label: `${p.inventory_components?.sku} --- ${p.inventory_components?.name}`, // 回显名称
         },
         quantity: p.quantity,
         unit_price: p.unit_price,

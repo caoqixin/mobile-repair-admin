@@ -39,6 +39,7 @@ export const Header: React.FC<RefineThemedLayoutHeaderProps> = ({
     alignItems: "center",
     padding: "0px 24px",
     height: "64px",
+    borderBottom: "1px solid #c1c1c1",
   };
 
   if (sticky) {

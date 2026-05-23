@@ -5,7 +5,7 @@ import { ThemedSider as DefaultSider } from "./sider";
 import { Grid, Layout as AntdLayout } from "antd";
 import type { RefineThemedLayoutProps } from "@refinedev/antd";
 import { useTranslation } from "react-i18next";
-import { useParsed, useResourceParams } from "@refinedev/core";
+import { useResourceParams } from "@refinedev/core";
 import { customTitleHandler } from "../../lib/customTitleHandler";
 
 export const ThemedLayout: React.FC<RefineThemedLayoutProps> = ({
@@ -25,7 +25,6 @@ export const ThemedLayout: React.FC<RefineThemedLayoutProps> = ({
   const hasSider = !!SiderToRender({ Title });
   const { i18n } = useTranslation();
   const { resource, action, id } = useResourceParams(); // 获取当前资源和动作
-  const { params } = useParsed();
 
   useEffect(() => {
     // 当语言切换时，手动重新计算并设置标题

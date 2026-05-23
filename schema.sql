@@ -1085,7 +1085,7 @@ create policy "Staff manage repair_parts" on repair_order_parts for all using (g
 create policy "Staff manage sales" on sales_orders for all using (get_my_role() in ('technician', 'front_desk'));
 create policy "Staff manage sales_items" on sales_order_items for all using (get_my_role() in ('technician', 'front_desk'));
 create policy "Staff manage transactions" on transactions for all using (get_my_role() in ('technician', 'front_desk'));
-create policy "Staff read brands" on brands for select using (get_my_role() in ('technician', 'front_desk'));
+create policy "Staff read brands" on brands for select using (get_my_role() in ('technician', 'front_desk', 'partner'));
 create policy "Staff read models" on models for select using (get_my_role() in ('technician', 'front_desk'));
 create policy "Staff read categories" on categories for select using (get_my_role() in ('technician', 'front_desk'));
 create policy "Staff read faults" on faults for select using (get_my_role() in ('technician', 'front_desk'));
@@ -1094,6 +1094,10 @@ create policy "Staff read suppliers" on suppliers for select using (get_my_role(
 
 -- 查看自己的profile
 create policy "Staff read profiles" on profiles for select using (get_my_role() in ('technician', 'front_desk', 'partner'));
+
+-- partner
+create policy "Partner read inventory" on inventory_components for select using (get_my_role() = 'partner');
+create policy "Partner read compatibility" on component_compatibility for select using (get_my_role() = 'partner');
 
 
 

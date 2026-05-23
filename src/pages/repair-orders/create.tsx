@@ -254,9 +254,24 @@ export const RepairOrderCreate = () => {
 
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
     resource: "inventory_components",
-    optionLabel: "name",
+    optionLabel: (item) => `${item.sku} --- ${item.name}`,
     optionValue: "id",
-    onSearch: (value) => [{ field: "name", operator: "contains", value }],
+    onSearch: (value) => [
+      {
+        operator: "or",
+        value: [
+          { field: "name", operator: "contains", value },
+          { field: "sku", operator: "contains", value },
+        ],
+      },
+    ],
+    filters: [
+      {
+        field: "stock_quantity",
+        operator: "gt",
+        value: 0,
+      },
+    ],
     queryOptions: {
       enabled: current === 2,
     },
@@ -419,7 +434,7 @@ export const RepairOrderCreate = () => {
             <Form.Item
               label={translate("repair_orders.form.price.status")}
               name="status"
-              initialValue="pending_check"
+              initialValue="approved"
               rules={[{ required: true }]}
             >
               <Select

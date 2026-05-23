@@ -644,9 +644,10 @@
     "placeholder": "输入型号搜索 (例如: iPhone 13...)",
     "pendingSearch": "等待输入型号...",
     "emptyResult": "该机型暂无匹配配件数据",
-    "copied": "报价已复制",
+    "copied": "SKU已复制",
     "fields": {
       "name": "配件名称",
+      "category": "配件分类",
       "quantity": "库存",
       "retail_price": "零售价",
       "collabor_price": "同行价",

@@ -190,6 +190,7 @@ export const ThemedSider: React.FC<RefineThemedLayoutSiderProps> = ({
           border: "none",
           overflow: "auto",
           height: "calc(100% - 72px)",
+          width: "100%",
         }}
         onClick={() => {
           setMobileSiderOpen(false);
@@ -212,34 +213,29 @@ export const ThemedSider: React.FC<RefineThemedLayoutSiderProps> = ({
           styles={{
             body: {
               padding: 0,
+              height: "100vh",
+              display: "flex",
+              flexDirection: "column",
+              backgroundColor: token.colorBgContainer,
+              borderRight: `1px solid ${token.colorBgElevated}`,
+              overflowX: "hidden",
             },
           }}
           maskClosable={true}
         >
-          <Layout>
-            <Layout.Sider
-              style={{
-                height: "100vh",
-                backgroundColor: token.colorBgContainer,
-                borderRight: `1px solid ${token.colorBgElevated}`,
-              }}
-            >
-              <div
-                style={{
-                  width: `${SIDER_WIDTH}px`,
-                  padding: "0 16px",
-                  display: "flex",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  height: "64px",
-                  backgroundColor: token.colorBgElevated,
-                }}
-              >
-                <RenderToTitle collapsed={false} />
-              </div>
-              {renderMenu()}
-            </Layout.Sider>
-          </Layout>
+          <div
+            style={{
+              width: `${SIDER_WIDTH}px`,
+              display: "flex",
+              justifyContent: "flex-start",
+              alignItems: "center",
+              height: "64px",
+              backgroundColor: token.colorBgElevated,
+            }}
+          >
+            <RenderToTitle collapsed={false} />
+          </div>
+          <div style={{ flex: 1, overflowY: "auto" }}>{renderMenu()}</div>
         </Drawer>
         <Button
           style={drawerButtonStyles}
@@ -314,7 +310,7 @@ export const ThemedSider: React.FC<RefineThemedLayoutSiderProps> = ({
         <div
           style={{
             width: siderCollapsed ? `${COLLAPSED_WIDTH}px` : `${SIDER_WIDTH}px`,
-            padding: siderCollapsed ? "0" : "0 16px",
+            padding: "0",
             display: "flex",
             justifyContent: siderCollapsed ? "center" : "flex-start",
             alignItems: "center",

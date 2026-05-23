@@ -641,9 +641,10 @@
     "placeholder": "Cerca modello (es: iPhone 13...)",
     "pendingSearch": "In attesa di modello...",
     "emptyResult": "Nessun ricambio trovato per questo modello",
-    "copied": "Preventivo copiato",
+    "copied": "SKU copiato",
     "fields": {
       "name": "Componente",
+      "category": "Categoria",
       "quantity": "Stock",
       "retail_price": "Privato",
       "collabor_price": "Partner",

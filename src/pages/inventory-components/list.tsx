@@ -117,6 +117,7 @@ export const InventoryComponentsList = () => {
                   prefix={<SearchOutlined />}
                   allowClear
                   onClear={searchFormProps.form?.submit}
+                  onPressEnter={searchFormProps.form?.submit}
                 />
               </Form.Item>
             </Col>

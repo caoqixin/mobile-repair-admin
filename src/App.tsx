@@ -341,7 +341,7 @@ function App() {
                       Header={Header}
                       Sider={(props) => <ThemedSider {...props} fixed />}
                       Title={(props) => (
-                        <ThemedTitle {...props} text="Luna Tech" />
+                        <ThemedTitle {...props} text="Luna Tech" icon="LT" />
                       )}
                     >
                       <CanAccess fallback={<AccessDenied />}>
