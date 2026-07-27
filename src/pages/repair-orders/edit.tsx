@@ -31,7 +31,7 @@ export const RepairOrderEdit = () => {
     useForm({
       meta: {
         select:
-          "*, repair_order_parts(*, inventory_components(name, suggested_repair_price))",
+          "*, repair_order_parts(*, inventory_components(name, suggested_repair_price, sku))",
       },
     });
 

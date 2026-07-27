@@ -1098,6 +1098,7 @@ create policy "Staff read profiles" on profiles for select using (get_my_role() 
 -- partner
 create policy "Partner read inventory" on inventory_components for select using (get_my_role() = 'partner');
 create policy "Partner read compatibility" on component_compatibility for select using (get_my_role() = 'partner');
+create policy "Partner read category" on categories for select using (get_my_role() = 'partner');
 
 
 
