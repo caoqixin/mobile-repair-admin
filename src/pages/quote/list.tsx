@@ -20,19 +20,27 @@ import {
 } from "@ant-design/icons";
 import { useNotification, useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
+import { useAuthStore } from "../../stores/authStore";
 
 const { Title, Text } = Typography;
 
+/**
+ * 报价页（A09）。
+ *
+ * - 合作商：只能读 `partner_inventory_view`（名称/质量/是否有货/伙伴价/品牌机型），
+ *   看不到成本、精确库存与内部维修报价（数据库已同步收紧）；
+ * - 员工/管理员：沿用配件档案，额外显示建议维修价与精确库存。
+ */
 export const Quote = () => {
   const translate = useTranslate();
   const { open } = useNotification();
-  // --- 状态管理 ---
-  const [selectedModel, setSelectedModel] = useState<number | null>(null);
+  const role = useAuthStore((state) => state.user?.role);
+  const isPartner = role === "partner";
 
+  const [selectedModel, setSelectedModel] = useState<number | null>(null);
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
 
-  // --- 1. 模型搜索 (Select) ---
-  // 直接搜索 models 表
+  // --- 1. 机型搜索 (Select)：伙伴与员工都可读 models（RLS 允许） ---
   const { selectProps: modelSelectProps } = useSelect({
     resource: "models",
     optionLabel: "name",
@@ -47,40 +55,46 @@ export const Quote = () => {
             value,
           },
         ];
-      } else {
-        setIsSearchEnabled(false); // 关闭请求
-        return [];
       }
+      setIsSearchEnabled(false); // 关闭请求
+      return [];
     },
     queryOptions: {
       enabled: isSearchEnabled, // false 时完全不发网络请求
     },
   });
 
-  // --- 2. 获取报价列表 (Table) ---
-  // 策略：查询中间表 component_compatibility
-  // 筛选：model_id = 选中的型号
-  // 关联：展开 inventory_components 获取配件详情
+  // --- 2. 报价列表 ---
+  // 伙伴：伙伴视图（不含成本/精确库存）；员工：配件档案联表查询
   const {
     tableProps,
     tableQuery: { isLoading },
   } = useTable({
-    resource: "component_compatibility",
+    resource: isPartner ? "partner_inventory_view" : "component_compatibility",
     syncWithLocation: false,
     pagination: { mode: "off" }, // 报价列表不分页
     filters: {
-      permanent: [
-        {
-          field: "model_id",
-          operator: "eq",
-          value: selectedModel || -1, // 未选中时传无效ID避免查出数据
+      permanent: isPartner
+        ? [
+            {
+              field: "model_id",
+              operator: "eq",
+              value: selectedModel || -1,
+            },
+          ]
+        : [
+            {
+              field: "model_id",
+              operator: "eq",
+              value: selectedModel || -1, // 未选中时传无效ID避免查出数据
+            },
+          ],
+    },
+    meta: isPartner
+      ? undefined
+      : {
+          select: "*, inventory_components(*, categories(name))",
         },
-      ],
-    },
-    meta: {
-      // 🔥 核心：通过 Supabase 关联查询，把配件详情拉出来
-      select: "*, inventory_components(*, categories(name))",
-    },
     queryOptions: {
       enabled: !!selectedModel, // 只有选了型号才发请求
     },
@@ -88,19 +102,37 @@ export const Quote = () => {
 
   // --- 交互逻辑 ---
 
-  // 复制报价文本
-  const handleCopyQuote = (record: any) => {
-    // 注意：数据层级变了，配件信息在 record.inventory_components 里
-    const comp = record.inventory_components;
-    if (!comp) return;
+  // 复制报价文本（等待剪贴板结果，失败时明确报错）
+  const handleCopyQuote = async (record: any) => {
+    const text = isPartner
+      ? [
+          record.component_name,
+          record.brand_name,
+          record.model_name,
+          typeof record.price === "number" ? formatCurrency(record.price) : "",
+        ]
+          .filter(Boolean)
+          .join(" | ")
+      : `${record.inventory_components?.sku ?? ""}`;
 
-    const text = `${comp.sku}`;
-    navigator.clipboard.writeText(text);
-    open?.({
-      message: translate("quote.copied"),
-      type: "success",
-    });
+    if (!text) return;
+
+    try {
+      await navigator.clipboard.writeText(text);
+      open?.({
+        message: translate("quote.copied"),
+        type: "success",
+      });
+    } catch {
+      open?.({
+        message: translate("quote.copyFailed"),
+        type: "error",
+      });
+    }
   };
+
+  const recordName = (record: any) =>
+    isPartner ? record.component_name : record.inventory_components?.name;
 
   return (
     <div style={{ padding: 12, maxWidth: 1200, margin: "0 auto" }}>
@@ -117,6 +149,7 @@ export const Quote = () => {
         <div style={{ maxWidth: 500, margin: "0 auto 32px" }}>
           <Select
             {...modelSelectProps}
+            data-testid="quote-model"
             showSearch
             placeholder={translate("quote.placeholder")}
             size="large"
@@ -139,7 +172,9 @@ export const Quote = () => {
         ) : (
           <Table
             {...tableProps}
-            rowKey="id"
+            rowKey={(record: any) =>
+              isPartner ? record.component_id : record.id
+            }
             pagination={false}
             size="middle"
             loading={isLoading}
@@ -148,52 +183,63 @@ export const Quote = () => {
             {/* 配件名称 */}
             <Table.Column
               title={translate("quote.fields.name")}
-              render={(_, record: any) => {
-                const comp = record.inventory_components;
-                return (
-                  <Space direction="vertical" size={0}>
-                    <Text strong style={{ fontSize: 16 }}>
-                      {comp?.name}
-                    </Text>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {comp?.sku}
-                    </Text>
-                    <Tag
-                      color={comp?.quality === "originale" ? "gold" : "blue"}
-                    >
-                      {comp?.quality?.toUpperCase()}
-                    </Tag>
-                  </Space>
-                );
-              }}
-            />
-            {/* 配件分类 */}
-            <Table.Column
-              title={translate("quote.fields.category")}
-              render={(_, record: any) => {
-                const comp = record.inventory_components;
-                return (
+              render={(_, record: any) => (
+                <Space direction="vertical" size={0}>
                   <Text strong style={{ fontSize: 16 }}>
-                    {comp?.categories.name}
+                    {recordName(record)}
                   </Text>
-                );
-              }}
+                  {!isPartner && (
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {record.inventory_components?.sku}
+                    </Text>
+                  )}
+                  <Tag
+                    color={
+                      (isPartner ? record.quality : record.inventory_components?.quality) ===
+                      "originale"
+                        ? "gold"
+                        : "blue"
+                    }
+                  >
+                    {(
+                      isPartner
+                        ? record.quality
+                        : record.inventory_components?.quality
+                    )?.toUpperCase()}
+                  </Tag>
+                </Space>
+              )}
             />
+            {/* 配件分类（仅员工可见） */}
+            {!isPartner && (
+              <Table.Column
+                title={translate("quote.fields.category")}
+                render={(_, record: any) => (
+                  <Text strong style={{ fontSize: 16 }}>
+                    {record.inventory_components?.categories?.name}
+                  </Text>
+                )}
+              />
+            )}
 
-            {/* 库存状态 */}
+            {/* 库存状态：伙伴只看到“是否有货” */}
             <Table.Column
               title={translate("quote.fields.quantity")}
               align="center"
-              width={100}
+              width={110}
               render={(_, record: any) => {
-                const stock = record.inventory_components?.stock_quantity || 0;
-                return stock > 0 ? (
+                const inStock = isPartner
+                  ? record.in_stock === true
+                  : (record.inventory_components?.stock_quantity || 0) > 0;
+                return inStock ? (
                   <Tag
                     color="success"
                     style={{ width: "100%", textAlign: "center" }}
                   >
-                    <CheckCircleOutlined /> {translate("quote.fields.inStock")}(
-                    {stock})
+                    <CheckCircleOutlined />{" "}
+                    {translate("quote.fields.inStock")}
+                    {!isPartner &&
+                      `(${record.inventory_components?.stock_quantity})`}
                   </Tag>
                 ) : (
                   <Tag
@@ -206,28 +252,40 @@ export const Quote = () => {
               }}
             />
 
-            {/* 维修报价 (重点) */}
-            <Table.Column
-              title={translate("quote.fields.retail_price")}
-              align="right"
-              render={(_, record: any) => (
-                <Text strong style={{ fontSize: 20, color: "#3f8600" }}>
-                  {formatCurrency(
-                    record.inventory_components?.suggested_repair_price,
-                  )}
-                </Text>
-              )}
-            />
+            {/* 维修报价（内部价格，仅员工可见） */}
+            {!isPartner && (
+              <Table.Column
+                title={translate("quote.fields.retail_price")}
+                align="right"
+                render={(_, record: any) => (
+                  <Text strong style={{ fontSize: 20, color: "#3f8600" }}>
+                    {formatCurrency(
+                      record.inventory_components?.suggested_repair_price,
+                    )}
+                  </Text>
+                )}
+              />
+            )}
 
-            {/* 同行价 (隐蔽) */}
+            {/* 同行价 */}
             <Table.Column
               title={translate("quote.fields.collabor_price")}
               align="right"
               responsive={["sm"]}
               render={(_, record: any) => (
-                <Text type="secondary" style={{ fontSize: 13 }}>
+                <Text
+                  strong={isPartner}
+                  type={isPartner ? undefined : "secondary"}
+                  style={
+                    isPartner
+                      ? { fontSize: 18, color: "#3f8600" }
+                      : { fontSize: 13 }
+                  }
+                >
                   {formatCurrency(
-                    record.inventory_components?.partner_repair_price,
+                    isPartner
+                      ? record.price
+                      : record.inventory_components?.partner_repair_price,
                   )}
                 </Text>
               )}
@@ -239,7 +297,7 @@ export const Quote = () => {
               align="center"
               width={80}
               render={(_, record: any) => (
-                <Tooltip title="复制报价">
+                <Tooltip title={translate("quote.copied")}>
                   <Button
                     type="dashed"
                     shape="circle"

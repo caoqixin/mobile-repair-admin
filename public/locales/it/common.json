@@ -240,7 +240,7 @@
     }
   },
   "dashboard": {
-    "yearly_income": "Entrate totali {{year}}",
+    "yearly_income": "Entrate confermate {{year}}",
     "last_year": "Vedi anni precedenti",
     "yearly_repair": "Volume riparazioni {{year}}",
     "count": "ord.",
@@ -277,11 +277,31 @@
       }
     },
     "chart": {
-      "income": "Trend Entrate {{year}}",
+      "income": "Trend entrate confermate {{year}}",
       "status": "Distribuzione Stati Ordine",
       "buttons": {
         "last_year": "Dati anni passati"
       }
+    }
+  ,
+    "status": {
+      "pending": "Da diagnosticare/preventivo",
+      "approved": "Approvato",
+      "in_progress": "In riparazione/attesa ricambi",
+      "completed": "Completato da ritirare",
+      "delivered": "Consegnato",
+      "cancelled": "Annullato"
+    },
+    "overview": {
+      "title": "Panoramica gestionale (flussi confermati)",
+      "repair_income": "Ricavi riparazioni (anno)",
+      "retail_income": "Ricavi retail (anno)",
+      "manual_income": "Entrate manuali (anno)",
+      "pending_pickup": "Ordini completati da ritirare",
+      "pending_pickup_suffix": "/ {{count}} ordini",
+      "inventory_value": "Valore magazzino",
+      "year_expense": "Uscite (anno)",
+      "unknown_cost": "{{parts}} righe riparazione e {{sales}} righe retail senza costo storico: margine non calcolabile"
     }
   },
   "table": {
@@ -499,6 +519,18 @@
     "text": {
       "sold_out": "Scorta limitata"
     }
+  ,
+    "compat": {
+      "title": "Modelli compatibili",
+      "empty": "Nessun modello",
+      "count": "{{count}} modelli"
+    },
+    "message": {
+      "saved": "Ricambio salvato",
+      "deleted": "Ricambio eliminato",
+      "delete_confirm": "Eliminare questo ricambio? L'operazione è irreversibile.",
+      "delete_referenced": "Ricambio usato in documenti storici: eliminazione non consentita"
+    }
   },
   "inventory_items": {
     "fields": {
@@ -643,6 +675,7 @@
     "pendingSearch": "In attesa di modello...",
     "emptyResult": "Nessun ricambio trovato per questo modello",
     "copied": "SKU copiato",
+    "copyFailed": "Copia non riuscita, selezionare il testo manualmente",
     "fields": {
       "name": "Componente",
       "category": "Categoria",
@@ -713,7 +746,10 @@
         "price": "Prezzo",
         "quantity": "Qtà",
         "add": "Aggiungi Ricambio"
-      },
+      ,
+          "depositMin": "L'acconto non puo essere negativo",
+          "depositMax": "Acconto superiore al prezzo totale"
+        },
       "check": {
         "unkownComponent": "Ricambio sconosciuto",
         "no": "Nessuno",
@@ -789,7 +825,10 @@
         "payment_method": "Pagamento",
         "total_price": "Prezzo Riparazione",
         "deposit": "Acconto",
-        "rest": "Saldo da pagare"
+        "rest": "Saldo da pagare",
+        "warranty": "Garanzia",
+        "source_warranty": "Garanzia di origine (rientro)",
+        "own_warranty": "Garanzia di questo ordine"
       }
     },
     "message": {
@@ -797,6 +836,23 @@
       "created": "Riparazione salvata",
       "model": "Modello creato",
       "fault": "Guasto creato"
+    }
+  ,
+    "cancel": {
+      "button": "Annulla ordine",
+      "title": "Annullare questo ordine di riparazione?",
+      "description": "L'annullamento prima del completamento non modifica magazzino ne ricavi; se completato usare lo storno.",
+      "success": "Ordine annullato",
+      "reason": "Riparazione annullata dal cliente"
+    },
+    "void": {
+      "button": "Storna",
+      "title": "Storno di un ordine completato",
+      "description": "Viene creato un movimento di magazzino inverso rispetto al completamento e l'ordine passa ad annullato; i record originali non vengono modificati.",
+      "reason": "Motivo dello storno",
+      "reasonPlaceholder": "Es. ordine completato per errore",
+      "reasonRequired": "Inserire il motivo dello storno",
+      "success": "Ordine stornato"
     }
   },
   "sales_orders": {
@@ -953,6 +1009,22 @@
       "category": "Scegli o inserisci...",
       "description": "Dettagli (es: Bolletta Luce Gennaio)"
     }
+  ,
+    "categories": {
+      "repair_service": "Riparazioni",
+      "retail_sales": "Vendite Retail",
+      "rent": "Affitto",
+      "salary": "Stipendi",
+      "utilities": "Utenze",
+      "purchase": "Acquisti",
+      "refund": "Rimborsi",
+      "other": "Altro"
+    },
+    "sources": {
+      "repair_income": "Riparazioni",
+      "sales_income": "Retail",
+      "manual": "Manuale"
+    }
   },
   "warranty": {
     "titles": {
@@ -971,13 +1043,21 @@
       "customer": "Cliente",
       "status": "Stato",
       "duration": "Durata",
-      "claim": "Storico Interventi"
+      "claim": "Storico Interventi",
+      "return_order": "Ordine Rientro",
+      "return_created": "Data creazione",
+      "return_delivered": "Data consegna"
     },
     "text": {
       "count": "volte",
       "until": "Valida fino al",
       "print": "Stampa Certificato",
-      "description": "[Rientro Garanzia] Intervento n. {{count}}. Rif. Orig: {{id}}"
+      "description": "[Rientro Garanzia] Intervento n. {{count}}. Rif. Orig: {{id}}",
+      "days_left": "{{count}} giorni rimanenti",
+      "days_over": "Scaduta da {{count}} giorni",
+      "void_notice": "Garanzia annullata: non è più possibile aprire un rientro.",
+      "expired_notice": "Garanzia scaduta: non è più possibile aprire un rientro.",
+      "void_reason": "Motivo annullamento"
     },
     "confirm": {
       "title": "Confermare rientro in garanzia?",
@@ -985,6 +1065,15 @@
       "okText": "Crea",
       "cancelText": "Annulla",
       "confirmText": "Accetta"
+    },
+    "void": {
+      "button": "Annulla garanzia",
+      "title": "Annulla garanzia {{id}}",
+      "reason": "Motivo annullamento",
+      "reasonPlaceholder": "Es. ordine inserito per errore, cliente rimborsato",
+      "required": "Inserire il motivo dell'annullamento",
+      "confirm": "Dopo l'annullamento non sarà più possibile aprire un rientro. L'operazione viene registrata nell'audit.",
+      "success": "Garanzia annullata"
     },
     "message": {
       "success": "Ordine di rientro creato",

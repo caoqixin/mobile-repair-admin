@@ -9,6 +9,7 @@ import {
   MongoAbility,
 } from "@casl/ability";
 import { useAuthStore } from "../stores/authStore";
+
 // ===  定义类型 ===
 // Refine 的标准操作 + 自定义操作
 type Action =
@@ -18,6 +19,7 @@ type Action =
   | "edit"
   | "delete"
   | "clone"
+  | "void"
   | "manage";
 // 你的资源名称 (可以是字符串)
 type Subject = string | "all";
@@ -25,29 +27,50 @@ type Subject = string | "all";
 // 定义 CASL Ability 类型
 type AppAbility = MongoAbility<[Action, Subject]>;
 
-// 1. 定义 Staff (技师/前台) 的通用权限集
+/**
+ * 员工（technician / front_desk）权限矩阵。
+ *
+ * 与数据库对齐（第四阶段 4.4 + P4 收口）：
+ * - 不再有 delete：删除维修/客户/配件等由管理员或受控 RPC 处理；
+ * - warranties 只读：作废走管理员 RPC（action: void）；
+ * - transactions 只读：手工收支（create）仅管理员；
+ * - 改价、盘亏、冲销由服务端 RPC 校验，前端只隐藏入口。
+ */
 const STAFF_PERMISSIONS: Record<string, Action[]> = {
-  // === 业务操作 (SQL: FOR ALL) ===
-  repair_orders: ["list", "show", "create", "edit", "delete"],
+  // === 业务操作 ===
+  repair_orders: ["list", "show", "create", "edit"],
   customers: ["list", "show", "create", "edit"],
   inventory_components: ["list", "show", "create", "edit"],
   inventory_items: ["list", "show", "create", "edit"],
   purchase_orders: ["list", "show", "create", "edit"],
   stock_entries: ["list", "show", "create"],
   sales_orders: ["list", "show", "create"],
-  warranties: ["list", "show", "create", "edit"],
+  warranties: ["list", "show"],
+  suppliers: ["list", "show"],
 
-  // === 基础数据 (SQL: FOR SELECT) ===
-  // 只能看，不能改
+  // === 财务：只读 ===
+  transactions: ["list", "show"],
+
+  // === 基础数据（只读） ===
   device_models: ["list", "show"],
   categories: ["list", "show"],
   faults: ["list", "show"],
 
   inventory: ["list"],
   settings: ["list"],
+  dashboard: ["list"],
 
   quote: ["list"],
 };
+
+/** 管理员以外的角色都不能执行这些动作（供页面/测试引用）。 */
+export const ADMIN_ONLY_ACTIONS: Array<{ resource: string; action: Action }> = [
+  { resource: "transactions", action: "create" },
+  { resource: "warranties", action: "void" },
+  { resource: "repair_orders", action: "void" },
+  { resource: "inventory_components", action: "delete" },
+  { resource: "inventory_items", action: "delete" },
+];
 
 // === 创建权限工厂函数 ===
 // 导出以便在单元测试中直接校验角色矩阵，不需要渲染 React。
@@ -64,13 +87,12 @@ export const defineAbilitiesFor = (role: string): AppAbility => {
     case "front_desk":
       // 遍历配置对象，动态注册规则
       Object.entries(STAFF_PERMISSIONS).forEach(([resource, actions]) => {
-        // CASL 的 can 接受数组作为第一个参数: can(['create', 'read'], 'Post')
         can(actions, resource);
       });
       break;
 
     case "partner":
-      // 合作伙伴只能看 quote
+      // 合作伙伴只能看报价（机型/品牌读取由数据库 RLS 与伙伴视图限制）
       can("list", "quote");
       break;
 

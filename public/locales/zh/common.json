@@ -240,12 +240,12 @@
   },
 
   "dashboard": {
-    "yearly_income": "{{year}} 年度总收入",
+    "yearly_income": "{{year}} 已确认收入",
     "last_year": "点击查看往年",
     "yearly_repair": "{{year}} 年度维修量",
     "count": "单",
     "repair_count": "维修次数",
-    "monthly": "{{month}}月 收入/单量",
+    "monthly": "{{month}}月 已确认收入",
     "monthly_suffix": " / {{count}}单",
     "year_statistic": "查看本年趋势",
     "top": "热门机型 Top 5",
@@ -277,11 +277,31 @@
       }
     },
     "chart": {
-      "income": "{{year}}年 营收趋势",
+      "income": "{{year}}年 已确认收入趋势",
       "status": "订单状态分布",
       "buttons": {
         "last_year": "查看往年数据"
       }
+    }
+  ,
+    "status": {
+      "pending": "待检测/待报价",
+      "approved": "已批准待维修",
+      "in_progress": "维修中/等配件",
+      "completed": "已完成待取机",
+      "delivered": "已交付",
+      "cancelled": "已取消"
+    },
+    "overview": {
+      "title": "经营概览（已确认流水口径）",
+      "repair_income": "本年维修收入",
+      "retail_income": "本年零售收入",
+      "manual_income": "本年手工收入",
+      "pending_pickup": "待取机订单额",
+      "pending_pickup_suffix": "/ {{count}} 单",
+      "inventory_value": "库存估值",
+      "year_expense": "本年支出",
+      "unknown_cost": "{{parts}} 条维修明细、{{sales}} 条零售明细缺少成本快照，毛利无法计算"
     }
   },
   "table": {
@@ -339,7 +359,8 @@
     "repair_orders": {
       "placeholder": "搜索单号 / IMEI / 客户名...",
       "submitButton": "查询"
-    },
+    
+  },
     "stock_entries": {
       "placeholder": "搜索单号 (如 PO-2026...)",
       "submitButton": "查询"
@@ -502,6 +523,18 @@
     "text": {
       "sold_out": "库存紧张"
     }
+  ,
+    "compat": {
+      "title": "兼容机型",
+      "empty": "未关联机型",
+      "count": "{{count}} 个机型"
+    },
+    "message": {
+      "saved": "配件已保存",
+      "deleted": "配件已删除",
+      "delete_confirm": "确认删除该配件？删除后不可恢复。",
+      "delete_referenced": "该配件已被历史单据引用，不能删除"
+    }
   },
   "inventory_items": {
     "fields": {
@@ -647,6 +680,7 @@
     "pendingSearch": "等待输入型号...",
     "emptyResult": "该机型暂无匹配配件数据",
     "copied": "SKU已复制",
+    "copyFailed": "复制失败，请手动选中文本",
     "fields": {
       "name": "配件名称",
       "category": "配件分类",
@@ -717,7 +751,10 @@
         "price": "单价",
         "quantity": "数量",
         "add": "添加配件"
-      },
+      ,
+          "depositMin": "定金不能为负数",
+          "depositMax": "定金不能高于总价"
+        },
       "check": {
         "unkownComponent": "未知配件",
         "no": "无",
@@ -793,7 +830,10 @@
         "payment_method": "支付方式",
         "total_price": "维修费用",
         "deposit": "已付定金",
-        "rest": "应收尾款"
+        "rest": "应收尾款",
+        "warranty": "保修信息",
+        "source_warranty": "来源保修（返修单）",
+        "own_warranty": "本单保修"
       }
     },
     "message": {
@@ -801,6 +841,23 @@
       "customer": "客户创建成功并已选中",
       "model": "型号创建成功",
       "fault": "故障类型创建成功"
+    }
+  ,
+    "cancel": {
+      "button": "取消工单",
+      "title": "确认取消该维修工单？",
+      "description": "未完成的工单取消不会产生库存或收入变化；已完成需使用冲销。",
+      "success": "工单已取消",
+      "reason": "顾客取消维修"
+    },
+    "void": {
+      "button": "冲销",
+      "title": "冲销已完成的维修工单",
+      "description": "会按原完成流水生成反向库存流水，并将工单置为已取消，不修改原记录。",
+      "reason": "冲销原因",
+      "reasonPlaceholder": "例如：修错机型，需重新开单",
+      "reasonRequired": "请填写冲销原因",
+      "success": "工单已冲销"
     }
   },
   "sales_orders": {
@@ -958,6 +1015,22 @@
       "category": "选择或输入类别",
       "description": "备注详, 例如: 1月份电费"
     }
+  ,
+    "categories": {
+      "repair_service": "维修服务收入",
+      "retail_sales": "零售销售收入",
+      "rent": "房租",
+      "salary": "员工工资",
+      "utilities": "水电网费",
+      "purchase": "采购",
+      "refund": "退款",
+      "other": "其他"
+    },
+    "sources": {
+      "repair_income": "维修",
+      "sales_income": "零售",
+      "manual": "手工"
+    }
   },
   "warranty": {
     "titles": {
@@ -976,13 +1049,21 @@
       "customer": "客户",
       "status": "保修状态",
       "duration": "保修期限",
-      "claim": "售后记录"
+      "claim": "售后记录",
+      "return_order": "返修单号",
+      "return_created": "创建时间",
+      "return_delivered": "交付时间"
     },
     "text": {
       "count": "次",
       "until": "有效期至",
       "print": "打印证书",
-      "description": "[保修返修] 第 {{count}} 次报修。关联原单号: {{id}}"
+      "description": "[保修返修] 第 {{count}} 次报修。关联原单号: {{id}}",
+      "days_left": "剩余 {{count}} 天",
+      "days_over": "已超期 {{count}} 天",
+      "void_notice": "该保修已作废，不能再发起返修。",
+      "expired_notice": "该保修已过期，不能再发起返修。",
+      "void_reason": "作废原因"
     },
     "confirm": {
       "title": "确认返修?",
@@ -990,6 +1071,15 @@
       "okText": "创建",
       "cancelText": "取消",
       "confirmText": "返修"
+    },
+    "void": {
+      "button": "作废保修",
+      "title": "作废保修 {{id}}",
+      "reason": "作废原因",
+      "reasonPlaceholder": "例如：工单录入错误，客户已退款",
+      "required": "请填写作废原因",
+      "confirm": "作废后该保修不能再发起返修，操作会写入审计记录。",
+      "success": "保修已作废"
     },
     "message": {
       "success": "返修单创建成功",

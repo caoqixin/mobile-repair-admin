@@ -25,6 +25,7 @@ import { IInventoryComponent } from "../../interface";
 // 假设您的常量定义在这里，如果不一样请调整引用
 import { PAYMENT_OPTIONS, REPAIR_STATUS_OPTIONS } from "../../constants";
 import { deepEqual } from "../../lib/utils";
+import { allowedRepairStatuses } from "../../lib/repair-status";
 import { isRpcEnabled } from "../../services/flags";
 import { repairSave, repairTransition } from "../../services/business";
 import { toServiceError } from "../../services/errors";
@@ -46,14 +47,16 @@ export const RepairOrderEdit = () => {
 
   const record = query?.data?.data;
 
-  const status_options = useMemo(
-    () =>
-      REPAIR_STATUS_OPTIONS.map((status) => ({
-        ...status,
-        label: translate(status.label),
-      })),
-    [REPAIR_STATUS_OPTIONS, translate],
-  );
+  // 只展示“当前状态 + 合法迁移目标”，避免提交必然被服务端拒绝的迁移
+  const status_options = useMemo(() => {
+    const allowed = allowedRepairStatuses(record?.status);
+    return REPAIR_STATUS_OPTIONS.filter((status) =>
+      allowed.includes(status.value as string),
+    ).map((status) => ({
+      ...status,
+      label: translate(status.label),
+    }));
+  }, [REPAIR_STATUS_OPTIONS, translate, record?.status]);
 
   // 手机型号
   const { selectProps: modelSelectProps } = useSelect({
@@ -433,6 +436,32 @@ export const RepairOrderEdit = () => {
               <Form.Item
                 label={translate("repair_orders.form.edit.deposit")}
                 name="deposit"
+                dependencies={["total_price"]}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator: (_, value) => {
+                      const total = Number(getFieldValue("total_price")) || 0;
+                      if (value === undefined || value === null) {
+                        return Promise.resolve();
+                      }
+                      if (Number(value) < 0) {
+                        return Promise.reject(
+                          new Error(
+                            translate("repair_orders.form.price.depositMin"),
+                          ),
+                        );
+                      }
+                      if (Number(value) > total) {
+                        return Promise.reject(
+                          new Error(
+                            translate("repair_orders.form.price.depositMax"),
+                          ),
+                        );
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
               >
                 <InputNumber
                   style={{ width: "100%" }}

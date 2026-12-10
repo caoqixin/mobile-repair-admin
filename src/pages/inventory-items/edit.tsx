@@ -1,8 +1,11 @@
 import { Edit, useForm, useSelect } from "@refinedev/antd";
 import { Form, Input, Select, Row, Col, Space, InputNumber } from "antd";
+import { useAuthStore } from "../../stores/authStore";
 import { useTranslate } from "@refinedev/core";
 
 export const InventoryItemsEdit = () => {
+  // 改价仅管理员（服务端 app_guard_price_change 同样校验）
+  const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const translate = useTranslate();
   const { formProps, saveButtonProps, query, formLoading } = useForm();
 
@@ -79,13 +82,13 @@ export const InventoryItemsEdit = () => {
             label={translate("inventory_items.fields.cost")}
             name={["cost_price"]}
           >
-            <InputNumber min={0} placeholder="0.00" prefix="€" />
+            <InputNumber min={0} placeholder="0.00" prefix="€" disabled={!isAdmin} />
           </Form.Item>
           <Form.Item
             label={translate("inventory_items.fields.retail_price")}
             name={["retail_price"]}
           >
-            <InputNumber min={0} placeholder="0.00" prefix="€" />
+            <InputNumber min={0} placeholder="0.00" prefix="€" disabled={!isAdmin} />
           </Form.Item>
         </Space>
       </Form>

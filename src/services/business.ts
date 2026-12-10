@@ -2,6 +2,7 @@ import type { PaymentMethod } from "../interface";
 import { callRpc } from "./client";
 import type {
   CheckoutLineInput,
+  ComponentHeaderInput,
   PurchaseLineInput,
   RepairHeaderInput,
   RepairPartInput,
@@ -83,6 +84,16 @@ export const documentVoid = async (input: {
     p_reason: input.reason,
   });
 
+// --- 保修 -------------------------------------------------------------------
+export const warrantyVoid = async (input: {
+  id: string;
+  reason: string;
+}): Promise<RpcEnvelope> =>
+  callRpc<RpcEnvelope>("api_warranty_void", {
+    p_id: input.id,
+    p_reason: input.reason,
+  });
+
 // --- 采购与库存 -------------------------------------------------------------
 export const purchaseSave = async (input: {
   id: string | null;
@@ -151,4 +162,23 @@ export const openingBalanceRegister = async (
 ): Promise<RpcEnvelope> =>
   callRpc<RpcEnvelope>("api_opening_balance_register", {
     p_entries: entries,
+  });
+
+// --- 配件档案（主档 + 兼容机型原子保存） -------------------------------------
+export const componentSave = async (input: {
+  id: string | null;
+  header: ComponentHeaderInput;
+  modelIds: number[];
+}): Promise<RpcEnvelope> =>
+  callRpc<RpcEnvelope>("api_component_save", {
+    p_id: input.id,
+    p_header: input.header,
+    p_model_ids: input.modelIds,
+  });
+
+export const componentDelete = async (input: {
+  id: string;
+}): Promise<RpcEnvelope> =>
+  callRpc<RpcEnvelope>("api_component_delete", {
+    p_id: input.id,
   });

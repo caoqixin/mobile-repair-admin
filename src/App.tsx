@@ -1,10 +1,5 @@
 import React from "react";
-import {
-  Authenticated,
-  CanAccess,
-  I18nProvider,
-  Refine,
-} from "@refinedev/core";
+import { Authenticated, I18nProvider, Refine } from "@refinedev/core";
 
 import { ErrorComponent, useNotificationProvider } from "@refinedev/antd";
 import "@ant-design/v5-patch-for-react-19";
@@ -32,7 +27,7 @@ import { ThemedTitle } from "./components/layout/title";
 import { resources } from "./resources";
 import { customTitleHandler } from "./lib/customTitleHandler";
 import { accessControlProvider } from "./providers/accessControlProvider";
-import { AccessDenied } from "./components/error/auth";
+import { ResourceGuard } from "./components/guards/resource-guard";
 import { LayoutLoading } from "./components/loadings";
 
 // lazy load
@@ -344,112 +339,216 @@ function App() {
                         <ThemedTitle {...props} text="Luna Tech" icon="LT" />
                       )}
                     >
-                      <CanAccess fallback={<AccessDenied />}>
-                        <React.Suspense fallback={<LayoutLoading />}>
-                          <Outlet />
-                        </React.Suspense>
-                      </CanAccess>
+                      <React.Suspense fallback={<LayoutLoading />}>
+                        <Outlet />
+                      </React.Suspense>
                     </ThemedLayout>
                   </Authenticated>
                 }
               >
-                <Route index element={<Dashboard />} />
+                <Route
+                  index
+                  element={
+                    <ResourceGuard resource="dashboard">
+                      <Dashboard />
+                    </ResourceGuard>
+                  }
+                />
 
-                <Route path="/quote" element={<Quote />} />
+                <Route
+                  path="/quote"
+                  element={
+                    <ResourceGuard resource="quote">
+                      <Quote />
+                    </ResourceGuard>
+                  }
+                />
 
                 <Route path="/repairs">
-                  <Route index element={<RepairOrderList />} />
-                  <Route path="create" element={<RepairOrderCreate />} />
-                  <Route path="edit/:id" element={<RepairOrderEdit />} />
-                  <Route path="show/:id" element={<RepairOrderShow />} />
+                  <Route index element={<ResourceGuard resource="repair_orders" action="list">
+                        <RepairOrderList />
+                      </ResourceGuard>} />
+                  <Route path="create" element={<ResourceGuard resource="repair_orders" action="create">
+                        <RepairOrderCreate />
+                      </ResourceGuard>} />
+                  <Route path="edit/:id" element={<ResourceGuard resource="repair_orders" action="edit">
+                        <RepairOrderEdit />
+                      </ResourceGuard>} />
+                  <Route path="show/:id" element={<ResourceGuard resource="repair_orders" action="show">
+                        <RepairOrderShow />
+                      </ResourceGuard>} />
                 </Route>
                 <Route path="/sales">
-                  <Route index element={<SalesOrderList />} />
-                  <Route path="create" element={<SalesOrderCreate />} />
-                  <Route path="show/:id" element={<SalesOrderShow />} />
+                  <Route index element={<ResourceGuard resource="sales_orders" action="list">
+                        <SalesOrderList />
+                      </ResourceGuard>} />
+                  <Route path="create" element={<ResourceGuard resource="sales_orders" action="create">
+                        <SalesOrderCreate />
+                      </ResourceGuard>} />
+                  <Route path="show/:id" element={<ResourceGuard resource="sales_orders" action="show">
+                        <SalesOrderShow />
+                      </ResourceGuard>} />
                 </Route>
                 <Route path="/customers">
-                  <Route index element={<CustomerList />} />
-                  <Route path="create" element={<CustomerCreate />} />
-                  <Route path="edit/:id" element={<CustomerEdit />} />
-                  <Route path="show/:id" element={<CustomerShow />} />
+                  <Route index element={<ResourceGuard resource="customers" action="list">
+                        <CustomerList />
+                      </ResourceGuard>} />
+                  <Route path="create" element={<ResourceGuard resource="customers" action="create">
+                        <CustomerCreate />
+                      </ResourceGuard>} />
+                  <Route path="edit/:id" element={<ResourceGuard resource="customers" action="edit">
+                        <CustomerEdit />
+                      </ResourceGuard>} />
+                  <Route path="show/:id" element={<ResourceGuard resource="customers" action="show">
+                        <CustomerShow />
+                      </ResourceGuard>} />
                 </Route>
                 <Route path="/warranties">
-                  <Route index element={<WarrantyList />} />
-                  <Route path="show/:id" element={<WarrantyShow />} />
+                  <Route index element={<ResourceGuard resource="warranties" action="list">
+                        <WarrantyList />
+                      </ResourceGuard>} />
+                  <Route path="show/:id" element={<ResourceGuard resource="warranties" action="show">
+                        <WarrantyShow />
+                      </ResourceGuard>} />
                 </Route>
                 <Route path="/inventory_components">
-                  <Route index element={<InventoryComponentsList />} />
+                  <Route index element={<ResourceGuard resource="inventory_components" action="list">
+                        <InventoryComponentsList />
+                      </ResourceGuard>} />
                   <Route
                     path="create"
-                    element={<InventoryComponentsCreate />}
+                    element={<ResourceGuard resource="inventory_components" action="create">
+                        <InventoryComponentsCreate />
+                      </ResourceGuard>}
                   />
                   <Route
                     path="edit/:id"
-                    element={<InventoryComponentsEdit />}
+                    element={<ResourceGuard resource="inventory_components" action="edit">
+                        <InventoryComponentsEdit />
+                      </ResourceGuard>}
                   />
                   <Route
                     path="show/:id"
-                    element={<InventoryComponentsShow />}
+                    element={<ResourceGuard resource="inventory_components" action="show">
+                        <InventoryComponentsShow />
+                      </ResourceGuard>}
                   />
                 </Route>
                 <Route path="/inventory_items">
-                  <Route index element={<InventoryItemsList />} />
-                  <Route path="create" element={<InventoryItemsCreate />} />
-                  <Route path="edit/:id" element={<InventoryItemsEdit />} />
-                  <Route path="show/:id" element={<InventoryItemsShow />} />
+                  <Route index element={<ResourceGuard resource="inventory_items" action="list">
+                        <InventoryItemsList />
+                      </ResourceGuard>} />
+                  <Route path="create" element={<ResourceGuard resource="inventory_items" action="create">
+                        <InventoryItemsCreate />
+                      </ResourceGuard>} />
+                  <Route path="edit/:id" element={<ResourceGuard resource="inventory_items" action="edit">
+                        <InventoryItemsEdit />
+                      </ResourceGuard>} />
+                  <Route path="show/:id" element={<ResourceGuard resource="inventory_items" action="show">
+                        <InventoryItemsShow />
+                      </ResourceGuard>} />
                 </Route>
                 {/* 供应链 */}
                 <Route path="/supply-chain">
                   <Route path="orders">
-                    <Route index element={<PurchaseOrderList />} />
-                    <Route path="create" element={<PurchaseOrderCreate />} />
-                    <Route path="edit/:id" element={<PurchaseOrderEdit />} />
-                    <Route path="show/:id" element={<PurchaseOrderShow />} />
+                    <Route index element={<ResourceGuard resource="purchase_orders" action="list">
+                        <PurchaseOrderList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="purchase_orders" action="create">
+                        <PurchaseOrderCreate />
+                      </ResourceGuard>} />
+                    <Route path="edit/:id" element={<ResourceGuard resource="purchase_orders" action="edit">
+                        <PurchaseOrderEdit />
+                      </ResourceGuard>} />
+                    <Route path="show/:id" element={<ResourceGuard resource="purchase_orders" action="show">
+                        <PurchaseOrderShow />
+                      </ResourceGuard>} />
                   </Route>
                   <Route path="entries">
-                    <Route index element={<StockEntriesList />} />
-                    <Route path="create" element={<StockEntriesCreate />} />
-                    <Route path="show/:id" element={<StockEntriesShow />} />
+                    <Route index element={<ResourceGuard resource="stock_entries" action="list">
+                        <StockEntriesList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="stock_entries" action="create">
+                        <StockEntriesCreate />
+                      </ResourceGuard>} />
+                    <Route path="show/:id" element={<ResourceGuard resource="stock_entries" action="show">
+                        <StockEntriesShow />
+                      </ResourceGuard>} />
                   </Route>
                 </Route>
 
                 {/* 供应商 */}
                 <Route path="/suppliers">
-                  <Route index element={<SupplierList />} />
-                  <Route path="create" element={<SupplierCreate />} />
-                  <Route path="edit/:id" element={<SupplierEdit />} />
+                  <Route index element={<ResourceGuard resource="suppliers" action="list">
+                        <SupplierList />
+                      </ResourceGuard>} />
+                  <Route path="create" element={<ResourceGuard resource="suppliers" action="create">
+                        <SupplierCreate />
+                      </ResourceGuard>} />
+                  <Route path="edit/:id" element={<ResourceGuard resource="suppliers" action="edit">
+                        <SupplierEdit />
+                      </ResourceGuard>} />
                 </Route>
                 {/* 财务 */}
                 <Route path="/finance">
                   <Route path="transactions">
-                    <Route index element={<TransactionsList />} />
-                    <Route path="create" element={<TransactionsCreate />} />
+                    <Route index element={<ResourceGuard resource="transactions" action="list">
+                        <TransactionsList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="transactions" action="create">
+                        <TransactionsCreate />
+                      </ResourceGuard>} />
                   </Route>
                 </Route>
 
                 {/* 设置 */}
                 <Route path="/settings">
                   <Route path="models">
-                    <Route index element={<DeviceModelList />} />
-                    <Route path="create" element={<DeviceModelCreate />} />
-                    <Route path="edit/:id" element={<DeviceModelEdit />} />
-                    <Route path="show/:id" element={<DeviceModelShow />} />
+                    <Route index element={<ResourceGuard resource="device_models" action="list">
+                        <DeviceModelList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="device_models" action="create">
+                        <DeviceModelCreate />
+                      </ResourceGuard>} />
+                    <Route path="edit/:id" element={<ResourceGuard resource="device_models" action="edit">
+                        <DeviceModelEdit />
+                      </ResourceGuard>} />
+                    <Route path="show/:id" element={<ResourceGuard resource="device_models" action="show">
+                        <DeviceModelShow />
+                      </ResourceGuard>} />
                   </Route>
                   <Route path="categories">
-                    <Route index element={<CategoryList />} />
-                    <Route path="create" element={<CategoryCreate />} />
-                    <Route path="edit/:id" element={<CategoryEdit />} />
+                    <Route index element={<ResourceGuard resource="categories" action="list">
+                        <CategoryList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="categories" action="create">
+                        <CategoryCreate />
+                      </ResourceGuard>} />
+                    <Route path="edit/:id" element={<ResourceGuard resource="categories" action="edit">
+                        <CategoryEdit />
+                      </ResourceGuard>} />
                   </Route>
                   <Route path="faults">
-                    <Route index element={<FaultList />} />
-                    <Route path="create" element={<FaultCreate />} />
-                    <Route path="edit/:id" element={<FaultEdit />} />
+                    <Route index element={<ResourceGuard resource="faults" action="list">
+                        <FaultList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="faults" action="create">
+                        <FaultCreate />
+                      </ResourceGuard>} />
+                    <Route path="edit/:id" element={<ResourceGuard resource="faults" action="edit">
+                        <FaultEdit />
+                      </ResourceGuard>} />
                   </Route>
                   <Route path="staff">
-                    <Route index element={<ProfileList />} />
-                    <Route path="create" element={<ProfileCreate />} />
-                    <Route path="edit/:id" element={<ProfileEdit />} />
+                    <Route index element={<ResourceGuard resource="profiles" action="list">
+                        <ProfileList />
+                      </ResourceGuard>} />
+                    <Route path="create" element={<ResourceGuard resource="profiles" action="create">
+                        <ProfileCreate />
+                      </ResourceGuard>} />
+                    <Route path="edit/:id" element={<ResourceGuard resource="profiles" action="edit">
+                        <ProfileEdit />
+                      </ResourceGuard>} />
                   </Route>
                 </Route>
 
@@ -484,14 +583,19 @@ function App() {
                     <AuthPage title="Luna Tech Admin" type="forgotPassword" />
                   }
                 />
-                <Route
-                  path="/update-password"
-                  element={
-                    <AuthPage title="Luna Tech Admin" type="updatePassword" />
-                  }
-                />
-                <Route path="/mfa-verify" element={<MfaVerifyPage />} />
               </Route>
+
+              {/*
+                A24：密码恢复链接会建立有效会话，因此不能放在“已登录就跳转”的路由组里，
+                否则用户永远看不到设置新密码的表单。
+              */}
+              <Route
+                path="/update-password"
+                element={
+                  <AuthPage title="Luna Tech Admin" type="updatePassword" />
+                }
+              />
+              <Route path="/mfa-verify" element={<MfaVerifyPage />} />
             </Routes>
 
             <UnsavedChangesNotifier />

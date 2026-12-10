@@ -352,3 +352,63 @@ P4 撤销的是 `authenticated` 的表级写权限；旧触发器仍保留给 se
 5. **Cloudflare 深链**：确认实际是 Pages 还是 Workers，并按 `docs/deploy/CLOUDFLARE_WORKERS.md` 配置 `not_found_handling`，部署后手工访问深层路由。
 
 以上为第二阶段遗留的生产环境事项，**仍然有效**。第三阶段 3.0 仅完成设计，等待评审与业务规则确认；确认前不进入 3.1，不实施事务改造。
+
+## 第四阶段 · 业务逻辑与功能完善（4.0–4.6）
+
+基线 `a09af1d`（第三阶段 P0–P4 已完成并在本地验证）。本阶段只做业务补充与权限对齐，不重做事务架构、不升级依赖、不改整体 UI 风格。**生产迁移、Cloudflare 切换、GitHub 推送均未执行。**
+
+### 4.0 复核
+
+新增 [第四阶段计划与复核](design/PHASE4_PLAN.md)：把第三阶段后的剩余问题登记为 F12/F15/F16/F24/F45 系列，逐条给出证据位置与影响，并把 4 个业务口径问题（保修到期日、返修取消、作废能力、收入口径）提交确认后实施。
+
+### 新增迁移（4 个，本地/纯 PG 验证）
+
+| 顺序 | 文件 | 内容 |
+| --- | --- | --- |
+| 12 | `20260301000000_p4_1_warranty_lifecycle.sql` | 保修有效状态、取消释放、管理员作废 RPC、交付过期处理、`v_warranty_claim_chain` |
+| 13 | `20260302000000_p4_2_component_atomic.sql` | 配件+机型原子保存/删除 RPC、维修行成本快照 |
+| 14 | `20260303000000_p4_3_reporting.sql` | 稳定财务分类键、零售成本快照、业务日统计/毛利/概览视图 |
+| 15 | `20260304000000_p4_4_access.sql` | 合作商可见范围、员工财务只读、改价守卫、档案自我读取 |
+
+### 新增 RPC
+
+`api_warranty_void`、`api_component_save`、`api_component_delete`；`api_transaction_create` 收紧为仅管理员。
+全部保持 `SECURITY DEFINER` + `search_path=''` + 显式角色校验 + 请求键幂等（090 审计测试仍通过）。
+
+### 已确认业务规则（本轮）
+
+| 主题 | 决策 |
+| --- | --- |
+| 保修到期 | 含结束日（`end_date >= 业务日`），统一 Europe/Rome |
+| 返修取消 | 释放保修为 active，`claim_count` 不回退，写审计事件 |
+| 作废保修 | 新增管理员 RPC，必填原因，有进行中返修时拒绝，作废后禁止返修 |
+| 收入口径 | Dashboard 收入 = 已确认财务流水；另列“待取机订单额”“库存估值” |
+| MFA | 仅浏览器端一致性；服务端不强制 AAL2（依赖部署策略） |
+| 合作商 | 机型/品牌只读；配件仅 `partner_inventory_view`（无成本、无精确库存） |
+| 财务权限 | 前台/技师只读；手工收支、冲销、盘亏、作废、改价仅管理员 |
+
+### 前端与文档
+
+- 新增 `src/lib/{warranty,component,finance,repair-status}.ts`；`components/buttons/{void-warranty,delete-component,repair-actions}.tsx`；`components/guards/resource-guard.tsx`。
+- 路由级权限：每个资源路由用 `ResourceGuard`（资源 + 动作）包裹，直接输入 URL 也会拦截。
+- 新增构建期开关 `VITE_TX_CATALOG`（配件档案原子保存），默认 legacy。
+- 新增中/意语言键：保修作废、返修记录、维修取消/冲销、财务分类/来源、Dashboard 经营概览、复制失败提示等。
+
+### 验证结果（隔离环境）
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` / `npm run build` | 通过 |
+| `npm run lint` | 0 错误 / 119 警告 |
+| 单元测试 | 9 文件 / **82 用例**（+50） |
+| pgTAP | 13 文件全部通过（新增 `100` 27、`110` 18、`120` 31、`130` 19 断言） |
+| 纯 PostgreSQL runner | **105 PASS / 0 FAIL** |
+| `supabase db reset` / `test db` / 集成 / Playwright / 容器 | **未执行**：本机无 Docker |
+
+### 未完成 / 阻塞（保持不变）
+
+1. A01：外部 `create-user` 行为未知，提案未应用；Supabase 注册开关待人工确认。
+2. 账号停用语义（无 `disabled` 列）与停用后会话失效：待确认。
+3. 生产迁移（A02、P0–P4、4.1–4.4）与 Cloudflare 开关切换：未执行。
+4. CI 首次运行、Cloudflare 深链：未验证。
+5. Playwright 新增场景（采购、取消/冲销、返修、作废、合作商隔离、密码恢复、403 路由）已编写但未执行。

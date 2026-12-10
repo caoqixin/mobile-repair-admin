@@ -21,9 +21,20 @@ const authProvider: AuthProvider = {
       }
 
       if (data?.user) {
-        // 检查 MFA 状态 (AAL级别)
-        const { data: aal } =
+        // 检查 MFA 状态 (AAL级别)。查询失败时不放行（fail closed），提示重试。
+        const { data: aal, error: aalError } =
           await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+
+        if (aalError) {
+          return {
+            success: false,
+            error: {
+              name: "mfa_check_failed",
+              message: "MFA status could not be verified. Please retry.",
+            },
+          };
+        }
+
         // 如果 nextLevel 是 aal2 (启用了MFA)，但当前只是 aal1 (刚通过密码)，则拦截跳转
         if (aal?.nextLevel === "aal2" && aal?.currentLevel === "aal1") {
           return {
@@ -33,16 +44,26 @@ const authProvider: AuthProvider = {
         }
 
         // 登录成功，查询 profiles 表获取角色
-        const { data: profile } = await supabaseClient
+        const { data: profile, error: profileError } = await supabaseClient
           .from("profiles")
           .select("*")
           .eq("id", data.user.id)
           .single<IProfile>();
 
-        // 保存到全局 Zustand
-        if (profile) {
-          useAuthStore.getState().setAuth(profile);
+        if (profileError || !profile) {
+          // 没有档案等于没有权限：不写入缓存，也不进入系统
+          useAuthStore.getState().clearAuth();
+          return {
+            success: false,
+            error: {
+              name: "profile_unavailable",
+              message: "No profile is linked to this account.",
+            },
+          };
         }
+
+        // 保存到全局 Zustand
+        useAuthStore.getState().setAuth(profile);
 
         const role = profile?.role;
         let redirectTo;
@@ -187,6 +208,9 @@ const authProvider: AuthProvider = {
   logout: async () => {
     const { error } = await supabaseClient.auth.signOut();
 
+    // 无论远端是否报错，本地会话与角色缓存都必须清空
+    useAuthStore.getState().clearAuth();
+
     if (error) {
       return {
         success: false,
@@ -194,8 +218,6 @@ const authProvider: AuthProvider = {
       };
     }
 
-    // 登出时清空 Zustand
-    useAuthStore.getState().clearAuth();
     return {
       success: true,
       redirectTo: "/",
@@ -225,9 +247,21 @@ const authProvider: AuthProvider = {
         };
       }
 
-      // 🔥 再次验证会话的 MFA 级别，防止用户手动绕过路由
-      const { data: aal } =
+      // 🔥 再次验证会话的 MFA 级别，防止用户手动绕过路由。
+      // 查询失败时 fail closed：不允许在无法确认保证级别的情况下继续。
+      const { data: aal, error: aalError } =
         await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) {
+        return {
+          authenticated: false,
+          logout: false,
+          redirectTo: "/login",
+          error: {
+            name: "mfa_check_failed",
+            message: "MFA status could not be verified. Please sign in again.",
+          },
+        };
+      }
       if (aal?.nextLevel === "aal2" && aal?.currentLevel === "aal1") {
         return {
           authenticated: false,
@@ -237,28 +271,31 @@ const authProvider: AuthProvider = {
       }
 
       // ✅ 情况 B: Cookie 存在 (Session 有效)
-      // 检查 Zustand 是否为空 (例如用户刷新了页面)
+      // 每次校验都重新读取档案：角色被调整、账号被停用/删除后立即生效，
+      // 且缓存不会跨用户复用（A09/A10 一致性）。
+      const { data: profile, error: profileError } = await supabaseClient
+        .from("profiles")
+        .select("*")
+        .eq("id", session.user.id)
+        .single<IProfile>();
 
-      const user = useAuthStore.getState().user;
+      if (profileError || !profile) {
+        useAuthStore.getState().clearAuth();
+        return {
+          authenticated: false,
+          redirectTo: "/login",
+          logout: true,
+        };
+      }
 
-      if (!user) {
-        // Zustand 为空，我们需要重新拉取用户信息来"水合"(Hydrate) Store
-        const { data: profile, error } = await supabaseClient
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .single<IProfile>();
-
-        if (error || !profile) {
-          // 如果 Session 有效但查不到 Profile (罕见数据错误)，也视为认证失败
-          return {
-            authenticated: false,
-            redirectTo: "/login",
-            logout: true,
-          };
-        }
-
-        // 恢复 Zustand 状态
+      const cached = useAuthStore.getState().user;
+      if (
+        !cached ||
+        cached.id !== profile.id ||
+        cached.role !== profile.role ||
+        cached.full_name !== profile.full_name ||
+        cached.email !== profile.email
+      ) {
         useAuthStore.getState().setAuth(profile);
       }
     } catch (error: any) {

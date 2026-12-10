@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { useShow, useTranslate } from "@refinedev/core";
+import { useList, useShow, useTranslate } from "@refinedev/core";
 import { useTranslation as usei18nextTranslation } from "react-i18next";
 import { Show, DateField } from "@refinedev/antd";
 import {
@@ -12,6 +12,8 @@ import {
   Flex,
   Space,
   Badge,
+  Table,
+  Alert,
 } from "antd";
 import {
   PrinterOutlined,
@@ -20,9 +22,15 @@ import {
   MobileOutlined,
   CalendarOutlined,
   TranslationOutlined,
+  HistoryOutlined,
 } from "@ant-design/icons";
-import dayjs from "dayjs";
 import { useReactToPrint } from "react-to-print";
+import { VoidWarrantyButton } from "../../components/buttons";
+import {
+  effectiveWarrantyStatus,
+  warrantyDaysRemaining,
+} from "../../lib/warranty";
+import { REPAIR_STATUS_OPTIONS } from "../../constants";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -45,8 +53,59 @@ export const WarrantyShow = () => {
   const { data, isLoading } = query;
   const record = data?.data;
 
-  // 判断是否在保
-  const isExpired = record ? dayjs().isAfter(dayjs(record.end_date)) : false;
+  // 返修记录（追溯）：返修单通过 warranty_id 指向当前保修
+  const { query: returnsQuery } = useList({
+    resource: "repair_orders",
+    filters: record
+      ? [{ field: "warranty_id", operator: "eq", value: record.id }]
+      : [],
+    pagination: { mode: "off" },
+    sorters: [{ field: "created_at", order: "asc" }],
+    meta: { select: "id, readable_id, status, created_at, delivered_at" },
+    queryOptions: { enabled: !!record },
+  });
+  const returnOrders = returnsQuery?.data?.data ?? [];
+
+  // 有效状态（含到期日当天、作废优先）：与列表/服务端同口径（A12）
+  const state = record ? effectiveWarrantyStatus(record) : "active";
+  const isExpired = state === "expired";
+  const isVoided = state === "voided";
+  const daysRemaining = record ? warrantyDaysRemaining(record) : null;
+
+  const statusByState: Record<
+    string,
+    { color: string; textIt: string; textZh: string; bg: string; border: string }
+  > = {
+    active: {
+      color: "green",
+      textIt: "ATTIVO",
+      textZh: "生效中",
+      bg: "#f6ffed",
+      border: "#b7eb8f",
+    },
+    claimed: {
+      color: "blue",
+      textIt: "IN ASSISTENZA",
+      textZh: "返修处理中",
+      bg: "#e6f4ff",
+      border: "#91caff",
+    },
+    expired: {
+      color: "orange",
+      textIt: "SCADUTO",
+      textZh: "已过期",
+      bg: "#fffbe6",
+      border: "#ffe58f",
+    },
+    voided: {
+      color: "red",
+      textIt: "ANNULLATO",
+      textZh: "已作废",
+      bg: "#fff2f0",
+      border: "#ffccc7",
+    },
+  };
+  const statusConfig = statusByState[state] ?? statusByState.active;
 
   // 双语渲染辅助函数
   const renderBilingual = (it: string, zh: string, isBlock = false) => {
@@ -75,31 +134,7 @@ export const WarrantyShow = () => {
     );
   };
 
-  // 状态配置项 (支持双语)
-  let statusConfig = {
-    color: "green",
-    textIt: "ATTIVO",
-    textZh: "生效中",
-    bg: "#f6ffed",
-    border: "#b7eb8f",
-  };
-  if (record?.status === "void") {
-    statusConfig = {
-      color: "red",
-      textIt: "ANNULLATO",
-      textZh: "已作废",
-      bg: "#fff2f0",
-      border: "#ffccc7",
-    };
-  } else if (isExpired) {
-    statusConfig = {
-      color: "orange",
-      textIt: "SCADUTO",
-      textZh: "已过期",
-      bg: "#fffbe6",
-      border: "#ffe58f",
-    };
-  }
+  // 状态配置项 (支持双语)：已由上方 statusByState 按有效状态计算
 
   return (
     <Show
@@ -123,11 +158,29 @@ export const WarrantyShow = () => {
           >
             {translate("warranty.text.print")}
           </Button>
+          {record && <VoidWarrantyButton record={record} />}
           {defaultButtons}
         </>
       )}
     >
       <div style={{ padding: "24px 0" }}>
+        {(isVoided || isExpired) && (
+          <Alert
+            type={isVoided ? "error" : "warning"}
+            showIcon
+            style={{ maxWidth: 800, margin: "0 auto 16px" }}
+            message={
+              isVoided
+                ? translate("warranty.text.void_notice")
+                : translate("warranty.text.expired_notice")
+            }
+            description={
+              isVoided && record?.void_reason
+                ? `${translate("warranty.text.void_reason")}: ${record.void_reason}`
+                : undefined
+            }
+          />
+        )}
         {/* 打印区域外层包裹 */}
         <div
           ref={contentRef}
@@ -158,10 +211,7 @@ export const WarrantyShow = () => {
                 <SafetyCertificateOutlined
                   style={{
                     fontSize: 56,
-                    color:
-                      record?.status === "void" || isExpired
-                        ? "#d9d9d9"
-                        : "#3f8600",
+                    color: isVoided || isExpired ? "#d9d9d9" : "#3f8600",
                     marginBottom: 16,
                   }}
                 />
@@ -324,13 +374,28 @@ export const WarrantyShow = () => {
                       strong
                       style={{
                         fontSize: 16,
-                        color: isExpired ? "#cf1322" : "inherit",
+                        color: isVoided || isExpired ? "#cf1322" : "inherit",
                       }}
                     >
                       <DateField value={record?.end_date} format="DD/MM/YYYY" />
                     </Text>
                   </div>
                 </Flex>
+                {daysRemaining !== null && !isVoided && (
+                  <div
+                    style={{ textAlign: "center", marginTop: 16, fontSize: 13 }}
+                  >
+                    <Text type="secondary">
+                      {daysRemaining >= 0
+                        ? translate("warranty.text.days_left", {
+                            count: daysRemaining,
+                          })
+                        : translate("warranty.text.days_over", {
+                            count: Math.abs(daysRemaining),
+                          })}
+                    </Text>
+                  </div>
+                )}
               </div>
 
               <Divider style={{ margin: "32px 0" }} />
@@ -357,6 +422,59 @@ export const WarrantyShow = () => {
                       : "La presente garanzia copre esclusivamente i pezzi di ricambio sostituiti durante questa riparazione e la relativa manodopera. I danni accidentali (es. cadute, infiltrazioni di liquidi) e gli smontaggi non autorizzati non sono coperti.")}
                 </Paragraph>
               </div>
+
+              {/* --- 返修记录（追溯保修 → 返修单） --- */}
+              {returnOrders.length > 0 && (
+                <>
+                  <Divider style={{ margin: "32px 0" }} />
+                  <div style={{ padding: "0 12px" }}>
+                    <Title level={5} style={{ marginBottom: 12 }}>
+                      <HistoryOutlined />{" "}
+                      {renderBilingual("Interventi in Garanzia", "返修记录")}
+                    </Title>
+                    <Table
+                      dataSource={returnOrders}
+                      rowKey="id"
+                      size="small"
+                      pagination={false}
+                      columns={[
+                        {
+                          title: translate("warranty.fields.return_order"),
+                          dataIndex: "readable_id",
+                          render: (value) => value || "-",
+                        },
+                        {
+                          title: translate("warranty.fields.status"),
+                          dataIndex: "status",
+                          render: (value) =>
+                            translate(
+                              REPAIR_STATUS_OPTIONS.find(
+                                (option) => option.value === value,
+                              )?.label as string,
+                            ),
+                        },
+                        {
+                          title: translate("warranty.fields.return_created"),
+                          dataIndex: "created_at",
+                          render: (value) => (
+                            <DateField value={value} format="DD/MM/YYYY" />
+                          ),
+                        },
+                        {
+                          title: translate("warranty.fields.return_delivered"),
+                          dataIndex: "delivered_at",
+                          render: (value) =>
+                            value ? (
+                              <DateField value={value} format="DD/MM/YYYY" />
+                            ) : (
+                              "-"
+                            ),
+                        },
+                      ]}
+                    />
+                  </div>
+                </>
+              )}
 
               {/* --- Footer --- */}
               <div

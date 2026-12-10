@@ -16,6 +16,7 @@ import { PAYMENT_OPTIONS } from "../../constants";
 import { isRpcEnabled } from "../../services/flags";
 import { transactionCreate } from "../../services/business";
 import { toServiceError } from "../../services/errors";
+import { MANUAL_CATEGORY_KEYS } from "../../lib/finance";
 
 export const TransactionsCreate = () => {
   const translate = useTranslate();
@@ -140,32 +141,10 @@ export const TransactionsCreate = () => {
               <Select
                 mode="tags" // 允许用户手动输入列表里没有的选项
                 placeholder={translate("transactions.placeholder.category")}
-                options={[
-                  {
-                    label: translate("transactions.options.rent"),
-                    value: translate("transactions.options.rent"),
-                  },
-                  {
-                    label: translate("transactions.options.salary"),
-                    value: translate("transactions.options.salary"),
-                  },
-                  {
-                    label: translate("transactions.options.utilities"),
-                    value: translate("transactions.options.utilities"),
-                  },
-                  {
-                    label: translate("transactions.options.purchase"),
-                    value: translate("transactions.options.purchase"),
-                  },
-                  {
-                    label: translate("transactions.options.refund"),
-                    value: translate("transactions.options.refund"),
-                  },
-                  {
-                    label: translate("transactions.options.other"),
-                    value: translate("transactions.options.other"),
-                  },
-                ]}
+                options={MANUAL_CATEGORY_KEYS.map((key) => ({
+                  label: translate(`transactions.categories.${key}`),
+                  value: key,
+                }))}
                 maxCount={1} // 限制只能选一个tag，变相实现“可输入的单选”
               />
             </Form.Item>

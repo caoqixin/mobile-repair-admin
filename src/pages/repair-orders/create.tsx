@@ -7,6 +7,7 @@ import {
   SaveButton,
 } from "@refinedev/antd";
 import {
+  useCan,
   useCreateMany,
   useGetIdentity,
   useNotification,
@@ -61,6 +62,16 @@ export const RepairOrderCreate = () => {
     label: string;
     value: string;
   } | null>(null);
+
+  // A28：机型/故障属于基础数据，员工只有只读权限，入口按真实动作判断
+  const { data: canCreateModel } = useCan({
+    resource: "device_models",
+    action: "create",
+  });
+  const { data: canCreateFault } = useCan({
+    resource: "faults",
+    action: "create",
+  });
 
   const partsRef = useRef<RepairOrderPartInput[]>([]);
   const { mutate: createParts } = useCreateMany();
@@ -362,20 +373,24 @@ export const RepairOrderCreate = () => {
               "repair_orders.form.device.modelPlaceholder",
             )}
             size="large"
-            popupRender={(menu) => (
-              <>
-                {menu}
-                <Divider style={{ margin: "8px 0" }} />
-                <Button
-                  type="text"
-                  block
-                  icon={<PlusOutlined />}
-                  onClick={() => showModelModal()}
-                >
-                  {translate("repair_orders.form.device.newModel")}
-                </Button>
-              </>
-            )}
+            popupRender={(menu) =>
+              canCreateModel?.can ? (
+                <>
+                  {menu}
+                  <Divider style={{ margin: "8px 0" }} />
+                  <Button
+                    type="text"
+                    block
+                    icon={<PlusOutlined />}
+                    onClick={() => showModelModal()}
+                  >
+                    {translate("repair_orders.form.device.newModel")}
+                  </Button>
+                </>
+              ) : (
+                menu
+              )
+            }
           />
         </Form.Item>
 
@@ -405,20 +420,24 @@ export const RepairOrderCreate = () => {
             onSearch={undefined}
             filterOption={true}
             optionFilterProp="label"
-            popupRender={(menu) => (
-              <>
-                {menu}
-                <Divider style={{ margin: "8px 0" }} />
-                <Button
-                  type="text"
-                  block
-                  icon={<PlusOutlined />}
-                  onClick={() => showFaultModal()}
-                >
-                  {translate("repair_orders.form.device.newProblem")}
-                </Button>
-              </>
-            )}
+            popupRender={(menu) =>
+              canCreateFault?.can ? (
+                <>
+                  {menu}
+                  <Divider style={{ margin: "8px 0" }} />
+                  <Button
+                    type="text"
+                    block
+                    icon={<PlusOutlined />}
+                    onClick={() => showFaultModal()}
+                  >
+                    {translate("repair_orders.form.device.newProblem")}
+                  </Button>
+                </>
+              ) : (
+                menu
+              )
+            }
           />
         </Form.Item>
         {/* 补充备注 */}
@@ -495,6 +514,32 @@ export const RepairOrderCreate = () => {
               label={translate("repair_orders.form.price.deposit")}
               name="deposit"
               initialValue={0}
+              dependencies={["total_price"]}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: (_, value) => {
+                    const total = Number(getFieldValue("total_price")) || 0;
+                    if (value === undefined || value === null) {
+                      return Promise.resolve();
+                    }
+                    if (Number(value) < 0) {
+                      return Promise.reject(
+                        new Error(
+                          translate("repair_orders.form.price.depositMin"),
+                        ),
+                      );
+                    }
+                    if (Number(value) > total) {
+                      return Promise.reject(
+                        new Error(
+                          translate("repair_orders.form.price.depositMax"),
+                        ),
+                      );
+                    }
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
             >
               <InputNumber
                 prefix="€"

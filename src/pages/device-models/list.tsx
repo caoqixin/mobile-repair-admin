@@ -20,11 +20,11 @@ export const DeviceModelList = () => {
   });
   const { data: canEdit } = useCan({
     resource: "device_models",
-    action: "create",
+    action: "edit",
   });
   const { data: canDelete } = useCan({
     resource: "device_models",
-    action: "create",
+    action: "delete",
   });
 
   const {

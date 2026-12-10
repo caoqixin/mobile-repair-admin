@@ -4,6 +4,7 @@ import { useList, useTranslate } from "@refinedev/core";
 import { PieChart, Pie, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { COLORS_EXPENSE, COLORS_INCOME } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
+import { financeCategoryLabel } from "../../lib/finance";
 
 interface IFinancialSummary {
   month_income: number;
@@ -14,8 +15,11 @@ interface IFinancialSummary {
 
 interface ICategoryStat {
   type: "income" | "expense";
-  category: string;
+  // 4.3 起统计视图返回稳定分类键；保留 category 兼容旧数据
+  category_key?: string;
+  category?: string;
   total_amount: number;
+  entry_count?: number;
 }
 
 export const FinancialStats = () => {
@@ -58,6 +62,8 @@ export const FinancialStats = () => {
 
     const chartData = data.map((item, index) => ({
       ...item,
+      // 图表按 i18n 文案显示分类，避免语言切换后分类分裂（A16）
+      label: financeCategoryLabel(translate, item),
       fill: colors[index % colors.length], // 将颜色绑定到数据上
     }));
 
@@ -72,7 +78,7 @@ export const FinancialStats = () => {
             outerRadius={80}
             paddingAngle={5}
             dataKey="total_amount"
-            nameKey="category"
+            nameKey="label"
           />
 
           <Tooltip formatter={(value) => formatCurrency(value as number)} />

@@ -21,6 +21,18 @@
 
 `20260201000000` 枚举 → `20260201000100` 基座 → `20260201000200` 内部函数 → `20260201000300` 回填 → `20260201000400` 权限 → `20260202000000` 零售 → `20260203000000` 维修 → `20260204000000` 采购/库存 → `20260205000000` 收口。回滚：`supabase/rollbacks/20260205000000_p4_closing.rollback.sql`（P4，已实测）；P0–P3 为加法迁移，回滚以关闭开关/恢复触发器函数为主，数据不回滚。
 
+## 第四阶段新增迁移（4.1–4.4）
+
+| 文件 | 内容 | 依赖 |
+| --- | --- | --- |
+| `20260301000000_p4_1_warranty_lifecycle.sql` | 保修有效状态函数、`voided_at/void_reason`、`api_warranty_void`、取消释放、过保交付处理、`v_warranty_claim_chain` | P2 |
+| `20260302000000_p4_2_component_atomic.sql` | `api_component_save`/`api_component_delete`、`repair_order_parts.cost_price` 快照与触发器 | P4（列级授权） |
+| `20260303000000_p4_3_reporting.sql` | `transactions.category_key`（含映射与回填）、`sales_order_items.cost_price` 快照、业务日统计/毛利/概览视图、重建 `dashboard_*` | P0–P4 |
+| `20260304000000_p4_4_access.sql` | 合作商机型/品牌读取、`partner_inventory_view`（definer + 最小字段）、员工财务只读、客户不可删除、改价守卫、`api_transaction_create` 仅管理员 | P4、4.1–4.3 |
+
+均为**加法 + 收紧**迁移，可重复执行（`create or replace` / `if not exists` / 幂等回填）。4.3 会重建
+`dashboard_category_stats`（列结构变化），其余统计视图保留列顺序并追加新列。
+
 ## 执行顺序
 
 | 顺序 | 文件 | 内容 | 风险级别 |

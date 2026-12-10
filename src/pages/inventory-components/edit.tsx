@@ -2,8 +2,8 @@ import { Edit, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
-  useList,
-  useParsed,
+  useNavigation,
+  useNotification,
   useTranslate,
 } from "@refinedev/core";
 import { Col, Form, Input, InputNumber, Row, Select } from "antd";
@@ -11,22 +11,23 @@ import { useEffect, useState } from "react";
 import { QUALITY } from "../../constants";
 import { IComponentCompatibility } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
+import { useAuthStore } from "../../stores/authStore";
+import { isRpcEnabled } from "../../services/flags";
+import { componentSave } from "../../services/business";
+import { toServiceError } from "../../services/errors";
+import {
+  buildComponentHeader,
+  diffCompatibility,
+  normalizeModelIds,
+} from "../../lib/component";
 
 export const InventoryComponentsEdit = () => {
+  // 改价仅管理员（服务端 app_guard_price_change 同样校验）
+  const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const [isInitialized, setIsInitialized] = useState(false);
   const translate = useTranslate();
-  const { id } = useParsed();
-  // 获取component_compatibility
-  const { result } = useList({
-    resource: "component_compatibility",
-    filters: [
-      {
-        field: "component_id",
-        operator: "eq",
-        value: id,
-      },
-    ],
-  });
+  const { open } = useNotification();
+  const { list } = useNavigation();
 
   // 用于联动：选了品牌后，机型下拉框只显示该品牌的机型
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
@@ -37,37 +38,48 @@ export const InventoryComponentsEdit = () => {
 
   const { formProps, saveButtonProps, query, onFinish, form } = useForm({
     meta: {
+      // 不用 !inner：没有兼容行的配件也必须能打开编辑页并修复（F15-4）
       select:
-        "*, categories(id, name), component_compatibility!inner(model_id,models!inner(brand_id))",
+        "*, categories(id, name), component_compatibility(id, model_id, models(brand_id))",
     },
     redirect: "list",
     onMutationSuccess: (data) => {
-      const fetchedModelIds = result.data.map((res) => res.model_id);
+      // legacy 路径：用已加载的完整关系集合做差集，避免分页漏行（F15-3）
+      const current = (Data?.component_compatibility ?? []) as Array<{
+        id?: number;
+        model_id: number;
+      }>;
+      const { toDeleteIds, toInsertModelIds } = diffCompatibility(
+        current,
+        selectedModels,
+      );
 
-      // 检查当前选中的值是否和原始数据不同
-      const hasChanged =
-        selectedModels.length !== fetchedModelIds.length ||
-        selectedModels.some((id) => !fetchedModelIds.includes(id));
-      if (hasChanged) {
-        // 删除旧的
+      if (toDeleteIds.length > 0) {
         deleteMany(
-          {
-            resource: "component_compatibility",
-            ids: [...result.data.map((res) => res.id as number)],
-          },
+          { resource: "component_compatibility", ids: toDeleteIds },
           {
             onSuccess: () => {
-              // 添加新的
-              const componentCompatibilityForm = selectedModels.map(
-                (model: any) => ({
-                  component_id: data.data.id,
-                  model_id: model,
-                }),
-              );
-              mutate({ values: componentCompatibilityForm });
+              if (toInsertModelIds.length > 0) {
+                mutate({
+                  values: toInsertModelIds.map((modelId) => ({
+                    component_id: data.data.id,
+                    model_id: modelId,
+                  })),
+                });
+              }
             },
           },
         );
+        return;
+      }
+
+      if (toInsertModelIds.length > 0) {
+        mutate({
+          values: toInsertModelIds.map((modelId) => ({
+            component_id: data.data.id,
+            model_id: modelId,
+          })),
+        });
       }
     },
   });
@@ -90,15 +102,17 @@ export const InventoryComponentsEdit = () => {
 
   useEffect(() => {
     if (Data && !isInitialized) {
-      const modelId = Data?.component_compatibility.map(
-        (com: { model_id: number }) => com.model_id,
-      );
+      const compat = (Data?.component_compatibility ?? []) as Array<{
+        model_id: number;
+        models?: { brand_id?: number };
+      }>;
+      const modelId = compat.map((com) => com.model_id);
 
       const brandId: number[] = Array.from(
         new Set(
-          Data?.component_compatibility.map(
-            (com: { models: { brand_id: number } }) => com.models.brand_id,
-          ),
+          compat
+            .map((com) => com.models?.brand_id)
+            .filter((value): value is number => typeof value === "number"),
         ),
       );
 
@@ -114,23 +128,32 @@ export const InventoryComponentsEdit = () => {
     }
   }, [Data, form, handleBrandChange, isInitialized]);
 
-  const handleFinish = (values: any) => {
-    const componentForm = {
-      sku: values.sku,
-      name: values.name,
-      category_id: values.category_id,
-      supplier_id: values.supplier_id,
-      quality: values.quality,
-      cost_price: values.cost_price,
-      suggested_repair_price: values.suggested_repair_price,
-      partner_repair_price: values.partner_repair_price,
-    };
+  const handleFinish = async (values: any) => {
+    const header = buildComponentHeader(values);
+    const modelIds = normalizeModelIds(values.model_id ?? selectedModels);
 
-    onFinish(componentForm);
+    if (isRpcEnabled("catalog") && Data?.id) {
+      try {
+        await componentSave({ id: String(Data.id), header, modelIds });
+        open?.({
+          type: "success",
+          message: translate("inventory_components.message.saved"),
+        });
+        list("inventory_components");
+      } catch (error) {
+        open?.({
+          type: "error",
+          message: translate(toServiceError(error).translationKey),
+        });
+      }
+      return;
+    }
+
+    onFinish({ ...header });
   };
   return (
     <Edit
-      saveButtonProps={saveButtonProps}
+      saveButtonProps={{ ...saveButtonProps, "data-testid": "component-edit-save" } as never}
       title={translate("inventory_components.titles.edit", {
         name: Data?.name,
         interpolation: { escapeValue: false },
@@ -290,7 +313,7 @@ export const InventoryComponentsEdit = () => {
               label={translate("inventory_components.fields.cost")}
               name={["cost_price"]}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
           <Col span={6}>
@@ -298,7 +321,7 @@ export const InventoryComponentsEdit = () => {
               label={translate("inventory_components.fields.repair_price")}
               name={["suggested_repair_price"]}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
           <Col span={6}>
@@ -306,7 +329,7 @@ export const InventoryComponentsEdit = () => {
               label={translate("inventory_components.fields.partner_price")}
               name={["partner_repair_price"]}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
         </Row>

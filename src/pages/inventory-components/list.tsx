@@ -20,12 +20,18 @@ import {
 } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import { useTranslate, HttpError, useCan } from "@refinedev/core";
+import { useState } from "react";
 import { IInventoryComponent } from "../../interface";
 import { ListLoader } from "../../components/loadings";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
+import { isRpcEnabled } from "../../services/flags";
+import { ComponentDeleteButton } from "../../components/buttons";
 
 export const InventoryComponentsList = () => {
   const translate = useTranslate();
+  // 只有按品牌/机型筛选时才用 !inner（PostgREST 只有 inner 才会过滤主表行）；
+  // 默认用 left join，让“未关联机型”的配件仍然可见（A15）。
+  const [needsInnerJoin, setNeedsInnerJoin] = useState(false);
   const { data: canDelete } = useCan({
     resource: "inventory_components",
     action: "delete",
@@ -33,7 +39,7 @@ export const InventoryComponentsList = () => {
   const {
     tableProps,
     searchFormProps,
-    tableQuery: { isLoading },
+    tableQuery: { isLoading, refetch },
     setCurrentPage,
     pageCount,
   } = useTable<
@@ -45,11 +51,14 @@ export const InventoryComponentsList = () => {
     resource: "inventory_components",
     meta: {
       // 联表查询：分类、供应商
+      // 不用 !inner：没有兼容行的配件仍要出现在列表里（A15 孤立记录可见/可修复）
       select:
-        "*, categories(id, name), suppliers(id, name), component_compatibility!inner(model_id,models!inner(brand_id))",
+        `*, categories(id, name), suppliers(id, name), ` +
+        `component_compatibility${needsInnerJoin ? "!inner" : ""}(model_id, models(brand_id))`,
     },
     onSearch: (params) => {
       const { q, category_id, model_id, brand_id } = params;
+      setNeedsInnerJoin(Boolean(brand_id) || Boolean(model_id));
 
       return [
         {
@@ -234,6 +243,21 @@ export const InventoryComponentsList = () => {
           }}
         />
         <Table.Column
+          title={translate("inventory_components.compat.title")}
+          render={(_, record: any) => {
+            const count = record?.component_compatibility?.length ?? 0;
+            return count > 0 ? (
+              <Tag color="geekblue">
+                {translate("inventory_components.compat.count", { count })}
+              </Tag>
+            ) : (
+              <Tag color="warning">
+                {translate("inventory_components.compat.empty")}
+              </Tag>
+            );
+          }}
+        />
+        <Table.Column
           dataIndex="stock_quantity"
           title={translate("inventory_components.fields.stock")}
           render={(val) => (
@@ -285,18 +309,24 @@ export const InventoryComponentsList = () => {
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />
-              {canDelete?.can && (
-                <DeleteButton
-                  hideText
-                  size="small"
-                  recordItemId={record.id}
-                  onSuccess={() => {
-                    if (tableProps.dataSource?.length! <= 1) {
-                      setCurrentPage(pageCount - 1);
-                    }
-                  }}
-                />
-              )}
+              {canDelete?.can &&
+                (isRpcEnabled("catalog") ? (
+                  <ComponentDeleteButton
+                    record={record}
+                    onDeleted={() => refetch?.()}
+                  />
+                ) : (
+                  <DeleteButton
+                    hideText
+                    size="small"
+                    recordItemId={record.id}
+                    onSuccess={() => {
+                      if (tableProps.dataSource?.length! <= 1) {
+                        setCurrentPage(pageCount - 1);
+                      }
+                    }}
+                  />
+                ))}
             </Space>
           )}
         />

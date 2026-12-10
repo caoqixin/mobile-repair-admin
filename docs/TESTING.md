@@ -17,6 +17,20 @@
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
 
+**第四阶段环境限制**：本轮开发机没有 Docker（WSL `dockerd` 未运行、`sudo` 需密码），因此
+`supabase start/reset`、`supabase test db`、集成测试、Playwright 与容器验收**未执行**。
+可执行并通过的是：typecheck、lint、Vitest、build、pgTAP（`pg_prove` 直连独立 PostgreSQL 16）与纯 PG runner。
+
+## 第四阶段测试（4.1–4.5）
+
+| 层 | 内容 | 状态 |
+| --- | --- | --- |
+| 单元 | `warranty.test.ts`（15）、`component.test.ts`（9）、`finance.test.ts`（14）、`repair-status.test.ts`（10）、`access-control.test.ts`（8，已按新矩阵更新） | 通过：9 文件 / 82 用例 |
+| pgTAP | `100_p4_1_warranty.test.sql`（27）、`110_p4_2_component.test.sql`（18）、`120_p4_3_reporting.test.sql`（31）、`130_p4_4_access.test.sql`（19） | 通过（pg_prove，独立 PG 16） |
+| 纯 PG runner | 12 个迁移的安装/重放/升级/回滚/并发/原子性/P4 权限 | **105 PASS / 0 FAIL** |
+| 浏览器 | `tests/e2e/phase4.spec.ts`（取消、冲销、返修、作废、配件表单、合作商隔离、密码恢复、403 路由） | **已编写，未执行** |
+| 本地 Supabase / 集成 / 容器 | — | **未执行（无 Docker）** |
+
 ## 第三阶段测试（P0–P4）
 
 - 单元：`tests/unit/services.test.ts`（开关、请求键、错误映射）。
@@ -92,6 +106,7 @@ VITE_TX_REPAIR=rpc
 VITE_TX_PURCHASE=rpc
 VITE_TX_STOCK=rpc
 VITE_TX_TRANSACTION=rpc
+VITE_TX_CATALOG=rpc   # 第四阶段：配件档案 + 兼容机型原子保存
 ```
 
 重新启动 `npm run dev`。默认（未设置）为 legacy，适用于尚未应用 P4 的生产环境。
@@ -114,7 +129,7 @@ npm run test:e2e          # Chromium；测试自动启动 Vite（VITE_TX_*=rpc�
 npm run test:e2e:report   # 查看 HTML 报告
 ```
 
-配置见 `playwright.config.ts`：只允许本机 Supabase；webServer 注入 `VITE_TX_*=rpc`；`test-results/` 与 `playwright-report/` 不入库。E2E 覆盖登录/角色、深链/语言、零售结账、网络中断同键重试、库存盘盈盘亏、维修建单→完成→交付、手工收支；采购/取消/返修/双会话并发仍由 API/集成测试覆盖。
+配置见 `playwright.config.ts`：只允许本机 Supabase；webServer 注入 `VITE_TX_*=rpc`；`test-results/` 与 `playwright-report/` 不入库。E2E 覆盖登录/角色、深链/语言、零售结账、网络中断同键重试、库存盘盈盘亏、维修建单→完成→交付、手工收支。第四阶段新增 `phase4.spec.ts`：维修取消、管理员冲销、保修返修（占用/释放）、作废保修、配件表单校验与无兼容行配件可编辑、合作商只读伙伴价、`/update-password` 可达、前台访问财务创建返回 403。**该文件在无 Docker 环境未执行**；采购流程与双会话并发仍由 pgTAP/集成层覆盖。
 
 ## 纯 PostgreSQL harness（`supabase/harness`）
 
@@ -138,7 +153,7 @@ Runner 会创建多个一次性数据库，依次验证：
 
 `supabase/harness/00_supabase_shim.sql` 模拟 Supabase 的角色、`auth.users`、`auth.uid()` 和表级授权。它**不模拟** PostgREST/GoTrue，所以不能替代集成测试。
 
-已验证结果：44 PASS / 0 FAIL（PostgreSQL 16.16 + pgTAP 1.3.2）。Runner 会保留 `mr_verify_*` 数据库便于排查，重复运行会自动重建；确认无用后可手动 `dropdb`。
+已验证结果（第四阶段）：**105 PASS / 0 FAIL**（PostgreSQL 16.16 + pgTAP 1.3.2，13 个 pgTAP 文件全部通过）。Runner 会保留 `mr_verify_*` 数据库便于排查，重复运行会自动重建；确认无用后可手动 `dropdb`。
 
 ## 容器验收（`scripts/verify-container.sh`）
 

@@ -11,6 +11,64 @@
 5. P4 前必须完成开关切换，否则 legacy 页面会被拒绝；回滚用 P4 回滚脚本并恢复开关。
 6. 历史数据补平只用 `api_opening_balance_register`（只登记不改结存），需财务签认。
 
+## 0.2 第四阶段（4.1–4.4）执行顺序与核对
+
+顺序：`20260301000000` → `20260302000000` → `20260303000000` → `20260304000000`。
+
+在所有生产步骤之前确认：
+
+- [ ] 4.1 之前：核对 `warranties` 中 `status='claimed'` 但无进行中返修单的记录（历史取消未释放），
+      决定是否需要管理员逐条作废/释放；迁移**不会**自动改写这些记录。
+- [ ] 4.2 之前：核对 `inventory_components` 中无 `component_compatibility` 行的配件（迁移后会在列表显示为“未关联机型”）。
+- [ ] 4.3 之前：只读统计 `transactions` 的分类文本分布，确认 `app_finance_category_key` 映射结果符合预期；
+      历史自由文本会归入 `other`（界面仍显示原文）。
+- [ ] 4.3 之前：确认 `dashboard_*` 视图未被外部报表/BI 依赖旧列顺序（新列只追加在末尾，`dashboard_category_stats` 重建）。
+- [ ] 4.4 之前：与合作商确认报价只需“是否有货 + 伙伴价 + 品牌/机型”；
+      同时确认后台仍有账号代合作商取数的手段（不再能直接读配件表）。
+- [ ] 4.4 之前：确认采购收货/盘盈入库不受“改价仅管理员”守卫影响（迁移内已用会话标记放行，需在隔离副本验证一次收货）。
+
+只读核对 SQL（在副本执行）：
+
+```sql
+-- 保修占用异常
+select w.id, w.readable_id, w.status, w.claimed_at
+from warranties w
+where w.status = 'claimed'
+  and not exists (
+    select 1 from repair_orders ro
+    where ro.warranty_id = w.id and ro.status not in ('cancelled','delivered')
+  );
+
+-- 无兼容机型的配件
+select c.id, c.sku, c.name, c.stock_quantity
+from inventory_components c
+where not exists (select 1 from component_compatibility cc where cc.component_id = c.id);
+
+-- 财务分类文本分布
+select coalesce(category_key, category) as bucket, type, count(*), sum(amount)
+from transactions group by 1, 2 order by 4 desc;
+
+-- 成本快照缺失规模（迁移后为 NULL）
+select (select count(*) from repair_order_parts where cost_price is null) as parts,
+       (select count(*) from sales_order_items where cost_price is null) as sales;
+```
+
+验收（隔离副本）：
+
+- [ ] 4.1：返修占用 → 取消 → 保修回到 `active` 且 `claim_count` 不变；管理员作废后返修被拒。
+- [ ] 4.2：建配件 + 机型一次成功；任一机型无效时主档不落库；被维修引用的配件删除返回 `BS008`。
+- [ ] 4.3：一笔维修交付 + 一笔零售 + 一笔手工收入 → Dashboard“本年已确认收入”等于三笔之和；
+      退掉/取消未完成订单不改变收入；“待取机订单额”只统计 `completed`。
+- [ ] 4.4：合作商只能看到伙伴价与“是否有货”；前台访问 `/finance/transactions/create` 被拒且写入被 RPC 拒绝；
+      员工改价被 `BS005` 拒绝，管理员可以。
+
+回滚：
+
+| 迁移 | 回滚方式 | 说明 |
+| --- | --- | --- |
+| 4.1–4.4 | 无专门回滚脚本（加法迁移） | 关闭前端相关入口 / 恢复旧函数定义即可；**不要**删除 `category_key`、成本快照列或审计事件，它们已参与统计与追溯 |
+| 4.4 权限收紧 | 重新授予旧策略/权限（单独脚本，需评审） | 会重新暴露合作商成本与员工财务写入，应尽快修复并重新收紧 |
+
 ## 0. 原则
 
 - 一次只应用一个迁移；**绝不对已部署库重放基线** `20260101000000_baseline_schema.sql`（它会按快照重建策略/触发器，覆盖线上增量修改）。

@@ -41,6 +41,10 @@ P1="supabase/migrations/20260202000000_p1_sales_checkout.sql"
 P2="supabase/migrations/20260203000000_p2_repair_transactions.sql"
 P3="supabase/migrations/20260204000000_p3_purchase_stock.sql"
 P4="supabase/migrations/20260205000000_p4_closing.sql"
+P41="supabase/migrations/20260301000000_p4_1_warranty_lifecycle.sql"
+P42="supabase/migrations/20260302000000_p4_2_component_atomic.sql"
+P43="supabase/migrations/20260303000000_p4_3_reporting.sql"
+P44="supabase/migrations/20260304000000_p4_4_access.sql"
 
 apply_p0_p4() {
     local db="$1"
@@ -53,6 +57,10 @@ apply_p0_p4() {
     db_apply "$db" "$P2"
     db_apply "$db" "$P3"
     db_apply "$db" "$P4"
+    db_apply "$db" "$P41"
+    db_apply "$db" "$P42"
+    db_apply "$db" "$P43"
+    db_apply "$db" "$P44"
 }
 A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
 SHIM="supabase/harness/00_supabase_shim.sql"
@@ -152,10 +160,10 @@ apply_p0_p4 "$DB_INSTALL"
 grant_api_roles "$DB_INSTALL"
 # 重新应用 P4，确保测试前权限收紧生效（grant_api_roles 模拟 Supabase 默认授权）
 db_apply "$DB_INSTALL" "$P4"
-assert_eq "35" "$(db_query "$DB_INSTALL" "
+assert_eq "45" "$(db_query "$DB_INSTALL" "
     select count(*) from information_schema.tables
     where table_schema = 'public' and table_type in ('BASE TABLE','VIEW')
-")" "基线安装后 public 表/视图数量为 35"
+")" "基线安装后 public 表/视图数量为 45（4.1 新增 1 个、4.3 新增 9 个视图）"
 
 id_before="$(db_query "$DB_INSTALL" "select public.generate_tech_id('MC')")"
 db_apply "$DB_INSTALL" "$A02" >/dev/null

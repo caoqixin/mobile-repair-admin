@@ -14,6 +14,7 @@ import {
   Badge,
   Skeleton,
   Spin,
+  Statistic,
 } from "antd";
 import {
   DollarCircleOutlined,
@@ -35,6 +36,7 @@ import { KpiCard } from "../../components/cards";
 import { COLORS_BASE } from "../../constants";
 import { getRankColor } from "../../lib/utils";
 import {
+  IBusinessOverview,
   IInventorySummary,
   IMonthlyStats,
   IRepairStatusStats,
@@ -42,6 +44,10 @@ import {
   ITopModels,
   IYearlyStats,
 } from "../../interface";
+import {
+  REPAIR_STATUS_GROUPS,
+  groupRepairStatusCounts,
+} from "../../lib/finance";
 
 const QuickActionsWidget = React.lazy(() =>
   import("../../components/actions").then((module) => ({
@@ -145,6 +151,15 @@ export const Dashboard = () => {
     pagination: { mode: "off" },
   });
 
+  // 经营概览（4.3）：已确认收入拆分、待取机订单额、库存估值、成本缺失提示
+  const {
+    query: { data: overviewData, isLoading: overviewLoading },
+  } = useList<IBusinessOverview>({
+    resource: "v_business_overview",
+    pagination: { mode: "off" },
+  });
+  const overview = overviewData?.data?.[0];
+
   // ---  数据处理 ---
 
   const currentYearStats = useMemo(
@@ -192,50 +207,36 @@ export const Dashboard = () => {
     [inventoryData],
   );
 
-  const pieChartData = useMemo(() => {
+  const statusCounts = useMemo(() => {
     const raw = statusData?.data || [];
     const map: Record<string, number> = {};
     raw.forEach((r: IStatusStats) => (map[r.status] = Number(r.count)));
+    return map;
+  }, [statusData]);
 
-    return [
-      {
-        name: translate("repair_status.pending_check"),
-        value: (map["pending_check"] || 0) + (map["pending_quote"] || 0),
-        color: COLORS_BASE.warning,
-      },
-      {
-        name: translate("repair_status.repairing"),
-        value: (map["repairing"] || 0) + (map["waiting_parts"] || 0),
-        color: COLORS_BASE.primary,
-      },
-      {
-        name: translate("repair_status.completed"),
-        value: map["completed"] || 0,
-        color: COLORS_BASE.success,
-      },
-      {
-        name: translate("repair_status.delivered"),
-        value: map["delivered"] || 0,
-        color: COLORS_BASE.cyan,
-      },
-      {
-        name: translate("repair_status.cancelled"),
-        value: map["cancelled"] || 0,
-        color: "#d9d9d9",
-      },
-    ].filter((i) => i.value > 0);
-  }, [statusData, translate]);
+  // 状态分组集中维护（lib/finance）：覆盖全部 8 个状态，包含 approved
+  const pieChartData = useMemo(() => {
+    return groupRepairStatusCounts(statusCounts)
+      .map((group) => {
+        const meta = REPAIR_STATUS_GROUPS.find((g) => g.key === group.key);
+        return {
+          name: translate(meta?.labelKey as string),
+          value: group.value,
+          color: meta?.color ?? COLORS_BASE.primary,
+        };
+      })
+      .filter((i) => i.value > 0);
+  }, [statusCounts, translate]);
 
-  const activeRepairsCount = useMemo(() => {
-    return pieChartData
-      .filter((d) =>
-        [
-          translate("repair_status.pending_check"),
-          translate("repair_status.repairing"),
-        ].includes(d.name),
-      )
-      .reduce((a, b) => a + b.value, 0);
-  }, [pieChartData, translate]);
+  const activeRepairsCount = useMemo(
+    () =>
+      groupRepairStatusCounts(statusCounts)
+        .filter((g) =>
+          ["pending", "approved", "in_progress"].includes(g.key as string),
+        )
+        .reduce((a, b) => a + b.value, 0),
+    [statusCounts],
+  );
 
   const allModels = useMemo(() => topModelsData?.data || [], [topModelsData]);
   const top5Models = allModels.slice(0, 5);
@@ -366,6 +367,88 @@ export const Dashboard = () => {
           />
         </Col>
         {/* 这里留了两个空位，可以根据需要扩展，或者让上面的卡片宽一点 */}
+      </Row>
+
+      {/* 第三行：经营概览（4.3 统一口径） */}
+      <Row gutter={[24, 24]} style={{ marginTop: 24 }}>
+        <Col span={24}>
+          <Card
+            variant="borderless"
+            title={translate("dashboard.overview.title")}
+            loading={overviewLoading}
+            extra={
+              (overview?.unknown_cost_parts ?? 0) > 0 ||
+              (overview?.unknown_cost_sales ?? 0) > 0 ? (
+                <Tag color="warning">
+                  {translate("dashboard.overview.unknown_cost", {
+                    parts: overview?.unknown_cost_parts ?? 0,
+                    sales: overview?.unknown_cost_sales ?? 0,
+                  })}
+                </Tag>
+              ) : null
+            }
+          >
+            <Row gutter={[16, 16]}>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.repair_income")}
+                  value={overview?.year_repair_income}
+                  precision={2}
+                  prefix="€"
+                  valueStyle={{ color: COLORS_BASE.success }}
+                />
+              </Col>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.retail_income")}
+                  value={overview?.year_retail_income}
+                  precision={2}
+                  prefix="€"
+                  valueStyle={{ color: COLORS_BASE.cyan }}
+                />
+              </Col>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.manual_income")}
+                  value={overview?.year_manual_income}
+                  precision={2}
+                  prefix="€"
+                  valueStyle={{ color: COLORS_BASE.primary }}
+                />
+              </Col>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.pending_pickup")}
+                  value={overview?.pending_pickup_amount}
+                  precision={2}
+                  prefix="€"
+                  suffix={translate("dashboard.overview.pending_pickup_suffix", {
+                    count: overview?.pending_pickup_count ?? 0,
+                  })}
+                  valueStyle={{ color: COLORS_BASE.warning }}
+                />
+              </Col>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.inventory_value")}
+                  value={overview?.inventory_value}
+                  precision={2}
+                  prefix="€"
+                  valueStyle={{ color: COLORS_BASE.purple }}
+                />
+              </Col>
+              <Col xs={12} md={8} lg={4}>
+                <Statistic
+                  title={translate("dashboard.overview.year_expense")}
+                  value={overview?.year_expense}
+                  precision={2}
+                  prefix="€"
+                  valueStyle={{ color: COLORS_BASE.pink }}
+                />
+              </Col>
+            </Row>
+          </Card>
+        </Col>
       </Row>
 
       <Row gutter={[24, 24]} style={{ marginTop: 24 }}>

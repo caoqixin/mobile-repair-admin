@@ -311,8 +311,17 @@ export interface IPartnerInventoryView {
 // --- View 视图
 export interface IYearlyStats {
   year: number;
+  /** 该年开单数（不含取消），按开单日归属 */
   repair_count: number;
+  /** 已确认收入（财务流水口径） */
   total_revenue: number;
+  total_expense?: number;
+  net_amount?: number;
+  repair_revenue?: number;
+  retail_revenue?: number;
+  manual_revenue?: number;
+  delivered_count?: number;
+  cancelled_count?: number;
 }
 
 export interface ITopModels {
@@ -331,6 +340,31 @@ export interface IMonthlyStats {
   month: number;
   repair_count: number;
   total_revenue: number;
+  total_expense?: number;
+  net_amount?: number;
+  repair_revenue?: number;
+  retail_revenue?: number;
+  manual_revenue?: number;
+  delivered_count?: number;
+  cancelled_count?: number;
+}
+
+/** 4.3 经营概览（v_business_overview） */
+export interface IBusinessOverview {
+  business_date: string;
+  year_income: number;
+  year_expense: number;
+  year_repair_income: number;
+  year_retail_income: number;
+  year_manual_income: number;
+  month_income: number;
+  year_repair_count: number;
+  year_delivered_count: number;
+  pending_pickup_amount: number;
+  pending_pickup_count: number;
+  inventory_value: number;
+  unknown_cost_parts: number;
+  unknown_cost_sales: number;
 }
 
 export interface IInventorySummary {

@@ -4,7 +4,7 @@
 
 ## 当前任务边界
 
-第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）的实施与验收记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并在隔离环境验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧配置待核；GitHub Actions CI 已添加但尚未推送运行。第三阶段 3.0 设计已完成；3.1–3.4（P0–P4）已在仓库实现并在**本地 Supabase / 纯 PostgreSQL** 验证：新增 9 个迁移、`src/services/*`、受控 RPC、页面开关、pgTAP/集成/Harness 测试。**未推送、未应用生产迁移、未改 Cloudflare**。
+第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧待核；CI 已添加但尚未推送运行。第三阶段（P0–P4）实现事务基座与受控 RPC（9 个迁移、`src/services/*`、页面开关）。第四阶段（4.1–4.5）在隔离环境实现并验证：新增 4 个迁移（`202603*`）、A12 保修生命周期、A15 配件+机型原子保存、A16 统计口径与成本快照、A09/A10/A24/A28 权限与路由对齐；新增 `api_warranty_void`、`api_component_save`、`api_component_delete`，并新增构建期开关 `VITE_TX_CATALOG`。**未推送、未应用生产迁移、未改 Cloudflare、未执行本地 Supabase/集成/Playwright/容器验证（本机无 Docker）**。
 
 数据库迁移、授权/角色变更、部署与运行配置、历史数据修复，仍必须先分析影响并取得确认后再执行。`supabase/proposals/` 里的 SQL 不会被 Supabase CLI 执行；`supabase/migrations/` 的迁移已在本地验证，但生产库未执行。审查发现与本地验证都不构成修改线上服务的授权。
 
@@ -21,6 +21,9 @@
 | 测试与验证 | `tests/e2e/`（Playwright，需本机 Supabase）、`tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
 | 构建与部署 | `Dockerfile`（多阶段，Node 20，`serve -s` SPA 回退）、`.dockerignore`、`public/_redirects`、`wrangler.jsonc.example`、`docs/deploy/CLOUDFLARE_WORKERS.md`、`.github/workflows/ci.yml`（检查，不部署）。 |
 | 事务写入实现 | `src/services/`（client/errors/requestKey/flags/business）、`supabase/migrations/202602*`、`supabase/tests/050–080`。页面在 `VITE_TX_*=rpc` 时走 RPC，默认 legacy。 |
+| 保修与统计规则 | `src/lib/warranty.ts`（有效期/状态，与 `app_warranty_effective_status` 同口径）、`src/lib/finance.ts`（分类键/状态分组/毛利）、`supabase/migrations/20260301000000_p4_1_warranty_lifecycle.sql`、`20260303000000_p4_3_reporting.sql`。 |
+| 配件档案原子保存 | `src/lib/component.ts`、`src/pages/inventory-components/`、`api_component_save` / `api_component_delete`（`20260302000000`）。`VITE_TX_CATALOG=rpc` 时走 RPC。 |
+| 角色与可见范围 | `src/providers/accessControlProvider.ts`（CASL 矩阵）、`src/components/guards/resource-guard.tsx`（逐路由守卫）、`20260304000000_p4_4_access.sql`（RLS/伙伴视图/改价守卫）、`src/providers/auth.ts`（角色刷新与 AAL）。 |
 | 事务/写入路径设计 | `docs/design/TRANSACTION_ARCHITECTURE.md`（RPC/幂等/状态机/账本）、`docs/design/BUSINESS_RULES.md`（待确认规则）、`docs/design/IMPLEMENTATION_PLAN.md`（P0–P4）。现状写入代码：`src/pages/repair-orders/`、`sales-orders/create.tsx`、`purchase-orders/edit|show.tsx`、`stock-entries/create.tsx`；数据库副作用：`supabase/migrations/20260101000000_baseline_schema.sql` 第 8 节。 |
 
 ## 运行与检查
@@ -30,10 +33,10 @@
 - 已安装依赖时，可在仓库根执行以下检查（`lint:fix`、依赖安装和构建产物会写文件）：
 
 ```sh
-npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 115 警告，24 用例）
+npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 119 警告，82 用例）
 npm run build       # 生产构建
 npm test            # 仅单元测试
-npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4 权限（89 断言）
+npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4 权限（105 断言）+ 13 个 pgTAP 文件
 npm run test:e2e     # Playwright Chromium（需本地 Supabase + TEST_SUPABASE_*；webServer 注入 RPC 开关）
 ```
 
@@ -49,9 +52,11 @@ npm run test:e2e     # Playwright Chromium（需本地 Supabase + TEST_SUPABASE_
 - 数据库变更只写 `supabase/migrations/`，不改 `schema.sql` 快照；需业务确认的授权/角色 SQL 放 `supabase/proposals/`，回滚脚本放 `supabase/rollbacks/`。线上升级前先做结构/ACL 只读取证、在隔离副本演练并准备回滚，详见 `docs/migrations/README.md` 与 `docs/migrations/PRODUCTION_CHECKLIST.md`。【禁止】把基线迁移推送到已部署库。
 - 静态托管必须配置 SPA 回退（容器已用 `serve -s`，Cloudflare 见 `docs/deploy/CLOUDFLARE_WORKERS.md`）；新增页面路由后要在容器或预览环境直接刷新深链验证。
 - 关键写操作已收敛到 `public.api_*`（幂等请求键 + 唯一事件键 + 状态机 + 版本）。新增写路径必须沿用同一模式，不要再自行组合多次表写入。
+- 财务统计口径（第四阶段确认）：收入 = 已确认流水（维修交付 + 零售 + 手工），按 `Europe/Rome` 业务日；“待取机订单额”“库存估值”是独立指标；历史成本缺失处标记 unknown，不得用当前采购价补算。
+- 权限变更需同时修改 CASL（`accessControlProvider.ts`）、路由守卫（`ResourceGuard`）、RPC 角色校验与 RLS，并用 `tests/unit/access-control.test.ts` + `supabase/tests/130_*` 锁定。
 - P4 之后旧表写权限已撤销；**切换/回滚顺序**：先应用迁移（P0–P3）→ 部署默认 legacy 前端 → 将 `VITE_TX_*` 改为 `rpc` 并重新部署 → 最后应用 P4。P4 后 legacy 页面会失败。
 - `schema.sql` 是基线快照：它本身仍含循环外键与非幂等策略声明，**不要**按它安装或重放；安装/升级一律走 `supabase/migrations/`。涉及生产变更时先比对部署结构并验证迁移路径（`docs/migrations/PRODUCTION_CHECKLIST.md`）。生成目录 `dist/`、`node_modules/` 及历史 `bundle-stats.html` 不能作为构建成功的证明，请以 `npm run build`/CI 输出为准。
 
 ## 审查资料
 
-[项目概述](docs/audit/PROJECT_OVERVIEW.md) · [架构与数据模型](docs/audit/ARCHITECTURE.md) · [业务流程](docs/audit/BUSINESS_LOGIC.md) · [问题登记](docs/audit/CODE_AUDIT.md) · [优化路线](docs/audit/OPTIMIZATION_PLAN.md) · [A01/A02 安全核对](docs/audit/SECURITY_A01_A02.md) · [事务架构设计](docs/design/TRANSACTION_ARCHITECTURE.md) · [业务规则清单](docs/design/BUSINESS_RULES.md) · [事务实施计划](docs/design/IMPLEMENTATION_PLAN.md) · [迁移机制](docs/migrations/README.md) · [生产迁移检查清单](docs/migrations/PRODUCTION_CHECKLIST.md) · [测试基础](docs/TESTING.md) · [Cloudflare 部署](docs/deploy/CLOUDFLARE_WORKERS.md) · [第二阶段进展](docs/PROGRESS.md)。
+[项目概述](docs/audit/PROJECT_OVERVIEW.md) · [架构与数据模型](docs/audit/ARCHITECTURE.md) · [业务流程](docs/audit/BUSINESS_LOGIC.md) · [问题登记](docs/audit/CODE_AUDIT.md) · [优化路线](docs/audit/OPTIMIZATION_PLAN.md) · [A01/A02 安全核对](docs/audit/SECURITY_A01_A02.md) · [事务架构设计](docs/design/TRANSACTION_ARCHITECTURE.md) · [业务规则清单](docs/design/BUSINESS_RULES.md) · [事务实施计划](docs/design/IMPLEMENTATION_PLAN.md) · [迁移机制](docs/migrations/README.md) · [生产迁移检查清单](docs/migrations/PRODUCTION_CHECKLIST.md) · [测试基础](docs/TESTING.md) · [Cloudflare 部署](docs/deploy/CLOUDFLARE_WORKERS.md) · [第二/四阶段进展](docs/PROGRESS.md) · [第四阶段计划与复核](docs/design/PHASE4_PLAN.md)

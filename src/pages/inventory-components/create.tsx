@@ -1,13 +1,27 @@
 import { Create, useForm, useSelect } from "@refinedev/antd";
-import { useCreateMany, useTranslate } from "@refinedev/core";
+import {
+  useCreateMany,
+  useNavigation,
+  useNotification,
+  useTranslate,
+} from "@refinedev/core";
 import { Col, Form, Input, InputNumber, Row, Select } from "antd";
 import { useMemo, useState } from "react";
 import { IInventoryComponent } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
+import { useAuthStore } from "../../stores/authStore";
 import { QUALITY_OPTIONS } from "../../constants";
+import { isRpcEnabled } from "../../services/flags";
+import { componentSave } from "../../services/business";
+import { toServiceError } from "../../services/errors";
+import { buildComponentHeader, normalizeModelIds } from "../../lib/component";
 
 export const InventoryComponentsCreate = () => {
+  // 改价仅管理员（服务端 app_guard_price_change 同样校验）
+  const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const translate = useTranslate();
+  const { open } = useNotification();
+  const { list } = useNavigation();
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
   const { mutate } = useCreateMany({
     resource: "component_compatibility",
@@ -56,24 +70,34 @@ export const InventoryComponentsCreate = () => {
     isModelLoading,
   } = useInventoryOptions();
 
-  const handleFinish = (values: any) => {
-    const componentForm = {
-      sku: values.sku,
-      name: values.name,
-      category_id: values.category_id,
-      supplier_id: values.supplier_id,
-      quality: values.quality,
-      cost_price: values.cost_price,
-      suggested_repair_price: values.suggested_repair_price,
-      partner_repair_price: values.partner_repair_price,
-    };
+  const handleFinish = async (values: any) => {
+    const header = buildComponentHeader(values);
+    const modelIds = normalizeModelIds(values.model_id ?? selectedModels);
 
-    onFinish(componentForm);
+    // A15：主档 + 兼容机型一次事务提交，避免“建档成功、关系失败”的孤立配件
+    if (isRpcEnabled("catalog")) {
+      try {
+        await componentSave({ id: null, header, modelIds });
+        open?.({
+          type: "success",
+          message: translate("inventory_components.message.saved"),
+        });
+        list("inventory_components");
+      } catch (error) {
+        open?.({
+          type: "error",
+          message: translate(toServiceError(error).translationKey),
+        });
+      }
+      return;
+    }
+
+    onFinish({ ...header });
   };
 
   return (
     <Create
-      saveButtonProps={saveButtonProps}
+      saveButtonProps={{ ...saveButtonProps, "data-testid": "component-create-save" } as never}
       title={translate("inventory_components.titles.create")}
     >
       <Form {...formProps} onFinish={handleFinish} layout="vertical">
@@ -239,7 +263,7 @@ export const InventoryComponentsCreate = () => {
               name={["cost_price"]}
               initialValue={0}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
           <Col span={6}>
@@ -248,7 +272,7 @@ export const InventoryComponentsCreate = () => {
               name={["suggested_repair_price"]}
               initialValue={0}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
           <Col span={6}>
@@ -257,7 +281,7 @@ export const InventoryComponentsCreate = () => {
               name={["partner_repair_price"]}
               initialValue={0}
             >
-              <InputNumber min={0} prefix="€" />
+              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
             </Form.Item>
           </Col>
         </Row>

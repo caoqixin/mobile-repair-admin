@@ -47,6 +47,7 @@ export default defineConfig({
       VITE_TX_PURCHASE: "rpc",
       VITE_TX_STOCK: "rpc",
       VITE_TX_TRANSACTION: "rpc",
+      VITE_TX_CATALOG: "rpc",
     },
   },
 });

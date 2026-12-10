@@ -18,6 +18,10 @@ import { REPAIR_STATUS_OPTIONS } from "../../constants";
 import { ListLoader } from "../../components/loadings";
 import { useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
+import {
+  CancelRepairButton,
+  VoidRepairButton,
+} from "../../components/buttons";
 
 const { Text } = Typography;
 
@@ -233,13 +237,15 @@ export const RepairOrderList = () => {
         <Table.Column
           title={translate("table.actions")}
           render={(_, record: any) => (
-            <Space>
-              {!(
-                record.status == "delivered" || record.status == "cancelled"
-              ) && (
-                <EditButton hideText size="small" recordItemId={record.id} />
-              )}
+            <Space wrap>
+              {/* 已完成仍需进入编辑页确认交付；已交付/已取消不再可编辑 */}
+              {record.status !== "delivered" &&
+                record.status !== "cancelled" && (
+                  <EditButton hideText size="small" recordItemId={record.id} />
+                )}
               <ShowButton hideText size="small" recordItemId={record.id} />
+              <CancelRepairButton record={record} />
+              <VoidRepairButton record={record} />
             </Space>
           )}
         />

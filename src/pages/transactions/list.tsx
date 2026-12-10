@@ -16,6 +16,7 @@ import { ITransaction } from "../../interface";
 import { ListLoader } from "../../components/loadings";
 import { FinancialStats } from "../../components/stats";
 import { PAYMENT_OPTIONS } from "../../constants";
+import { financeCategoryLabel } from "../../lib/finance";
 
 const { Text } = Typography;
 
@@ -134,12 +135,14 @@ export const TransactionsList = () => {
           sorter
         />
 
-        {/* 类别 */}
+        {/* 类别：稳定键 + 中/意文案（历史自由文本原样显示） */}
         <Table.Column
-          width={120}
+          width={140}
           dataIndex="category"
           title={translate("transactions.fields.category")}
-          render={(value) => <Tag>{value}</Tag>}
+          render={(_, record: ITransaction & { category_key?: string }) => (
+            <Tag>{financeCategoryLabel(translate, record)}</Tag>
+          )}
         />
 
         {/* 支付方式 */}

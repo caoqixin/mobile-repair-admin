@@ -27,7 +27,8 @@ export const InventoryComponentsShow = () => {
     query: { isLoading },
   } = useShow({
     meta: {
-      select: "*, component_compatibility!inner(models(name))",
+      // 不用 !inner：没有兼容行的配件也要能查看（A15）
+      select: "*, component_compatibility(id, model_id, models(name))",
     },
   });
 
@@ -148,12 +149,21 @@ export const InventoryComponentsShow = () => {
               <Descriptions.Item
                 label={translate("inventory_components.labels.models")}
               >
-                {record?.component_compatibility.map(
-                  (models: { models: { name: string } }) => (
-                    <Tag key={models.models.name} icon={<MobileOutlined />}>
-                      {models.models.name}
-                    </Tag>
-                  ),
+                {(record?.component_compatibility ?? []).length === 0 ? (
+                  <Tag color="warning">
+                    {translate("inventory_components.compat.empty")}
+                  </Tag>
+                ) : (
+                  (record?.component_compatibility ?? []).map(
+                    (models: { id?: number; models?: { name?: string } }) => (
+                      <Tag
+                        key={models.id ?? models.models?.name}
+                        icon={<MobileOutlined />}
+                      >
+                        {models.models?.name}
+                      </Tag>
+                    ),
+                  )
                 )}
               </Descriptions.Item>
             </Descriptions>

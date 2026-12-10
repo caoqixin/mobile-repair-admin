@@ -14,17 +14,18 @@ import { ListLoader } from "../../components/loadings";
 export const FaultList = () => {
   const translate = useTranslate();
 
+  // A28：按真实资源与动作判断（原先全部探测 device_models/create）
   const { data: canCreate } = useCan({
-    resource: "device_models",
+    resource: "faults",
     action: "create",
   });
   const { data: canEdit } = useCan({
-    resource: "device_models",
-    action: "create",
+    resource: "faults",
+    action: "edit",
   });
   const { data: canDelete } = useCan({
-    resource: "device_models",
-    action: "create",
+    resource: "faults",
+    action: "delete",
   });
 
   const { triggerExport, isLoading: exportLoading } = useExport<IFault>();

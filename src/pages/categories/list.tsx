@@ -19,11 +19,11 @@ export const CategoryList = () => {
   });
   const { data: canEdit } = useCan({
     resource: "categories",
-    action: "create",
+    action: "edit",
   });
   const { data: canDelete } = useCan({
     resource: "categories",
-    action: "create",
+    action: "delete",
   });
   const translate = useTranslate();
   const {

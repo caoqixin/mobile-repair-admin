@@ -1,4 +1,4 @@
-import { Button, Popconfirm } from "antd";
+import { Button, Popconfirm, Tooltip } from "antd";
 import { RedoOutlined } from "@ant-design/icons";
 import {
   useCreate,
@@ -10,6 +10,10 @@ import {
 import { isRpcEnabled } from "../../services/flags";
 import { repairCreateReturn } from "../../services/business";
 import { toServiceError } from "../../services/errors";
+import {
+  effectiveWarrantyStatus,
+  isWarrantyClaimable,
+} from "../../lib/warranty";
 
 type Props = {
   record: any; // 传入当前的保修单记录
@@ -26,6 +30,9 @@ export const CreateReturnButton = ({ record }: Props) => {
 
   const { data: userData } = useGetIdentity();
 
+  const claimable = isWarrantyClaimable(record);
+  const state = effectiveWarrantyStatus(record);
+
   // 处理返修逻辑
   const handleCreateReturn = async () => {
     if (isRpcEnabled("repair")) {
@@ -37,7 +44,10 @@ export const CreateReturnButton = ({ record }: Props) => {
             id: record.repair_orders?.readable_id,
           }),
         });
-        open?.({ type: "success", message: translate("warranty.message.success") });
+        open?.({
+          type: "success",
+          message: translate("warranty.message.success"),
+        });
         show("repair_orders", result.document?.id as string);
       } catch (error) {
         open?.({
@@ -48,12 +58,16 @@ export const CreateReturnButton = ({ record }: Props) => {
       return;
     }
 
-    // 检查是否已经是 'claimed' 状态，防止重复点击
-    if (record.status === "claimed") {
+    // legacy 路径：仍由服务端状态机/占用函数兜底，前端只做提示
+    if (state === "claimed") {
       open?.({
         type: "error",
         message: translate("warranty.message.warning"),
       });
+      return;
+    }
+    if (!claimable) {
+      open?.({ type: "error", message: translate("errors.invalid_state") });
       return;
     }
 
@@ -63,7 +77,7 @@ export const CreateReturnButton = ({ record }: Props) => {
         resource: "repair_orders",
         values: {
           customer_id: record.customer_id, // 关联同一个客户
-          technician_id: userData.id,
+          technician_id: userData?.id,
 
           // 复用设备信息
           model_id: record.repair_orders?.model_id,
@@ -74,7 +88,7 @@ export const CreateReturnButton = ({ record }: Props) => {
 
           // 自动备注
           problem_description: translate("warranty.text.description", {
-            count: record.claim_count + 1,
+            count: (record.claim_count || 0) + 1,
             id: record.repair_orders?.readable_id,
           }),
           total_price: 0,
@@ -88,8 +102,8 @@ export const CreateReturnButton = ({ record }: Props) => {
             message: translate("warranty.message.success"),
           });
 
-          // 3. 创建成功后，跳转到新单的编辑页
-          show("repair_orders", data.data.id as number);
+          // 3. 创建成功后，跳转到新单的详情页
+          show("repair_orders", data.data.id as string);
         },
         onError: (error) => {
           open?.({
@@ -103,25 +117,33 @@ export const CreateReturnButton = ({ record }: Props) => {
     );
   };
 
+  const disabledReason =
+    state === "claimed"
+      ? translate("warranty.status.claimed")
+      : translate("warranty.status.expired");
+
   return (
     <Popconfirm
       title={translate("warranty.confirm.title")}
       description={translate("warranty.confirm.description", {
-        count: record.claimed_count || 0,
+        count: record.claim_count || 0,
       })}
       onConfirm={handleCreateReturn}
       okText={translate("warranty.confirm.okText")}
       cancelText={translate("warranty.confirm.cancelText")}
+      disabled={!claimable}
     >
-      <Button
-        icon={<RedoOutlined />}
-        size="small"
-        loading={isPending}
-        // 如果状态已经是 claimed，禁用按钮
-        disabled={record.status === "claimed"}
-      >
-        {translate("warranty.confirm.confirmText")}
-      </Button>
+      <Tooltip title={claimable ? undefined : disabledReason}>
+        <Button
+          icon={<RedoOutlined />}
+          size="small"
+          loading={isPending}
+          disabled={!claimable}
+          data-testid="warranty-return"
+        >
+          {translate("warranty.confirm.confirmText")}
+        </Button>
+      </Tooltip>
     </Popconfirm>
   );
 };

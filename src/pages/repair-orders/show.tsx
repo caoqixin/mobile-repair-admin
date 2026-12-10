@@ -1,4 +1,4 @@
-import { useShow, useTranslate } from "@refinedev/core";
+import { useShow, useTranslate, useNavigation } from "@refinedev/core";
 import { Show, DateField } from "@refinedev/antd";
 import {
   Typography,
@@ -9,23 +9,57 @@ import {
   Row,
   Col,
   Divider,
+  Space,
+  Button,
 } from "antd";
-import { UserOutlined, MobileOutlined } from "@ant-design/icons";
+import {
+  UserOutlined,
+  MobileOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
 import { REPAIR_STATUS_OPTIONS } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
+import {
+  CancelRepairButton,
+  VoidRepairButton,
+} from "../../components/buttons";
+import { WARRANTY_STATUS_META, effectiveWarrantyStatus } from "../../lib/warranty";
 
 const { Title, Text } = Typography;
 
 export const RepairOrderShow = () => {
   const translate = useTranslate();
+  const { show } = useNavigation();
   const { query } = useShow({
     meta: {
       select:
-        "*, customers(full_name, phone), models(name), repair_order_parts(*, inventory_components(name, sku)), profiles(full_name,email)",
+        "*, customers(full_name, phone), models(name), repair_order_parts(*, inventory_components(name, sku)), profiles(full_name,email), source_warranty:warranties!repair_orders_warranty_id_fkey(id, readable_id, status, end_date), own_warranty:warranties!warranties_repair_order_id_fkey(id, readable_id, status, end_date)",
     },
   });
   const { data, isLoading } = query;
   const record = data?.data;
+
+  const renderWarrantyLink = (warranty: any) => {
+    if (!warranty) return null;
+    const state = effectiveWarrantyStatus(warranty);
+    const meta = WARRANTY_STATUS_META[state];
+    return (
+      <Space wrap>
+        <Button
+          type="link"
+          size="small"
+          icon={<SafetyCertificateOutlined />}
+          onClick={() => show("warranties", warranty.id)}
+        >
+          {warranty.readable_id}
+        </Button>
+        {meta && <Tag color={meta.color}>{translate(meta.labelKey)}</Tag>}
+        <Text type="secondary">
+          <DateField value={warranty.end_date} format="DD/MM/YYYY" />
+        </Text>
+      </Space>
+    );
+  };
 
   return (
     <Show
@@ -33,6 +67,13 @@ export const RepairOrderShow = () => {
       title={translate("repair_orders.titles.show", {
         id: record?.readable_id,
       })}
+      headerButtons={({ defaultButtons }) => (
+        <>
+          {record && <CancelRepairButton record={record} />}
+          {record && <VoidRepairButton record={record} />}
+          {defaultButtons}
+        </>
+      )}
     >
       <Row gutter={24}>
         <Col span={16}>
@@ -181,6 +222,30 @@ export const RepairOrderShow = () => {
                   {formatCurrency(record?.total_price - record?.deposit)}
                 </Text>
               </Descriptions.Item>
+              {(record?.source_warranty || record?.own_warranty) && (
+                <Descriptions.Item
+                  label={translate("repair_orders.info.checkout.warranty")}
+                >
+                  <Space direction="vertical" size={4}>
+                    {record?.source_warranty && (
+                      <Space direction="vertical" size={0}>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {translate("repair_orders.info.checkout.source_warranty")}
+                        </Text>
+                        {renderWarrantyLink(record.source_warranty)}
+                      </Space>
+                    )}
+                    {record?.own_warranty && (
+                      <Space direction="vertical" size={0}>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {translate("repair_orders.info.checkout.own_warranty")}
+                        </Text>
+                        {renderWarrantyLink(record.own_warranty)}
+                      </Space>
+                    )}
+                  </Space>
+                </Descriptions.Item>
+              )}
             </Descriptions>
           </Card>
         </Col>

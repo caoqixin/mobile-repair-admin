@@ -14,14 +14,17 @@ import {
   UserOutlined,
   HistoryOutlined,
   SearchOutlined,
+  ToolOutlined,
 } from "@ant-design/icons";
-import dayjs from "dayjs";
 
-import { ToolOutlined } from "@ant-design/icons";
 import { ListLoader } from "../../components/loadings";
-import { CreateReturnButton } from "../../components/buttons";
+import { CreateReturnButton, VoidWarrantyButton } from "../../components/buttons";
 import { useTranslate } from "@refinedev/core";
-import { calculateProgress } from "../../lib/utils";
+import {
+  WARRANTY_STATUS_META,
+  effectiveWarrantyStatus,
+  warrantyProgress,
+} from "../../lib/warranty";
 
 const { Text } = Typography;
 
@@ -59,22 +62,14 @@ export const WarrantyList = () => {
     },
   });
 
-  // 状态颜色映射
-  const getStatusTag = (status: string) => {
-    const map: any = {
-      active: { color: "success", label: translate("warranty.status.active") },
-      expired: {
-        color: "default",
-        label: translate("warranty.status.expired"),
-      },
-      voided: { color: "error", label: translate("warranty.status.void") },
-      claimed: {
-        color: "processing",
-        label: translate("warranty.status.claimed"),
-      },
+  // 状态颜色映射：统一走 lib/warranty（与服务端 app_warranty_effective_status 同口径）
+  const getStatusTag = (record: any) => {
+    const state = effectiveWarrantyStatus(record);
+    const conf = WARRANTY_STATUS_META[state] ?? {
+      color: "default",
+      labelKey: "warranty.status.active",
     };
-    const conf = map[status] || { color: "default", label: status };
-    return <Tag color={conf.color}>{conf.label}</Tag>;
+    return <Tag color={conf.color}>{translate(conf.labelKey)}</Tag>;
   };
   if (isLoading) {
     return <ListLoader />;
@@ -135,18 +130,19 @@ export const WarrantyList = () => {
         <Table.Column
           dataIndex="status"
           title={translate("warranty.fields.status")}
-          render={(val) => getStatusTag(val)}
+          render={(_, record: any) => getStatusTag(record)}
         />
 
         <Table.Column
           title={translate("warranty.fields.duration")}
           width={200}
           render={(_, record: any) => {
-            const percent = calculateProgress(
+            const percent = warrantyProgress(
               record.start_date,
               record.end_date,
             );
-            const isExpired = dayjs().isAfter(dayjs(record.end_date));
+            const state = effectiveWarrantyStatus(record);
+            const isExpired = state === "expired" || state === "voided";
 
             return (
               <div>
@@ -164,7 +160,11 @@ export const WarrantyList = () => {
                 <Tooltip
                   title={
                     isExpired
-                      ? translate("warranty.status.expired")
+                      ? translate(
+                          state === "voided"
+                            ? "warranty.status.void"
+                            : "warranty.status.expired",
+                        )
                       : `${translate("warranty.text.until")} ${record.end_date}`
                   }
                 >
@@ -173,7 +173,13 @@ export const WarrantyList = () => {
                     showInfo={false}
                     size="small"
                     status={isExpired ? "exception" : "active"}
-                    strokeColor={isExpired ? "#d9d9d9" : "#52c41a"}
+                    strokeColor={
+                      state === "voided"
+                        ? "#ffccc7"
+                        : isExpired
+                          ? "#d9d9d9"
+                          : "#52c41a"
+                    }
                   />
                 </Tooltip>
               </div>
@@ -204,9 +210,8 @@ export const WarrantyList = () => {
           render={(_, record: any) => (
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
-              {record.status === "active" && (
-                <CreateReturnButton record={record} />
-              )}
+              <CreateReturnButton record={record} />
+              <VoidWarrantyButton record={record} />
             </Space>
           )}
         />

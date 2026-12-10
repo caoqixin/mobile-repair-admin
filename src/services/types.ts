@@ -61,3 +61,14 @@ export interface StockAdjustLineInput {
   unit_cost?: number;
   reason: string;
 }
+
+export interface ComponentHeaderInput {
+  sku: string;
+  name: string;
+  category_id: number | null;
+  supplier_id: string | null;
+  quality: string;
+  cost_price: number;
+  suggested_repair_price: number;
+  partner_repair_price: number | null;
+}

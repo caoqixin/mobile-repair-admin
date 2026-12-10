@@ -91,14 +91,20 @@ export const PurchaseOrderEdit = () => {
   // --- 数据回显逻辑 ---
   const record = query?.data?.data;
 
-  const statusOptions = useMemo(
-    () =>
-      PURCHASE_STATUS_OPTIONS.map((o) => ({
-        ...o,
-        label: translate(o.label),
-      })),
-    [PURCHASE_STATUS_OPTIONS, translate],
-  );
+  // RPC 模式只允许合法的状态动作：草稿→草稿/下单；已下单只能在详情页收货
+  const statusOptions = useMemo(() => {
+    const all = PURCHASE_STATUS_OPTIONS.map((o) => ({
+      ...o,
+      label: translate(o.label),
+    }));
+    if (!isRpcEnabled("purchase")) return all;
+
+    const current = (record?.status as string) ?? "draft";
+    if (current === "draft") {
+      return all.filter((o) => ["draft", "ordered"].includes(String(o.value)));
+    }
+    return all.filter((o) => String(o.value) === current);
+  }, [PURCHASE_STATUS_OPTIONS, translate, record?.status]);
   useEffect(() => {
     if (record) {
       // 1. 设置基础字段

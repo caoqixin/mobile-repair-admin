@@ -117,9 +117,11 @@ export const formatCurrency = (value: number | string) => {
 };
 
 // 计算剩余天数百分比 (用于进度条)
+// 起止相同或数据异常时返回 100，避免 NaN 渲染（F45-5）
 export const calculateProgress = (start: string, end: string) => {
   const total = dayjs(end).diff(dayjs(start), "day");
+  if (!Number.isFinite(total) || total <= 0) return 100;
   const passed = dayjs().diff(dayjs(start), "day");
   const percent = Math.max(0, Math.min(100, (passed / total) * 100));
-  return percent;
+  return Number.isFinite(percent) ? percent : 100;
 };
