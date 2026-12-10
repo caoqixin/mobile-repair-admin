@@ -5,6 +5,54 @@
 -- docs/migrations/PRODUCTION_CHECKLIST.md 做只读核对与审批。
 -- ==============================================================================
 
+-- 0) 迁移前检查：先失败、后 DDL，避免半完成状态
+do $preflight$
+declare
+  v_count bigint;
+begin
+  select count(*) into v_count from (
+    select readable_id from public.repair_orders where readable_id is not null group by 1 having count(*) > 1
+    union all
+    select readable_id from public.sales_orders where readable_id is not null group by 1 having count(*) > 1
+    union all
+    select readable_id from public.purchase_orders where readable_id is not null group by 1 having count(*) > 1
+    union all
+    select readable_id from public.warranties where readable_id is not null group by 1 having count(*) > 1
+  ) d;
+  if v_count > 0 then
+    raise exception 'P4 preflight: % duplicate readable_id groups found', v_count;
+  end if;
+
+  select count(*) into v_count from public.stock_entry_items
+  where (component_id is null) = (item_id is null)
+     or quantity = 0
+     or coalesce(cost_price, 0) < 0;
+  if v_count > 0 then
+    raise exception 'P4 preflight: % invalid stock_entry_items rows', v_count;
+  end if;
+
+  select count(*) into v_count from public.purchase_order_items
+  where (component_id is null) = (item_id is null)
+     or quantity is null or quantity <= 0
+     or coalesce(unit_cost, 0) < 0;
+  if v_count > 0 then
+    raise exception 'P4 preflight: % invalid purchase_order_items rows', v_count;
+  end if;
+
+  select count(*) into v_count from public.sales_order_items
+  where quantity is null or quantity <= 0 or coalesce(unit_price, 0) < 0;
+  if v_count > 0 then
+    raise exception 'P4 preflight: % invalid sales_order_items rows', v_count;
+  end if;
+
+  select count(*) into v_count from public.repair_order_parts
+  where quantity is null or quantity <= 0 or coalesce(unit_price, 0) < 0;
+  if v_count > 0 then
+    raise exception 'P4 preflight: % invalid repair_order_parts rows', v_count;
+  end if;
+end;
+$preflight$;
+
 -- 1) 可读单号唯一（存在重复时中止迁移，要求人工核对，不自动改号）
 do $uniq$
 begin

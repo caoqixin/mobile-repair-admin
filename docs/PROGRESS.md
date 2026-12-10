@@ -18,7 +18,7 @@
 | — | CI | **已实现**；首次运行待推送验证 | GitHub Actions：检查 + 本地数据库 + 容器，不含部署 |
 | — | 配置隔离 | 已加固并验证 | `.env*` 不入库/不入镜像；集成测试强制本机 |
 | 3.0 | 核心业务事务架构设计 | 完成 | `docs/design/` 三份文档 |
-| 3.1–3.4 | P0 事务基座 → P1 零售 → P2 维修 → P3 采购/库存 → P4 收口 | **已实现并在本地 Supabase / 纯 PostgreSQL 验证**；未推送、未上生产 | 9 个新迁移、12 个 api_* RPC、`src/services/*`、页面开关、pgTAP/集成/Harness 测试 |
+| 3.1–3.4 | P0 事务基座 → P1 零售 → P2 维修 → P3 采购/库存 → P4 收口 | **已实现并在本地 Supabase / 纯 PostgreSQL 验证**；未推送、未上生产 | 9 个新迁移、12 个 api_* RPC、`src/services/*`、页面开关、pgTAP/集成/Playwright/Harness 测试 |
 
 ## 验证环境（全部为隔离环境）
 
@@ -182,6 +182,8 @@
 | A01 提案 + `supabase test db supabase/tests-proposed` | 11 断言通过；应用后集成测试仍通过 |
 | `bash supabase/harness/run-plain-postgres.sh`（PG 16） | 44 PASS / 0 FAIL |
 | `bash scripts/verify-container.sh` | 通过 |
+| `npx playwright test`（Chromium，本地 Supabase） | 10/10 通过 |
+| `bash supabase/harness/verify-p4-preflight.sh` | 通过（脏数据被预检拒绝；修正后迁移成功；对账视图发现 3 类差异） |
 | `.github/workflows/ci.yml` YAML 解析 | 通过（未在 GitHub 运行） |
 
 ## 第三阶段 3.0 · 核心业务事务架构设计（本轮）
@@ -292,6 +294,54 @@ P4 撤销的是 `authenticated` 的表级写权限；旧触发器仍保留给 se
 - 保修过期调度（A12）、伙伴可见性（A09）、MFA 服务端强制（A10）仍为待办。
 - 未新增 `wrangler.jsonc`；Cloudflare 侧仍待配置/验证。
 - 生产迁移、生产权限收口、Cloudflare 部署**均未执行**。
+
+## 第三阶段最终验收（3.5）
+
+### 代码审查与修复
+
+复核 P0–P4 迁移/RPC/Service/页面后，本轮修复了以下问题：
+
+1. **功能开关失效**：`src/services/flags.ts` 通过 `import.meta as ...` 间接读取环境变量，Vite 无法静态替换，运行时 env 为空，页面始终走 legacy（在 P4 库上表现为 42501）。改为直接引用 `import.meta.env`。已用浏览器实测 `VITE_TX_*=rpc` 生效。
+2. **维修编辑自动改价（A14）**：编辑/建单的 watcher 在加载时把总价覆盖成配件小计，导致“手动报价 + 定金”被拒。RPC 模式下停用自动覆盖，保留人工总价。
+3. **配件载荷 labelInValue**：`normalizePartsInput` 只接受字符串，实际表单是 `{value,label}`，导致配件被静默丢弃。已兼容两种形态并补单元测试路径。
+4. **页面成功导航不可靠**：Refine `list()` 在步骤表单/编辑页未触发跳转，改为成功后显式导航；避免“已落库但页面停留”。
+5. **P4 迁移前检查**：P4 先做 preflight（重复单号、明细约束），失败时在任何 DDL 之前中止；新增 `supabase/harness/verify-p4-preflight.sh` 用合成脏数据验证。
+6. **错误文案缺失**：补充 `repair_orders.message.created`（zh/it），避免通知显示原始键。
+
+### Playwright E2E（Chromium，本地 Supabase，合成数据）
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `auth.spec.ts`（5） | 四种角色登录落点、退出、深链刷新、中/意切换 |
+| `business.spec.ts`（5） | 零售多商品结账（DB 金额/库存/流水/收入）；网络中断不落库 + 同键重试只成交一次；库存盘盈/盘亏（管理员）；维修建单（备注/手工总价/配件）→完成扣件→交付保修与收入；手工收支 |
+| 结果 | **10/10 通过**；失败时保留 trace/screenshot/video/report（已加入 .gitignore） |
+
+覆盖缺口（未浏览器化，已有 API/集成/DB 测试）：采购创建/编辑/下单/收货、维修取消/冲销、返修按钮、双会话并发编辑、多模块部分 RPC 组合。记录为未验证，不标记通过。
+
+### 新旧兼容矩阵（实际验证）
+
+| 组合 | 结果 |
+| --- | --- |
+| 第二阶段数据库（baseline+A02）+ legacy | 纯 PG harness 与 A02 回滚场景通过；旧触发器路径可用（历史测试） |
+| P0–P3 + legacy | 纯 PG 升级场景可应用；旧表写入权限仍在（P4 前）。未做完整浏览器矩阵 |
+| P0–P3 + RPC | RPC 函数在 P0–P3 阶段已可调用（集成测试在 P4 库验证）；未单独用 P3-only 库跑浏览器 |
+| P0–P3 + 部分模块 RPC | 通过构建期开关支持；未逐组合浏览器验证 |
+| P4 + 全部 RPC | **浏览器 E2E 10/10 通过** |
+| P4 + legacy | pgTAP 040 断言 authenticated 直接写维修单返回 42501；runner P4 权限检查通过；浏览器 legacy 写入会失败（设计如此） |
+| P4 权限回滚 + legacy 兼容 | runner 场景：回滚后表级写权限恢复，重新应用 P4 再次收紧，通过 |
+| 失败自动回退 legacy | 未实现、未发生：Service 仅在网络错误时同键重试，业务错误不切路径（E2E 网络中断用例验证不落库） |
+
+### 迁移与回滚演练
+
+- 空库 → P4：`supabase db reset`（11 个迁移）通过。
+- 第二阶段库 → P4：纯 PG runner 增量升级通过。
+- 合成脏数据（重复单号、空单、负库存、重复收入、非法明细）：P4 preflight 在 DDL 前失败；修正后重新应用成功；对账视图能发现负库存/空单/交付收入笔数异常。
+- P4 权限回滚 → 重新收紧：通过。
+- P0–P3 完整降级演练未做；以“关闭开关/恢复触发器函数”为回退方案，新业务数据只做向前修复（冲销/期初），不删除。
+
+### CI
+
+新增 `e2e` job（Playwright + 本地 Supabase + 上传报告），与 quality/database/container 并列；未推送，未产生 GitHub 运行记录。
 
 ## 待确认 / 阻塞事项
 

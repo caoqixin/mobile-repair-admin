@@ -7,16 +7,13 @@ export type TxModule = "sales" | "repair" | "purchase" | "stock" | "transaction"
 const moduleEnvKey = (module: TxModule): string =>
   `VITE_TX_${module.toUpperCase()}`;
 
-const readEnv = (): Record<string, unknown> => {
-  const meta = import.meta as unknown as {
-    env?: Record<string, unknown>;
-  };
-  return meta.env ?? {};
-};
+// 直接引用 import.meta.env，Vite 才能在构建期静态替换；
+// 通过 `import.meta as ...` 间接访问会导致运行时 env 为空。
+const buildEnv = import.meta.env as unknown as Record<string, unknown>;
 
 export const txMode = (
   module: TxModule,
-  env: Record<string, unknown> = readEnv(),
+  env: Record<string, unknown> = buildEnv,
 ): "legacy" | "rpc" => {
   const value = env[moduleEnvKey(module)];
   return value === "rpc" ? "rpc" : "legacy";

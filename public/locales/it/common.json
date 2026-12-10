@@ -794,6 +794,7 @@
     },
     "message": {
       "customer": "Cliente creato e selezionato",
+      "created": "Riparazione salvata",
       "model": "Modello creato",
       "fault": "Guasto creato"
     }

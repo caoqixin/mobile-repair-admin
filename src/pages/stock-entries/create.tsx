@@ -213,6 +213,7 @@ export const StockEntriesCreate = () => {
               initialValue="in"
             >
               <Select
+                data-testid="stock-direction"
                 options={[
                   { value: "in", label: "IN / 入库" },
                   { value: "out", label: "OUT / 出库" },

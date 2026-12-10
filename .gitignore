@@ -23,6 +23,10 @@ dist-ssr
 supabase/.temp/
 supabase/.branches/
 coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 .wrangler/
 
 # Editor directories and files

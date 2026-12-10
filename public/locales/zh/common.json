@@ -625,6 +625,7 @@
     },
     "message": {
       "created": "工单已保存",
+      "created": "工单已保存",
       "success": "入库成功",
       "successDescription": "库存已增加，最新进价已更新，订单已锁定。",
       "error": "操作失败",
@@ -796,6 +797,7 @@
       }
     },
     "message": {
+      "created": "工单已保存",
       "customer": "客户创建成功并已选中",
       "model": "型号创建成功",
       "fault": "故障类型创建成功"

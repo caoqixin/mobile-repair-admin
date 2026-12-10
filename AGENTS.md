@@ -18,7 +18,7 @@
 | 进销存/账务 | `src/pages/purchase-orders/`、`src/pages/stock-entries/`、两种 `inventory-*` 页面、`src/pages/sales-orders/`、`src/pages/transactions/` 及对应 SQL 表、触发器、汇总视图。 |
 | 类型、显示与报表 | `src/interface/index.d.ts`、`src/constants/`、`src/lib/`、`src/components/charts/`、`src/pages/dashboard/` 以及两套 `public/locales/{zh,it}/common.json`。 |
 | 数据库结构与迁移 | `supabase/migrations/`（安装/升级入口）、`supabase/proposals/`（待批准 SQL，CLI 不执行）、`supabase/rollbacks/`（回滚脚本）、`supabase/tests/`（pgTAP）、`docs/migrations/README.md`、`docs/migrations/PRODUCTION_CHECKLIST.md`。`schema.sql` 只是基线快照，不再作为安装入口。 |
-| 测试与验证 | `tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
+| 测试与验证 | `tests/e2e/`（Playwright，需本机 Supabase）、`tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
 | 构建与部署 | `Dockerfile`（多阶段，Node 20，`serve -s` SPA 回退）、`.dockerignore`、`public/_redirects`、`wrangler.jsonc.example`、`docs/deploy/CLOUDFLARE_WORKERS.md`、`.github/workflows/ci.yml`（检查，不部署）。 |
 | 事务写入实现 | `src/services/`（client/errors/requestKey/flags/business）、`supabase/migrations/202602*`、`supabase/tests/050–080`。页面在 `VITE_TX_*=rpc` 时走 RPC，默认 legacy。 |
 | 事务/写入路径设计 | `docs/design/TRANSACTION_ARCHITECTURE.md`（RPC/幂等/状态机/账本）、`docs/design/BUSINESS_RULES.md`（待确认规则）、`docs/design/IMPLEMENTATION_PLAN.md`（P0–P4）。现状写入代码：`src/pages/repair-orders/`、`sales-orders/create.tsx`、`purchase-orders/edit|show.tsx`、`stock-entries/create.tsx`；数据库副作用：`supabase/migrations/20260101000000_baseline_schema.sql` 第 8 节。 |
@@ -34,6 +34,7 @@ npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 
 npm run build       # 生产构建
 npm test            # 仅单元测试
 npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4 权限（89 断言）
+npm run test:e2e     # Playwright Chromium（需本地 Supabase + TEST_SUPABASE_*；webServer 注入 RPC 开关）
 ```
 
 - 数据库/集成测试需要本机 Docker：`npm run db:start`、`db:reset`、`test:db`、`test:integration`（Supabase CLI 固定 3.6.0）。集成测试强制只连 `localhost`/`127.0.0.1`，未配置 `TEST_SUPABASE_*` 时整组跳过；不要把线上地址或密钥写进测试环境。

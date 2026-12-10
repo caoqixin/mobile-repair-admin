@@ -258,6 +258,7 @@ export const SalesOrderCreate = () => {
           >
             {/* 搜索栏 */}
             <Input
+              data-testid="product-search"
               size="large"
               placeholder={translate("sales_orders.create.placeholder")}
               prefix={<BarcodeOutlined />}
@@ -300,6 +301,7 @@ export const SalesOrderCreate = () => {
                       >
                         <Card
                           hoverable
+                          data-testid={`product-${item.sku}`}
                           onClick={() => addToCart(item)}
                           size="small"
                           style={{ cursor: "pointer", overflow: "hidden" }}
@@ -501,6 +503,7 @@ export const SalesOrderCreate = () => {
                 type="primary"
                 size="large"
                 block
+                data-testid="checkout"
                 icon={<PayCircleOutlined />}
                 onClick={handleCheckout}
                 loading={isLoading}

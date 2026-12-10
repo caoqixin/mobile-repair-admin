@@ -96,6 +96,26 @@ VITE_TX_TRANSACTION=rpc
 
 重新启动 `npm run dev`。默认（未设置）为 legacy，适用于尚未应用 P4 的生产环境。
 
+## P4 迁移前检查（合成脏数据）
+
+```sh
+# Linux/WSL，以具备 CREATEDB 的角色运行
+bash supabase/harness/verify-p4-preflight.sh
+```
+
+验证：重复单号/非法明细使 P4 在任何 DDL 前失败；修正后重新迁移成功；对账视图能发现负库存、空单、交付收入笔数异常。
+
+## Playwright E2E
+
+```sh
+# 本地 Supabase 运行中，导出 TEST_SUPABASE_* 后：
+npx playwright install chromium
+npm run test:e2e          # Chromium；测试自动启动 Vite（VITE_TX_*=rpc）
+npm run test:e2e:report   # 查看 HTML 报告
+```
+
+配置见 `playwright.config.ts`：只允许本机 Supabase；webServer 注入 `VITE_TX_*=rpc`；`test-results/` 与 `playwright-report/` 不入库。E2E 覆盖登录/角色、深链/语言、零售结账、网络中断同键重试、库存盘盈盘亏、维修建单→完成→交付、手工收支；采购/取消/返修/双会话并发仍由 API/集成测试覆盖。
+
 ## 纯 PostgreSQL harness（`supabase/harness`）
 
 无 Docker 的环境用普通 PostgreSQL 16 验证迁移 SQL、触发器、RLS 与函数权限：
@@ -132,9 +152,10 @@ npm run container:verify
 
 - `quality`：`npm ci` → typecheck → lint → 单元测试 → build → 断言 `dist/_redirects`。
 - `database`：Supabase CLI 3.6.0 → `supabase start` → `db reset` → `supabase test db` → 导出**本地**连接 → `test:integration`。
+- `e2e`：本地 Supabase + Chromium Playwright（上传 `playwright-report`/`test-results`）。
 - `container`：Docker 构建、启动、深链与 `.env` 检查。
 - 只读权限（`contents: read`），不使用 secrets，不部署、不推送迁移、不连接生产。
-- **未验证**：工作流尚未推送，首次运行结果待确认。
+- **未验证**：工作流尚未推送，首次运行结果待确认；本地 Playwright 需要 WSL/Docker 中的 Supabase 保持运行。
 
 ## 未覆盖与后续
 

@@ -9,7 +9,6 @@ import {
 import {
   useCreateMany,
   useGetIdentity,
-  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -58,7 +57,6 @@ export const RepairOrderCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { data: userData } = useGetIdentity();
-  const { list } = useNavigation();
   const [newCustomerOption, setNewCustomerOption] = useState<{
     label: string;
     value: string;
@@ -101,7 +99,7 @@ export const RepairOrderCreate = () => {
             type: "success",
             message: translate("repair_orders.message.created"),
           });
-          list("repair_orders");
+          window.location.assign("/repairs");
         } catch (error) {
           open?.({
             type: "error",
@@ -140,6 +138,7 @@ export const RepairOrderCreate = () => {
 
   // 🔥 自动计算逻辑：当配件变化时，更新 total_price
   useEffect(() => {
+    if (isRpcEnabled("repair")) return; // 走 RPC 时保留人工确认的总价
     if (!parts) return;
 
     // 计算配件总额
@@ -727,6 +726,7 @@ export const RepairOrderCreate = () => {
             )}
             {current < formList.length - 1 && (
               <Button
+                data-testid="repair-next"
                 onClick={() => {
                   gotoStep(current + 1);
                 }}
@@ -737,7 +737,7 @@ export const RepairOrderCreate = () => {
               </Button>
             )}
             {current === formList.length - 1 && (
-              <SaveButton {...saveButtonProps} />
+              <SaveButton {...saveButtonProps} data-testid="repair-submit" />
             )}
           </>
         }

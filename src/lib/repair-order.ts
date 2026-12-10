@@ -7,7 +7,7 @@ import type { OrderStatus } from "../interface";
  * 纯函数，便于用单元测试锁定“表单有值就必须写入”的回归。
  */
 export interface RepairOrderPartInput {
-  component_id?: string | null;
+  component_id?: string | { value?: string } | null;
   quantity?: number | null;
   unit_price?: number | null;
 }
@@ -73,6 +73,13 @@ export const normalizePartsInput = (
   if (!Array.isArray(parts)) return [];
 
   return parts
+    .map((part) => {
+      const componentId =
+        typeof part?.component_id === "string"
+          ? part.component_id
+          : part?.component_id?.value;
+      return { ...part, component_id: componentId };
+    })
     .filter(
       (part) =>
         part && typeof part.component_id === "string" && part.component_id !== "",
@@ -81,7 +88,7 @@ export const normalizePartsInput = (
       const quantity = Number(part.quantity);
       const unitPrice = Number(part.unit_price);
       return {
-        component_id: part.component_id,
+        component_id: part.component_id as string,
         quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
         unit_price: Number.isFinite(unitPrice) ? unitPrice : 0,
       };

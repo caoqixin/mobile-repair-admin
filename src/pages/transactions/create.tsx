@@ -51,7 +51,7 @@ export const TransactionsCreate = () => {
   return (
     <Create
       title={translate("transactions.titles.create")}
-      saveButtonProps={saveButtonProps}
+      saveButtonProps={{ ...saveButtonProps, "data-testid": "transaction-save" } as never}
     >
       <Form
         {...formProps}

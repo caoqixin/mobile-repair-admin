@@ -94,7 +94,7 @@ export const Header: React.FC<RefineThemedLayoutHeaderProps> = ({
             selectedKeys: currentLocale ? [currentLocale] : [],
           }}
         >
-          <Button type="text">
+          <Button type="text" data-testid="language-switch">
             <Space>
               <Avatar size={16} src={`/images/flags/${currentLocale}.svg`} />
               {currentLocale === "it" ? "Italiano" : "简体中文"}
@@ -106,7 +106,7 @@ export const Header: React.FC<RefineThemedLayoutHeaderProps> = ({
         <Space style={{ marginLeft: "8px" }} size="middle">
           {user && (
             <Dropdown menu={{ items: userMenuItems }} trigger={["click"]}>
-              <Button type="text" style={{ padding: "0 8px" }}>
+              <Button type="text" style={{ padding: "0 8px" }} data-testid="user-menu">
                 <Space size="small">
                   <Text strong>{user.full_name || user.email}</Text>
                   <DownOutlined style={{ fontSize: "12px" }} />

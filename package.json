@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^20",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
@@ -67,7 +68,9 @@
     "db:reset": "supabase db reset",
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:verify": "bash supabase/harness/run-plain-postgres.sh",
-    "container:verify": "bash scripts/verify-container.sh"
+    "container:verify": "bash scripts/verify-container.sh",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "browserslist": {
     "production": [

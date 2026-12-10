@@ -13,7 +13,7 @@
 | `supabase/rollbacks/` | 对应迁移的回滚脚本（A02、A01），已在隔离环境实测。 |
 | `supabase/tests/` | pgTAP 回归，`supabase test db` 执行（4 个文件 28 断言）。 |
 | `supabase/tests-proposed/` | 需先应用提案才执行的测试（A01，11 断言）。 |
-| `supabase/harness/` | 无 Docker 时的纯 PostgreSQL 兼容层与验证 runner。 |
+| `supabase/harness/` | 无 Docker 时的纯 PostgreSQL 兼容层与验证 runner；P4 预检脚本 `verify-p4-preflight.sh`。 |
 | `supabase/config.jsonc` | 本地 CLI 配置（`project_id`、端口、迁移开关）。CLI 固定为开发依赖 `supabase@3.6.0`：`config.jsonc` 格式与 CLI 大版本绑定。 |
 | `schema.sql`（根目录） | 基线快照，仅用于对照阅读，不再是安装入口。 |
 

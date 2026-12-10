@@ -3,7 +3,6 @@ import { Edit, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
-  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -33,7 +32,6 @@ import { toServiceError } from "../../services/errors";
 export const RepairOrderEdit = () => {
   const translate = useTranslate();
   const { open } = useNotification();
-  const { list } = useNavigation();
   // 1. 数据更新 Hooks
   const { mutateAsync: deleteParts } = useDeleteMany();
   const { mutateAsync: createParts } = useCreateMany();
@@ -119,6 +117,7 @@ export const RepairOrderEdit = () => {
 
   // 4. 自动计算逻辑 (与 Create 页面保持一致)
   useEffect(() => {
+    if (isRpcEnabled("repair")) return; // 走 RPC 时保留人工确认的总价
     if (parts?.length == 0) {
       return;
     }
@@ -164,7 +163,7 @@ export const RepairOrderEdit = () => {
             type: "success",
             message: translate("repair_orders.message.created"),
           });
-          list("repair_orders");
+          window.location.assign("/repairs");
           return;
         }
         await repairSave({
@@ -188,7 +187,7 @@ export const RepairOrderEdit = () => {
           type: "success",
           message: translate("repair_orders.message.created"),
         });
-        list("repair_orders");
+        window.location.assign("/repairs");
       } catch (error) {
         open?.({
           type: "error",
@@ -253,7 +252,7 @@ export const RepairOrderEdit = () => {
         id: record?.readable_id,
       })}
       isLoading={formLoading}
-      saveButtonProps={{ ...saveButtonProps, onClick: form.submit }}
+      saveButtonProps={{ ...saveButtonProps, onClick: form.submit, "data-testid": "repair-save" } as never}
     >
       <Form {...formProps} layout="vertical" onFinish={handleFinish}>
         <Row gutter={24}>
@@ -288,6 +287,7 @@ export const RepairOrderEdit = () => {
                     name="status"
                   >
                     <Select
+                      data-testid="repair-status"
                       options={status_options}
                       placeholder={translate(
                         "repair_orders.form.price.statusPlaceholder",
