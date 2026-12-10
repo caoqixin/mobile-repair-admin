@@ -50,7 +50,8 @@ const STAFF_PERMISSIONS: Record<string, Action[]> = {
 };
 
 // === 创建权限工厂函数 ===
-const defineAbilitiesFor = (role: string): AppAbility => {
+// 导出以便在单元测试中直接校验角色矩阵，不需要渲染 React。
+export const defineAbilitiesFor = (role: string): AppAbility => {
   const { can, build } = new AbilityBuilder<AppAbility>(createMongoAbility);
 
   switch (role) {

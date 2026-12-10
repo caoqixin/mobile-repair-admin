@@ -73,15 +73,16 @@ const authProvider: AuthProvider = {
       },
     };
   },
-  register: async ({ email, password, full_name, role, redirectPath }) => {
+  register: async ({ email, password, full_name, redirectPath }) => {
     try {
+      // 不传 role：角色必须由服务端/管理员流程决定，不能让客户端元数据提权（A01）。
+      // 服务端当前仍会从元数据取值，收紧动作见 supabase/proposals 里的 A01 提案。
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
         options: {
           data: {
             full_name,
-            role,
           },
         },
       });

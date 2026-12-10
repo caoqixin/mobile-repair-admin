@@ -9,9 +9,6 @@ import {
   Table,
   Tag,
   Typography,
-  Row,
-  Col,
-  Flex,
 } from "antd";
 import { WarningOutlined, RightOutlined } from "@ant-design/icons";
 import {
@@ -49,8 +46,14 @@ export const FaultStats = () => {
         breakdown = [...item.models_breakdown];
       } else if (typeof item.models_breakdown === "string") {
         try {
-          breakdown = JSON.parse(item.models_breakdown);
-        } catch (e) {}
+          const parsed: unknown = JSON.parse(item.models_breakdown);
+          if (Array.isArray(parsed)) {
+            breakdown = parsed as IFaultModelBreakdown[];
+          }
+        } catch {
+          // 解析失败时保留空明细（该故障仍计入总数），避免整块图表崩溃。
+          breakdown = [];
+        }
       }
 
       // 2. 提前做好排序 (降序)

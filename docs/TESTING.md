@@ -1,0 +1,121 @@
+# 测试基础设施（A18）
+
+基线 `3965bf0` 没有测试脚本、测试目录或 CI。现在有四种互补的检查：**单元测试**（无外部依赖）、**pgTAP 数据库测试**、**supabase-js 集成测试**（本地 Supabase）、**纯 PostgreSQL harness**（无 Docker 时的 SQL 验证）。
+
+## 分层与命令
+
+| 层 | 命令 | 依赖 | 默认执行 |
+| --- | --- | --- | --- |
+| 类型检查 | `npm run typecheck` | 无 | 是（`check` 包含） |
+| Lint | `npm run lint` | 无 | 是（`check` 包含） |
+| 单元 | `npm test`（`test:watch` 监听） | 无 | 是（`check` 包含） |
+| 生产构建 | `npm run build` | 无 | CI 执行 |
+| pgTAP | `npm run db:reset && npm run test:db` | Docker + 本地 Supabase | CI 执行 |
+| 集成 | `npm run test:integration` | 本地 Supabase + `TEST_SUPABASE_*` | CI 执行；本地无变量时整组跳过 |
+| 纯 PG harness | `npm run db:verify` | PostgreSQL + pgTAP + pg_prove（无需 Docker） | 手动/可选 |
+| 容器验收 | `npm run container:verify` | Docker | CI 执行 / 手动 |
+
+提交前检查：`npm run check`（typecheck + lint + 单元测试）。
+
+## 单元测试（`tests/unit`）
+
+| 文件 | 锁定的行为 |
+| --- | --- |
+| `repair-order-payload.test.ts` | A13：`additional_notes` 必进载荷、空值转 `null`、故障标签拼接、配件空行过滤、金额缺省 0 |
+| `env.test.ts` | 客户端必需环境变量、错误信息不回显配置值、URL 形状 |
+| `access-control.test.ts` | CASL 角色矩阵：admin/technician/front_desk/partner/未知角色 |
+| `constants-i18n.test.ts` | 维修状态映射完整、建单选项是全集子集、中/意语言键集合一致、新增展示键存在、工具函数兜底 |
+
+## pgTAP（`supabase/tests`）
+
+事务内执行并回滚；`supabase test db` 收集 `supabase/tests/*.sql`（不递归 `tests-proposed`）。
+
+| 文件 | 覆盖 | 断言 |
+| --- | --- | --- |
+| `010_baseline_structure.test.sql` | 核心表/视图/函数/触发器存在，循环外键已补齐 | 13 |
+| `020_a02_generate_tech_id.test.sql` | SECURITY DEFINER、固定 `search_path`、普通角色无 EXECUTE、非法前缀被拒、`digits` 归一 | 7 |
+| `030_repair_notes.test.sql` | A13 备注写入/读回、未填为 NULL、显式清空 | 3 |
+| `040_readable_id_insert_path.test.sql` | **关键**：收紧权限后 authenticated 仍能经触发器生成 RO/SO 单号；直接调用被拒；序号递增 | 5 |
+
+`supabase/tests-proposed/090_a01_signup_role.test.sql`（11 断言）需要先应用 A01 提案，覆盖：元数据角色被忽略、role 无默认值、自助建档被禁、非管理员提权失败（含绕过 RLS 的守卫）、service_role 可授权、管理员读写不受影响。
+
+## 集成测试（`tests/integration`）
+
+通过 `@supabase/supabase-js` 直连**本机** Supabase（PostgREST + GoTrue + PostgreSQL）：
+
+- `helpers/local-supabase.ts` 只允许 `localhost`/`127.0.0.1`/`::1`，否则抛错；缺少 `TEST_SUPABASE_URL`、`TEST_SUPABASE_ANON_KEY`、`TEST_SUPABASE_SERVICE_ROLE_KEY` 时整组跳过。
+- 夹具由 service_role 现场创建（客户、品牌、型号、配件、商品），带随机后缀；测试账号使用 `example.test`。
+- `repair-flow.test.ts`：A13 备注写后读、completed 扣件并生成维修出库单、delivered 生成保修与一笔维修收入。
+- `inventory-sales.test.ts`：销售头记收入/行扣库存、采购收货入库并锁定已收货单。
+- `access-control.test.ts`：匿名、员工、伙伴三种会话的读写边界。
+
+这些断言记录的是**当前已部署规则**。修复 A03/A04/A05/A06 等的原子性时，要同步更新断言，让改动先在本地暴露差异。
+
+### 准备本地环境
+
+```sh
+npm run db:start
+# 从 CLI 输出取本地 API URL 与 key（不要提交）
+export TEST_SUPABASE_URL=http://127.0.0.1:54321
+export TEST_SUPABASE_ANON_KEY=...
+export TEST_SUPABASE_SERVICE_ROLE_KEY=...
+npm run db:reset
+npm run test:db
+npm run test:integration
+```
+
+Windows PowerShell 用 `$env:TEST_SUPABASE_URL="..."`。
+
+### 已验证（2026-12-10）
+
+- `supabase db reset`：2 个迁移应用成功。
+- `supabase test db`：4 文件 / 28 断言通过。
+- `npm run test:integration`：3 文件 / 9 用例通过（基线状态）。
+- 应用 A01 提案后：090 的 11 断言通过，集成测试仍 9/9 通过（验证 `create-user` 场景 B 的兼容路径）。
+- A01 回滚脚本执行后：自助建档策略与 `front_desk` 默认值恢复。
+
+## 纯 PostgreSQL harness（`supabase/harness`）
+
+无 Docker 的环境用普通 PostgreSQL 16 验证迁移 SQL、触发器、RLS 与函数权限：
+
+```sh
+# PostgreSQL 16 + pgTAP + pg_prove，以具备 CREATEDB 的角色运行
+npm run db:verify
+# 可选自定义库名前缀
+DB_BASE=mr_verify npm run db:verify
+```
+
+Runner 会创建多个一次性数据库，依次验证：
+
+1. 空库安装 + 基线/A02 重放（幂等）。
+2. 增量升级（基线 → A02）与权限变化。
+3. A02 回滚脚本 → 建单 → 再次升级。
+4. A01 提案 + 提案测试。
+5. 并发：新前缀 12 会话只建一个序列、12 个唯一单号；并发插入销售单单号唯一。
+6. 单请求内失败回滚：配件数量非法时，状态、出库单、库存都不被部分写入。
+
+`supabase/harness/00_supabase_shim.sql` 模拟 Supabase 的角色、`auth.users`、`auth.uid()` 和表级授权。它**不模拟** PostgREST/GoTrue，所以不能替代集成测试。
+
+已验证结果：44 PASS / 0 FAIL（PostgreSQL 16.16 + pgTAP 1.3.2）。Runner 会保留 `mr_verify_*` 数据库便于排查，重复运行会自动重建；确认无用后可手动 `dropdb`。
+
+## 容器验收（`scripts/verify-container.sh`）
+
+```sh
+npm run container:verify
+```
+
+构建镜像（占位公开配置）→ 启动 → 检查 `/`、`/repairs/create`、`/settings/staff`、`/assets/*.js` → 断言镜像内没有 `.env`。已验证通过。
+
+## CI（`.github/workflows/ci.yml`）
+
+- `quality`：`npm ci` → typecheck → lint → 单元测试 → build → 断言 `dist/_redirects`。
+- `database`：Supabase CLI 3.6.0 → `supabase start` → `db reset` → `supabase test db` → 导出**本地**连接 → `test:integration`。
+- `container`：Docker 构建、启动、深链与 `.env` 检查。
+- 只读权限（`contents: read`），不使用 secrets，不部署、不推送迁移、不连接生产。
+- **未验证**：工作流尚未推送，首次运行结果待确认。
+
+## 未覆盖与后续
+
+- 触发器顺序与“头行分开提交”的原子性（A03/A04/A06/A27）：本次已验证**单个数据库请求**内失败会整体回滚；多个浏览器请求之间的原子性仍未解决，需要服务端事务/幂等键设计。
+- MFA、找回密码邮件、打印与剪贴板（A10/A24/A21）：需要浏览器/邮件环境。
+- 测试数据禁止真实客户电话、IMEI、员工邮箱；一律使用 `example.test` 与合成数据。

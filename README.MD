@@ -118,7 +118,8 @@
 git clone [https://github.com/your-username/mobile-repair-erp.git](https://github.com/your-username/mobile-repair-erp.git)
 cd mobile-repair-erp
 
-npm install
+# Node >= 20（见 .nvmrc / package.json engines）
+npm ci
 
 ```
 
@@ -126,8 +127,10 @@ npm install
 
 ```bash
 VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_KEY=your_supabase_anon_key
+VITE_SUPABASE_PUBLISHABLE_KEY=your_anon_or_publishable_key
 ```
+
+完整变量清单见 `.env.example`。`VITE_` 变量会打包进浏览器，只能放公开配置；不要把 service_role key 或数据库密码写进去。
 
 ### 运行项目
 
@@ -136,3 +139,32 @@ VITE_SUPABASE_KEY=your_supabase_anon_key
 npm run dev
 
 ```
+
+## ✅ 检查与测试
+
+```bash
+npm run check              # 类型检查 + ESLint + 单元测试
+npm run build              # 生产构建
+npm run db:verify          # 纯 PostgreSQL 验证迁移/回滚/并发/原子性（无需 Docker）
+npm run container:verify   # Docker 构建 + 启动 + SPA 深链验收
+```
+
+需要 Docker 时可用本地 Supabase 跑数据库与集成测试：
+
+```bash
+npm run db:start
+npm run db:reset
+npm run test:db
+# 从 supabase status 取本地连接后：
+npm run test:integration
+```
+
+测试只允许连接本机数据库；详细说明见 [docs/TESTING.md](docs/TESTING.md)。CI 见 [.github/workflows/ci.yml](.github/workflows/ci.yml)，只做检查，不做部署。
+
+## 🗃 数据库迁移
+
+`supabase/migrations/` 是唯一的安装/升级入口；`schema.sql` 只是基线快照。升级顺序、兼容性、回滚和上线检查清单见 [docs/migrations/README.md](docs/migrations/README.md) 与 [docs/migrations/PRODUCTION_CHECKLIST.md](docs/migrations/PRODUCTION_CHECKLIST.md)。
+
+## ☁️ 部署
+
+推送到 GitHub 后由 Cloudflare 自动部署。SPA 深链需要在托管侧配置回退（容器使用 `serve -s`；Cloudflare 见 [docs/deploy/CLOUDFLARE_WORKERS.md](docs/deploy/CLOUDFLARE_WORKERS.md)）。Docker 构建需要传入公开的 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 构建参数。

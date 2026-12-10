@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# 纯 PostgreSQL 验证 runner（无需 Docker / Supabase CLI）
+#
+# 用途: 在隔离的本地 PostgreSQL 16 上验证:
+#   1. 空库安装 + 同一迁移重复执行（幂等）
+#   2. 增量升级（基线 -> A02）与再次执行
+#   3. pgTAP 结构/权限/备注测试
+#   4. A01 提案 + 提案测试（独立库）
+#   5. A02 回滚脚本（恢复权限后可再次升级）
+#   6. 单号并发唯一性、单请求内失败回滚
+#
+# 前置:
+#   - PostgreSQL >= 14，已安装 pgTAP（Debian/Ubuntu: postgresql-16-pgtap）
+#   - 以具备 CREATEDB 的角色连接（本地默认 postgres）
+#   - pg_prove 在 PATH 中
+#   - 通过 PGHOST/PGPORT/PGUSER/PGPASSWORD 指定连接（默认本机 socket）
+#
+# 用法:
+#   bash supabase/harness/run-plain-postgres.sh
+#   DB_BASE=mr_verify bash supabase/harness/run-plain-postgres.sh
+#
+# 注意: 仅用于本地/CI 的空库验证，不要指向任何生产或共享数据库。
+# ==============================================================================
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
+
+PSQL="${PSQL:-psql}"
+DB_BASE="${DB_BASE:-mr_verify}"
+
+BASELINE="supabase/migrations/20260101000000_baseline_schema.sql"
+A02="supabase/migrations/20260102000000_a02_readable_id_hardening.sql"
+A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
+SHIM="supabase/harness/00_supabase_shim.sql"
+ROLLBACK_A02="supabase/rollbacks/20260102000000_a02_readable_id_hardening.rollback.sql"
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+PASS=0
+FAIL=0
+
+log() { printf '\n=== %s\n' "$*"; }
+ok() { PASS=$((PASS + 1)); printf 'PASS  %s\n' "$*"; }
+bad() { FAIL=$((FAIL + 1)); printf 'FAIL  %s\n' "$*" >&2; }
+
+assert_eq() {
+    local expected="$1" actual="$2" message="$3"
+    if [[ "$expected" == "$actual" ]]; then ok "$message"; else bad "$message (expected [$expected], got [$actual])"; fi
+}
+
+assert_contains() {
+    local haystack="$1" needle="$2" message="$3"
+    if [[ "$haystack" == *"$needle"* ]]; then ok "$message"; else bad "$message (missing [$needle])"; fi
+}
+
+db_reset() {
+    dropdb --if-exists "$1" >/dev/null 2>&1 || true
+    createdb "$1"
+}
+
+db_query() {
+    "$PSQL" -X -tAq -v ON_ERROR_STOP=1 -d "$1" -c "$2"
+}
+
+db_apply() {
+    local db="$1" file="$2" out
+    if ! out="$("$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$db" -f "$file" 2>&1)"; then
+        printf '%s\n' "$out" >&2
+        bad "执行失败: $file"
+        return 1
+    fi
+    if grep -q '^ERROR' <<<"$out"; then
+        printf '%s\n' "$out" >&2
+        bad "执行包含错误: $file"
+        return 1
+    fi
+    ok "应用 $file"
+}
+
+db_apply_expect_failure() {
+    local db="$1" file="$2" out
+    if out="$("$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$db" -f "$file" 2>&1)"; then
+        bad "预期失败但执行成功: $file"
+        return 1
+    fi
+    ok "预期失败: $file"
+}
+
+grant_api_roles() {
+    db_query "$1" "
+        grant usage on schema public to anon, authenticated, service_role;
+        grant all on all tables in schema public to anon, authenticated, service_role;
+        grant all on all sequences in schema public to anon, authenticated, service_role;
+    " >/dev/null
+}
+
+prepare_baseline() {
+    local db="$1"
+    db_reset "$db"
+    db_apply "$db" "$SHIM"
+    db_apply "$db" "$BASELINE"
+}
+
+run_pgtap() {
+    local db="$1"
+    shift
+    local out
+    if ! out="$(pg_prove -d "$db" "$@" 2>&1)"; then
+        printf '%s\n' "$out" >&2
+        bad "pgTAP 失败: $*"
+        return 1
+    fi
+    ok "pgTAP 通过: $*"
+}
+
+# ------------------------------------------------------------------------------
+log "[1/6] 空库安装 + 幂等重放（${DB_BASE}_install）"
+DB_INSTALL="${DB_BASE}_install"
+db_reset "$DB_INSTALL"
+db_apply "$DB_INSTALL" "$SHIM"
+db_apply "$DB_INSTALL" "$BASELINE"
+db_apply "$DB_INSTALL" "$BASELINE"   # 重复执行基线
+db_apply "$DB_INSTALL" "$A02"
+db_apply "$DB_INSTALL" "$A02"        # 重复执行增量
+grant_api_roles "$DB_INSTALL"
+assert_eq "29" "$(db_query "$DB_INSTALL" "
+    select count(*) from information_schema.tables
+    where table_schema = 'public' and table_type in ('BASE TABLE','VIEW')
+")" "基线安装后 public 表/视图数量为 29"
+
+id_before="$(db_query "$DB_INSTALL" "select public.generate_tech_id('MC')")"
+db_apply "$DB_INSTALL" "$A02" >/dev/null
+id_after="$(db_query "$DB_INSTALL" "select public.generate_tech_id('MC')")"
+assert_eq "MC-$(date +%Y)-0002" "$id_after" "重放 A02 不重置单号序列（$id_before -> $id_after）"
+
+run_pgtap "$DB_INSTALL" supabase/tests/010_baseline_structure.test.sql \
+    supabase/tests/020_a02_generate_tech_id.test.sql \
+    supabase/tests/030_repair_notes.test.sql \
+    supabase/tests/040_readable_id_insert_path.test.sql
+
+# ------------------------------------------------------------------------------
+log "[2/6] 增量升级：已部署基线 -> A02"
+DB_UPGRADE="${DB_BASE}_upgrade"
+prepare_baseline "$DB_UPGRADE"
+BEFORE_HARDENED="$(db_query "$DB_UPGRADE" "
+    select count(*) from pg_proc p
+    where p.oid = 'public.generate_tech_id(text,integer)'::regprocedure
+      and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
+")"
+assert_eq "0" "$BEFORE_HARDENED" "升级前函数没有固定 search_path（代表已部署状态）"
+assert_eq "t" "$(db_query "$DB_UPGRADE" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
+    "升级前 authenticated 可执行单号函数"
+db_apply "$DB_UPGRADE" "$A02"
+assert_eq "1" "$(db_query "$DB_UPGRADE" "
+    select count(*) from pg_proc p
+    where p.oid = 'public.generate_tech_id(text,integer)'::regprocedure
+      and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
+")" "升级后函数固定 search_path"
+assert_eq "f" "$(db_query "$DB_UPGRADE" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
+    "升级后 authenticated 不能直接执行单号函数"
+db_apply "$DB_UPGRADE" "$A02"
+ok "增量迁移可重复执行"
+
+# ------------------------------------------------------------------------------
+log "[3/6] A02 回滚脚本 + 重新升级"
+DB_ROLLBACK="${DB_BASE}_rollback"
+prepare_baseline "$DB_ROLLBACK"
+db_apply "$DB_ROLLBACK" "$A02"
+db_apply "$DB_ROLLBACK" "$ROLLBACK_A02"
+assert_eq "t" "$(db_query "$DB_ROLLBACK" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
+    "回滚后恢复 authenticated 执行权限"
+db_query "$DB_ROLLBACK" "
+    insert into public.customers (full_name) values ('回滚测试客户');
+    insert into public.brands (name) values ('回滚测试品牌');
+    insert into public.models (brand_id, name)
+      select id, '回滚测试型号' from public.brands where name = '回滚测试品牌';
+    insert into public.repair_orders (customer_id, model_id, problem_description)
+      select c.id, m.id, '屏幕' from public.customers c, public.models m
+      where c.full_name = '回滚测试客户' and m.name = '回滚测试型号';
+" >/dev/null
+assert_contains "$(db_query "$DB_ROLLBACK" "select readable_id from public.repair_orders limit 1")" \
+    "RO-" "回滚后维修单仍能生成单号"
+db_apply "$DB_ROLLBACK" "$A02"
+assert_eq "f" "$(db_query "$DB_ROLLBACK" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
+    "回滚后可再次应用 A02"
+
+# ------------------------------------------------------------------------------
+log "[4/6] A01 提案 + 提案测试"
+DB_A01="${DB_BASE}_a01"
+prepare_baseline "$DB_A01"
+db_apply "$DB_A01" "$A02"
+db_apply "$DB_A01" "$A01"
+grant_api_roles "$DB_A01"
+run_pgtap "$DB_A01" supabase/tests-proposed/090_a01_signup_role.test.sql
+
+# ------------------------------------------------------------------------------
+log "[5/6] 并发：新前缀首次建序列 + 并行插入单号唯一"
+DB_CONC="${DB_BASE}_concurrency"
+prepare_baseline "$DB_CONC"
+db_apply "$DB_CONC" "$A02"
+grant_api_roles "$DB_CONC"
+PARALLEL=12
+seq "$PARALLEL" | xargs -P "$PARALLEL" -I{} "$PSQL" -X -tAq -d "$DB_CONC" \
+    -c "select public.generate_tech_id('ZZ')" >"$TMP_DIR/zz.txt"
+ZZ_COUNT="$(sort -u "$TMP_DIR/zz.txt" | wc -l | tr -d ' ')"
+assert_eq "$PARALLEL" "$ZZ_COUNT" "并发调用同一新前缀得到 $PARALLEL 个唯一单号"
+assert_eq "0" "$(grep -vcE '^ZZ-[0-9]{4}-[0-9]{4,}$' "$TMP_DIR/zz.txt" || true)" "并发单号格式全部合法"
+
+db_query "$DB_CONC" "
+    insert into public.customers (full_name) values ('并发测试客户');
+    insert into public.brands (name) values ('并发测试品牌');
+    insert into public.models (brand_id, name)
+      select id, '并发测试型号' from public.brands where name = '并发测试品牌';
+" >/dev/null
+
+seq "$PARALLEL" | xargs -P "$PARALLEL" -I{} "$PSQL" -X -tAq -d "$DB_CONC" -c "
+    insert into public.sales_orders (total_amount)
+    select 1 from public.customers where full_name = '并发测试客户'
+    returning readable_id
+" >"$TMP_DIR/so.txt"
+SO_COUNT="$(sort -u "$TMP_DIR/so.txt" | wc -l | tr -d ' ')"
+assert_eq "$PARALLEL" "$SO_COUNT" "并发插入销售单得到 $PARALLEL 个唯一 SO 单号"
+
+# ------------------------------------------------------------------------------
+log "[6/6] 单请求内失败回滚（状态与库存不被部分写入）"
+DB_ATOMIC="${DB_BASE}_atomic"
+prepare_baseline "$DB_ATOMIC"
+db_apply "$DB_ATOMIC" "$A02"
+db_query "$DB_ATOMIC" "
+    insert into public.customers (full_name) values ('原子性测试客户');
+    insert into public.brands (name) values ('原子性测试品牌');
+    insert into public.models (brand_id, name)
+      select id, '原子性测试型号' from public.brands where name = '原子性测试品牌';
+    insert into public.inventory_components (name, sku, stock_quantity)
+    values ('原子性测试配件', 'ATOM-1', 5);
+    insert into public.repair_orders (customer_id, model_id, problem_description, status)
+    select c.id, m.id, '屏幕', 'repairing'
+    from public.customers c, public.models m
+    where c.full_name = '原子性测试客户' and m.name = '原子性测试型号';
+    insert into public.repair_order_parts (repair_order_id, component_id, quantity, unit_price)
+    select ro.id, ic.id, null, 10
+    from public.repair_orders ro, public.inventory_components ic
+    where ro.problem_description = '屏幕' and ic.sku = 'ATOM-1';
+" >/dev/null
+
+ORDER_ID="$(db_query "$DB_ATOMIC" "select id from public.repair_orders where problem_description = '屏幕'")"
+if "$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$DB_ATOMIC" \
+    -c "update public.repair_orders set status = 'completed' where id = '$ORDER_ID'" >/dev/null 2>&1; then
+    bad "完成的更新应因配件数量为 NULL 而失败"
+else
+    ok "配件数量非法时完成操作失败（未静默成功）"
+fi
+assert_eq "repairing" "$(db_query "$DB_ATOMIC" "select status::text from public.repair_orders where id = '$ORDER_ID'")" \
+    "失败后订单状态未被部分更新"
+assert_eq "0" "$(db_query "$DB_ATOMIC" "
+    select count(*) from public.stock_entries se
+    join public.repair_orders ro on se.reference_number = ro.readable_id
+    where ro.id = '$ORDER_ID'
+")" "失败后没有留下出库单"
+assert_eq "5" "$(db_query "$DB_ATOMIC" "select stock_quantity from public.inventory_components where sku = 'ATOM-1'")" \
+    "失败后库存未被扣减"
+
+# ------------------------------------------------------------------------------
+log "汇总"
+printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+if [[ "$FAIL" -gt 0 ]]; then
+    exit 1
+fi
+printf '纯 PostgreSQL 验证全部通过。\n'

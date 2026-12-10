@@ -766,7 +766,8 @@
         "title": "设备信息",
         "model": "手机型号",
         "imei": "IMEI / SN",
-        "problem": "维修故障"
+        "problem": "维修故障",
+        "notes": "补充备注"
       },
       "customer": {
         "title": "客户信息",

@@ -1,0 +1,52 @@
+# Mobile Repair Admin Web 仓库协作指引
+
+适用本仓库。审查基线为 `3965bf0`；后续变更请以当前代码、锁文件、已部署结构和用户确认的业务规则为准。
+
+## 当前任务边界
+
+第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）的实施与验收记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并在隔离环境验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧配置待核；GitHub Actions CI 已添加但尚未推送运行。
+
+数据库迁移、授权/角色变更、部署与运行配置、历史数据修复，仍必须先分析影响并取得确认后再执行。`supabase/proposals/` 里的 SQL 不会被 Supabase CLI 执行；`supabase/migrations/` 的迁移已在本地验证，但生产库未执行。审查发现与本地验证都不构成修改线上服务的授权。
+
+## 先找到正确的入口
+
+| 工作内容 | 建议一起阅读 |
+| --- | --- |
+| 页面、菜单或权限 | `src/App.tsx`、`src/resources.tsx`、`src/providers/accessControlProvider.ts`、对应 `src/pages/<module>/`、`schema.sql` 的 RLS。`device_models` 是资源名，底层用 brands 和 models。 |
+| 登录、员工建号及 MFA | `src/providers/auth.ts`、`src/providers/supabase-client.ts`、`src/stores/authStore.ts`、`src/components/pages/auth/`、`src/pages/profiles/`、`src/pages/my-profile/`。外部 create-user 的源码在本仓库不可见。 |
+| 维修/保修 | `src/pages/repair-orders/`、`src/pages/warranties/`、`src/components/buttons/create-return.tsx`，以及 `schema.sql` 中维修状态、返修及收入触发器。 |
+| 进销存/账务 | `src/pages/purchase-orders/`、`src/pages/stock-entries/`、两种 `inventory-*` 页面、`src/pages/sales-orders/`、`src/pages/transactions/` 及对应 SQL 表、触发器、汇总视图。 |
+| 类型、显示与报表 | `src/interface/index.d.ts`、`src/constants/`、`src/lib/`、`src/components/charts/`、`src/pages/dashboard/` 以及两套 `public/locales/{zh,it}/common.json`。 |
+| 数据库结构与迁移 | `supabase/migrations/`（安装/升级入口）、`supabase/proposals/`（待批准 SQL，CLI 不执行）、`supabase/rollbacks/`（回滚脚本）、`supabase/tests/`（pgTAP）、`docs/migrations/README.md`、`docs/migrations/PRODUCTION_CHECKLIST.md`。`schema.sql` 只是基线快照，不再作为安装入口。 |
+| 测试与验证 | `tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
+| 构建与部署 | `Dockerfile`（多阶段，Node 20，`serve -s` SPA 回退）、`.dockerignore`、`public/_redirects`、`wrangler.jsonc.example`、`docs/deploy/CLOUDFLARE_WORKERS.md`、`.github/workflows/ci.yml`（检查，不部署）。 |
+
+## 运行与检查
+
+- Node 统一为 20：`package.json` 的 `engines`、`.nvmrc`、`.node-version`、Dockerfile 与 CI 一致。锁定的 Refine Core、React Router、Supabase JS 要求 Node ≥20。环境变量名以 `src/providers/supabase-client.ts` 和 `src/lib/env.ts` 为准：`VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`，示例见 `.env.example`。`VITE_` 是客户端配置，不能用于保存服务端特权凭据。
+- 开发入口 `npm run dev`；`npm run build` 执行类型检查并写入 `dist/`；`npm start` 在此 Vite 项目预览构建产物。生产静态服务需 SPA 回退（容器用 `serve -s`，Cloudflare 见部署说明）。
+- 已安装依赖时，可在仓库根执行以下检查（`lint:fix`、依赖安装和构建产物会写文件）：
+
+```sh
+npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 115 警告，24 用例）
+npm run build       # 生产构建
+npm test            # 仅单元测试
+npm run db:verify   # 纯 PostgreSQL 16 验证迁移/回滚/并发/原子性（需 psql、pgTAP、pg_prove）
+```
+
+- 数据库/集成测试需要本机 Docker：`npm run db:start`、`db:reset`、`test:db`、`test:integration`（Supabase CLI 固定 3.6.0）。集成测试强制只连 `localhost`/`127.0.0.1`，未配置 `TEST_SUPABASE_*` 时整组跳过；不要把线上地址或密钥写进测试环境。
+- 容器验收：`npm run container:verify`（需要 Docker；默认使用占位公开配置）。CI 见 `.github/workflows/ci.yml`，只做检查与本地数据库验证，不部署、不推送迁移、不连接生产。
+
+## 维护业务行为
+
+- Refine 数据提供器直连 Supabase。检查前端请求顺序时，同时阅读同表 INSERT/UPDATE 触发器；多个浏览器请求各有事务边界。任何会改库存、收入、保修或状态的改动，核对中断、重试、并发及历史单据。
+- 目前 completed 扣维修配件，delivered 处理保修并记维修收入；零售头触发收入、行触发扣货；采购更新为 received 才入库。确认未来规则时保留“原单保修”和“返修引用保修”的两条不同外键。
+- 授权应同时核对路由、CASL、基础表/列权限、RLS 和高权限函数。正式角色是 admin、technician、front_desk、partner。会话、邮箱、电话、IMEI、临时密码和环境值不得写入审查样例或日志。
+- 修改页面字段时，逐项核对 AntD Form 的 name、提交对象、数据库列/默认值、查询和回显。手写 interface 可能落后于 DDL。维修建单载荷集中在 `src/lib/repair-order.ts`，新增字段要同时改表单、构造器、详情回显、`IRepairOrder` 与两套语言键。新增页面操作要兼顾中/意翻译、深浅主题、店员小屏/打印等相关入口。
+- 数据库变更只写 `supabase/migrations/`，不改 `schema.sql` 快照；需业务确认的授权/角色 SQL 放 `supabase/proposals/`，回滚脚本放 `supabase/rollbacks/`。线上升级前先做结构/ACL 只读取证、在隔离副本演练并准备回滚，详见 `docs/migrations/README.md` 与 `docs/migrations/PRODUCTION_CHECKLIST.md`。【禁止】把基线迁移推送到已部署库。
+- 静态托管必须配置 SPA 回退（容器已用 `serve -s`，Cloudflare 见 `docs/deploy/CLOUDFLARE_WORKERS.md`）；新增页面路由后要在容器或预览环境直接刷新深链验证。
+- `schema.sql` 是基线快照：它本身仍含循环外键与非幂等策略声明，**不要**按它安装或重放；安装/升级一律走 `supabase/migrations/`。涉及生产变更时先比对部署结构并验证迁移路径（`docs/migrations/PRODUCTION_CHECKLIST.md`）。生成目录 `dist/`、`node_modules/` 及历史 `bundle-stats.html` 不能作为构建成功的证明，请以 `npm run build`/CI 输出为准。
+
+## 审查资料
+
+[项目概述](docs/audit/PROJECT_OVERVIEW.md) · [架构与数据模型](docs/audit/ARCHITECTURE.md) · [业务流程](docs/audit/BUSINESS_LOGIC.md) · [问题登记](docs/audit/CODE_AUDIT.md) · [优化路线](docs/audit/OPTIMIZATION_PLAN.md) · [A01/A02 安全核对](docs/audit/SECURITY_A01_A02.md) · [迁移机制](docs/migrations/README.md) · [生产迁移检查清单](docs/migrations/PRODUCTION_CHECKLIST.md) · [测试基础](docs/TESTING.md) · [Cloudflare 部署](docs/deploy/CLOUDFLARE_WORKERS.md) · [第二阶段进展](docs/PROGRESS.md)。

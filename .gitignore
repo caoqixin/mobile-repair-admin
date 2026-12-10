@@ -15,7 +15,15 @@ dist-ssr
 
 # Environment variables
 .env
+.env.*
+!.env.example
 .env.local
+
+# Local Supabase CLI state / test output
+supabase/.temp/
+supabase/.branches/
+coverage/
+.wrangler/
 
 # Editor directories and files
 

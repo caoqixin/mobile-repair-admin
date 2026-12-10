@@ -763,7 +763,8 @@
         "title": "Info Dispositivo",
         "model": "Modello",
         "imei": "IMEI / SN",
-        "problem": "Problemi"
+        "problem": "Problemi",
+        "notes": "Note aggiuntive"
       },
       "customer": {
         "title": "Info Cliente",

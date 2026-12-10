@@ -210,6 +210,7 @@ export interface IRepairOrder {
   model_id?: number | null;
   imei_sn?: string | null;
   problem_description?: string | null;
+  additional_notes?: string | null;
   status: OrderStatus;
   labor_cost: number;
   parts_cost: number;

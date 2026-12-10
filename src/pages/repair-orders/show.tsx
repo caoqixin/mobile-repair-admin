@@ -57,6 +57,14 @@ export const RepairOrderShow = () => {
               >
                 {record?.problem_description}
               </Descriptions.Item>
+              {record?.additional_notes && (
+                <Descriptions.Item
+                  label={translate("repair_orders.info.device.notes")}
+                  span={2}
+                >
+                  {record.additional_notes}
+                </Descriptions.Item>
+              )}
             </Descriptions>
             <Divider />
             <Title level={4}>

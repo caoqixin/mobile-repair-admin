@@ -1,0 +1,19 @@
+// Cloudflare Workers 静态站点配置模板。
+// 复制为 wrangler.jsonc 后：
+//   1. 把 name 改成线上已有 Worker 的名称（避免新建/覆盖成其他工作器）；
+//   2. 按需修改 compatibility_date；
+//   3. 构建命令 npm run build，输出目录 dist，部署命令 npx wrangler deploy。
+// 说明见 docs/deploy/CLOUDFLARE_WORKERS.md。本文件不会被 wrangler 自动读取。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "REPLACE_WITH_EXISTING_WORKER_NAME",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./dist",
+    // SPA 深链回退：未命中的路径返回 index.html
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

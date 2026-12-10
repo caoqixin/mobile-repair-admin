@@ -1,0 +1,153 @@
+# 生产迁移检查清单（A02 / 后续 A01）
+
+本清单面向获授权的运维/DBA。仓库本身**不连接生产**、不自动推送迁移。所有命令都应由执行人在受控终端、对已确认的项目执行。
+
+## 0. 原则
+
+- 一次只应用一个迁移；**绝不对已部署库重放基线** `20260101000000_baseline_schema.sql`（它会按快照重建策略/触发器，覆盖线上增量修改）。
+- 先取证、再备份、再演练、最后发布；任何一步与预期不符即停止。
+- 迁移期间暂停业务写入入口（或选择低峰），避免迁移与在途请求交错。
+- 记录执行人、时间、目标项目、迁移文件名、备份位置与验证结果（见文末模板）。
+- 不把数据库密码、service_role key、会话、客户数据写进工单或日志。
+
+## 1. 前置取证（只读）
+
+在只读连接或 SQL 控制台执行，结果脱敏保存：
+
+```sql
+select version();
+select p.proname, p.prosecdef, p.proconfig, r.rolname as owner, p.proacl
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+join pg_roles r on r.oid = p.proowner
+where n.nspname = 'public'
+  and p.proname in ('generate_tech_id','set_readable_id_trigger','get_my_role','handle_new_user');
+select schemaname, tablename, policyname, cmd, roles
+from pg_policies where schemaname = 'public' order by 2, 3;
+select grantee, table_name, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public' order by 1, 2, 3;
+select * from supabase_migrations.schema_migrations order by version;  -- 若不存在说明库不是由 CLI 迁移创建
+```
+
+必须确认：
+
+- [ ] `generate_tech_id` 的所有者（`SECURITY DEFINER` 的实际权限来源）。
+- [ ] 线上 `generate_tech_id` 的 ACL 是否确实对 `anon/authenticated` 开放（A02 的实际暴露面）。
+- [ ] 线上策略与 `schema.sql` 快照的差异（尤其 `profiles` 自助建档策略）。
+- [ ] Postgres 主版本（本地验证为 16；`supabase/config.jsonc` 默认 17）。
+- [ ] 序列 `seq_<prefix>_<year>` 命名是否为小写（新迁移会复用）。
+
+## 2. 备份与回滚点
+
+- [ ] 触发托管商备份/快照（记录时间点 ID），或 `supabase db dump`（结构与数据分开）。
+- [ ] 在隔离副本恢复备份并验证可查询（证明备份可用）。
+- [ ] 准备回滚脚本：`supabase/rollbacks/20260102000000_a02_readable_id_hardening.rollback.sql`。
+- [ ] 明确回滚决策人、回滚窗口与业务通知方式。
+
+## 3. 隔离演练（测试项目或恢复副本）
+
+- [ ] 按第 4 节顺序执行 A02。
+- [ ] 跑 `supabase test db` 与 `npm run test:integration`（只连本地/测试项目）。
+- [ ] 新建维修、零售、采购、保修各一张，确认单号格式与序号。
+- [ ] 执行第 5 节验收查询。
+- [ ] 执行回滚脚本，确认权限恢复、仍能建单；再次升级，确认加固恢复。
+- [ ] 记录演练差异（若与本地验证不一致，先查清原因再上生产）。
+
+## 4. 执行顺序（生产）
+
+> 生产库已有全部对象，**唯一需要应用的是 A02 增量**。基线只用于空库。
+
+**方式 A（推荐，有 CLI 迁移历史时）**
+
+1. 确认项目：`npx supabase link --project-ref <ref>`（只使用当前项目的受控凭据）。
+2. 查看差异：`npx supabase migration list --linked`。
+3. 把基线标记为已应用（避免 `db push` 重放基线）：
+   `npx supabase migration repair --status applied 20260101000000 --linked`
+   （仅当线上确定与基线一致；若不一致，先记录差异并停止。）
+4. 部署前确认待推送列表只有 A02：`npx supabase migration list --linked`。
+5. 应用：`npx supabase db push --linked`。
+6. 立即执行第 5 节验收。
+
+**方式 B（无迁移历史/不允许 CLI 直连）**
+
+1. 将 `supabase/migrations/20260102000000_a02_readable_id_hardening.sql` 交给 DBA 审核。
+2. 在维护窗口内以单事务执行（SQL 编辑器通常自动提交，需确认）：
+
+   ```sql
+   begin;
+   \i 20260102000000_a02_readable_id_hardening.sql
+   -- 或粘贴文件内容
+   commit;
+   ```
+
+3. 若任一句失败，执行 `rollback;` 并按第 6 节处理。
+4. 记录实际执行的 SQL 版本（文件哈希）。
+
+## 5. 上线后验收
+
+- [ ] 员工账号新建维修单、零售单、采购单各一张：单号格式 `PREFIX-YYYY-NNNN`，序号大于上一张。
+- [ ] 员工页面正常加载（触发器仍能生成单号 → 证明收紧 EXECUTE 未破坏插入路径）。
+- [ ] 用 anon key 直接 RPC 调用 `generate_tech_id` 被拒绝（403/42501）。
+- [ ] 用 authenticated（非 service_role）直接 RPC 调用被拒绝。
+- [ ] 保修单生成（交付流程）正常。
+- [ ] 近 24 小时无新增 5xx/权限错误；业务方确认无异常。
+- [ ] 记录结果与截图/查询输出（脱敏）。
+
+只读验收 SQL：
+
+```sql
+-- 加固是否生效
+select p.prosecdef, p.proconfig from pg_proc p
+where p.oid = 'public.generate_tech_id(text,integer)'::regprocedure;
+select has_function_privilege('anon','public.generate_tech_id(text,integer)','EXECUTE') as anon_exec,
+       has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE') as authenticated_exec;
+
+-- 最近单号
+select readable_id, created_at from public.repair_orders order by created_at desc limit 5;
+select readable_id, created_at from public.sales_orders order by created_at desc limit 5;
+```
+
+## 6. 回滚
+
+触发条件（任一）：员工无法建单且错误确认为函数权限、单号生成异常、业务方要求立即恢复。
+
+1. 暂停相关写入口，记录出现问题的请求与单据。
+2. 执行 `supabase/rollbacks/20260102000000_a02_readable_id_hardening.rollback.sql`。
+3. 验证：`has_function_privilege('authenticated', ...)` 为 true；新建一张维修单成功；序号没有从 1 重新开始。
+4. 通知业务方恢复；保留事件记录，排查后再决定是否重新应用加固。
+5. 注意：回滚会重新暴露 A02 的注入与权限风险，必须尽快安排修复。
+
+## 7. A01（单独执行，当前阻塞）
+
+A01 不能与 A02 一起上线，必须先解除阻塞：
+
+- [ ] 取得外部 `create-user` 源码/行为证据（见 `docs/audit/SECURITY_A01_A02.md`）。
+- [ ] 在 Supabase 控制台确认公开注册已关闭。
+- [ ] 明确建号流程：谁创建账号、谁设置角色、新账号在授权前无权限的沟通方案。
+- [ ] 隔离环境应用提案 → 跑 `supabase test db supabase/tests-proposed` → 管理员走查。
+- [ ] 上线后立即验证：管理员可登录、可编辑员工角色；新建员工在设角色前无业务权限。
+- [ ] 回滚脚本：`supabase/rollbacks/20260103000000_a01_signup_role_hardening.rollback.sql`。
+
+## 8. 禁止事项
+
+- 不要把基线迁移推到已部署库。
+- 不要在 CI 里执行生产迁移或 `wrangler deploy`。
+- 不要通过界面提示“重试”来补偿失败的库存/收入写入。
+- 不要修改历史单据来“对齐”迁移结果；差异另行列账并单独审批。
+
+## 9. 记录模板
+
+```
+日期/时间（含时区）：
+执行人：
+目标项目/环境：
+Postgres 版本：
+迁移文件与哈希：
+备份位置/时间点：
+演练结果：
+生产执行结果：
+验收结果（逐项）：
+异常与处理：
+回滚点是否保留：
+```

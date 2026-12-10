@@ -42,6 +42,13 @@ import {
 } from "@ant-design/icons";
 import { ICustomer, IInventoryComponent } from "../../interface";
 import { CREATE_REPAIR_STATUS_OPTIONS } from "../../constants";
+import {
+  buildRepairOrderCreatePayload,
+  buildRepairOrderPartsPayload,
+  normalizePartsInput,
+  type RepairOrderFormValues,
+  type RepairOrderPartInput,
+} from "../../lib/repair-order";
 
 export const RepairOrderCreate = () => {
   const translate = useTranslate();
@@ -52,13 +59,7 @@ export const RepairOrderCreate = () => {
     value: string;
   } | null>(null);
 
-  const partsRef = useRef<
-    {
-      component_id: string;
-      quantity: number;
-      unit_cost: number;
-    }[]
-  >([]);
+  const partsRef = useRef<RepairOrderPartInput[]>([]);
   const { mutate: createParts } = useCreateMany();
   // 步骤表单 Hook
   const {
@@ -72,45 +73,27 @@ export const RepairOrderCreate = () => {
     resource: "repair_orders",
     redirect: "list",
     submit: (values) => {
-      const finalData = {
-        customer_id: values.customer_id,
-        model_id: values.model_id,
-        imei_sn: values.imei_sn,
-        problem_description: (
-          values.problem_description as unknown as {
-            label: string;
-            value: number;
-          }[]
-        )
-          .map((option) => option.label)
-          .join(","),
-        status: values.status,
-        total_price: values.total_price,
-        deposit: values.deposit,
-        technician_id: userData.id,
-      };
+      const formValues = values as unknown as RepairOrderFormValues;
+      // 载荷集中构造，避免漏字段（A13: additional_notes）。
+      const finalData = buildRepairOrderCreatePayload(
+        formValues,
+        userData?.id,
+      );
 
-      if (values.parts) {
-        partsRef.current = values.parts as unknown as {
-          component_id: string;
-          quantity: number;
-          unit_cost: number;
-        }[];
-      }
+      partsRef.current = normalizePartsInput(formValues.parts);
       onFinish(finalData);
     },
     // 最终提交时的逻辑
     onMutationSuccess: (data) => {
       // 主表创建成功后，如果有选配件，创建子表
       const orderId = data.data.id;
-      const parts = partsRef.current || [];
-      if (parts.length > 0) {
-        const partsData = parts.map((part: any) => ({
-          repair_order_id: orderId,
-          component_id: part.component_id,
-          quantity: part.quantity || 1,
-          unit_price: part.unit_price || 0,
-        }));
+      if (orderId === undefined || orderId === null) return;
+
+      const partsData = buildRepairOrderPartsPayload(
+        String(orderId),
+        partsRef.current,
+      );
+      if (partsData.length > 0) {
         createParts({
           resource: "repair_order_parts",
           values: partsData,
