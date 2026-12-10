@@ -1,5 +1,5 @@
 import { Create, useForm, useModalForm, useSelect } from "@refinedev/antd";
-import { useCreateMany, useGetIdentity, useTranslate } from "@refinedev/core";
+import { useCreateMany, useGetIdentity, useTranslate, useNavigation, useNotification } from "@refinedev/core";
 import {
   Form,
   Input,
@@ -22,6 +22,9 @@ import { QUALITY_OPTIONS } from "../../constants";
 import { IInventoryComponent } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
 import { formatCurrency } from "../../lib/utils";
+import { isRpcEnabled } from "../../services/flags";
+import { purchaseSave } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const PurchaseOrderCreate = () => {
   // 用于联动：选了品牌后，机型下拉框只显示该品牌的机型
@@ -40,6 +43,8 @@ export const PurchaseOrderCreate = () => {
   const translate = useTranslate();
   // 当前身份信息
   const { data } = useGetIdentity();
+  const { list } = useNavigation();
+  const { open } = useNotification();
   const [totalCost, setTotalCost] = useState(0);
 
   // --- 快速建档 Modal 相关状态 ---
@@ -179,7 +184,42 @@ export const PurchaseOrderCreate = () => {
     close();
   };
 
-  const handleFinish = (values: any) => {
+  const handleFinish = async (values: any) => {
+    if (isRpcEnabled("purchase")) {
+      const lines = ((values.items || []) as Array<{
+        type?: string;
+        component_id?: { value?: string; label?: string };
+        quantity?: number;
+        unit_cost?: number;
+      }>).map((item) => ({
+        component_id:
+          item.type === "component" ? item.component_id?.value : null,
+        item_id: item.type === "item" ? item.component_id?.value : null,
+        product_name: item.component_id?.label,
+        quantity: Number(item.quantity),
+        unit_cost: Number(item.unit_cost) || 0,
+      }));
+      try {
+        await purchaseSave({
+          id: null,
+          expectedVersion: 0,
+          header: {
+            supplier_id: values.supplier_id,
+            status: values.status,
+            expected_arrival_date: values.expected_arrival_date
+              ? values.expected_arrival_date.format("YYYY-MM-DD")
+              : null,
+          },
+          lines,
+        });
+        open?.({ type: "success", message: translate("purchase_orders.message.success") });
+        list("purchase_orders");
+      } catch (error) {
+        open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
+      }
+      return;
+    }
+
     const purchaseOrderFormData = {
       supplier_id: values.supplier_id,
       status: values.status,

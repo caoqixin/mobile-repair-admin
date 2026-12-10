@@ -149,6 +149,13 @@ describeIfLocal("维修流程", () => {
       warranty_duration_days: 90,
     });
 
+    // 严格状态机：必须先完成再交付
+    const { error: completeError } = await admin
+      .from("repair_orders")
+      .update({ status: "completed" })
+      .eq("id", order.id);
+    expect(completeError).toBeNull();
+
     const { error } = await admin
       .from("repair_orders")
       .update({ status: "delivered" })

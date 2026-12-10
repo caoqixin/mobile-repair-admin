@@ -1,4 +1,4 @@
-import { useShow, useTranslate, useUpdate } from "@refinedev/core";
+import { useShow, useTranslate, useUpdate, useNotification, useInvalidate } from "@refinedev/core";
 import { Show, DateField } from "@refinedev/antd";
 import {
   Typography,
@@ -27,6 +27,9 @@ import {
   CheckCircleOutlined,
 } from "@ant-design/icons";
 import { formatCurrency } from "../../lib/utils";
+import { isRpcEnabled } from "../../services/flags";
+import { purchaseReceive } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 const { Title, Text } = Typography;
 
@@ -42,12 +45,29 @@ export const PurchaseOrderShow = () => {
   });
 
   const { mutate: updateStatus, mutation } = useUpdate();
+  const { open } = useNotification();
+  const invalidate = useInvalidate();
 
   const { data, isLoading } = query;
   const record = data?.data;
 
   // 处理确认收货
-  const handleConfirmReceipt = () => {
+  const handleConfirmReceipt = async () => {
+    if (isRpcEnabled("purchase") && record?.id) {
+      try {
+        await purchaseReceive({
+          id: String(record.id),
+          expectedVersion: Number(record.version ?? 0),
+        });
+        open?.({ type: "success", message: translate("purchase_orders.message.success") });
+        invalidate({ resource: "purchase_orders", invalidates: ["all"] });
+        invalidate({ resource: "inventory_components", invalidates: ["all"] });
+      } catch (error) {
+        open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
+      }
+      return;
+    }
+
     updateStatus({
       resource: "purchase_orders",
       id: record?.id,

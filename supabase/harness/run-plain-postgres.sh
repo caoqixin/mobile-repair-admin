@@ -32,9 +32,32 @@ DB_BASE="${DB_BASE:-mr_verify}"
 
 BASELINE="supabase/migrations/20260101000000_baseline_schema.sql"
 A02="supabase/migrations/20260102000000_a02_readable_id_hardening.sql"
+P0_SALE="supabase/migrations/20260201000000_p0_stock_entry_type_sale.sql"
+P0_LEDGER="supabase/migrations/20260201000100_p0_ledger_foundation.sql"
+P0_FUNCS="supabase/migrations/20260201000200_p0_internal_functions.sql"
+P0_BACKFILL="supabase/migrations/20260201000300_p0_backfill_events.sql"
+P0_PERMS="supabase/migrations/20260201000400_p0_permissions.sql"
+P1="supabase/migrations/20260202000000_p1_sales_checkout.sql"
+P2="supabase/migrations/20260203000000_p2_repair_transactions.sql"
+P3="supabase/migrations/20260204000000_p3_purchase_stock.sql"
+P4="supabase/migrations/20260205000000_p4_closing.sql"
+
+apply_p0_p4() {
+    local db="$1"
+    db_apply "$db" "$P0_SALE"
+    db_apply "$db" "$P0_LEDGER"
+    db_apply "$db" "$P0_FUNCS"
+    db_apply "$db" "$P0_BACKFILL"
+    db_apply "$db" "$P0_PERMS"
+    db_apply "$db" "$P1"
+    db_apply "$db" "$P2"
+    db_apply "$db" "$P3"
+    db_apply "$db" "$P4"
+}
 A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
 SHIM="supabase/harness/00_supabase_shim.sql"
 ROLLBACK_A02="supabase/rollbacks/20260102000000_a02_readable_id_hardening.rollback.sql"
+ROLLBACK_P4="supabase/rollbacks/20260205000000_p4_closing.rollback.sql"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -125,21 +148,21 @@ db_apply "$DB_INSTALL" "$BASELINE"
 db_apply "$DB_INSTALL" "$BASELINE"   # 重复执行基线
 db_apply "$DB_INSTALL" "$A02"
 db_apply "$DB_INSTALL" "$A02"        # 重复执行增量
+apply_p0_p4 "$DB_INSTALL"
 grant_api_roles "$DB_INSTALL"
-assert_eq "29" "$(db_query "$DB_INSTALL" "
+# 重新应用 P4，确保测试前权限收紧生效（grant_api_roles 模拟 Supabase 默认授权）
+db_apply "$DB_INSTALL" "$P4"
+assert_eq "35" "$(db_query "$DB_INSTALL" "
     select count(*) from information_schema.tables
     where table_schema = 'public' and table_type in ('BASE TABLE','VIEW')
-")" "基线安装后 public 表/视图数量为 29"
+")" "基线安装后 public 表/视图数量为 35"
 
 id_before="$(db_query "$DB_INSTALL" "select public.generate_tech_id('MC')")"
 db_apply "$DB_INSTALL" "$A02" >/dev/null
 id_after="$(db_query "$DB_INSTALL" "select public.generate_tech_id('MC')")"
 assert_eq "MC-$(date +%Y)-0002" "$id_after" "重放 A02 不重置单号序列（$id_before -> $id_after）"
 
-run_pgtap "$DB_INSTALL" supabase/tests/010_baseline_structure.test.sql \
-    supabase/tests/020_a02_generate_tech_id.test.sql \
-    supabase/tests/030_repair_notes.test.sql \
-    supabase/tests/040_readable_id_insert_path.test.sql
+run_pgtap "$DB_INSTALL" supabase/tests/*.test.sql
 
 # ------------------------------------------------------------------------------
 log "[2/6] 增量升级：已部署基线 -> A02"
@@ -154,6 +177,7 @@ assert_eq "0" "$BEFORE_HARDENED" "升级前函数没有固定 search_path（代�
 assert_eq "t" "$(db_query "$DB_UPGRADE" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
     "升级前 authenticated 可执行单号函数"
 db_apply "$DB_UPGRADE" "$A02"
+apply_p0_p4 "$DB_UPGRADE"
 assert_eq "1" "$(db_query "$DB_UPGRADE" "
     select count(*) from pg_proc p
     where p.oid = 'public.generate_tech_id(text,integer)'::regprocedure
@@ -169,6 +193,7 @@ log "[3/6] A02 回滚脚本 + 重新升级"
 DB_ROLLBACK="${DB_BASE}_rollback"
 prepare_baseline "$DB_ROLLBACK"
 db_apply "$DB_ROLLBACK" "$A02"
+apply_p0_p4 "$DB_ROLLBACK"
 db_apply "$DB_ROLLBACK" "$ROLLBACK_A02"
 assert_eq "t" "$(db_query "$DB_ROLLBACK" "select has_function_privilege('authenticated','public.generate_tech_id(text,integer)','EXECUTE')")" \
     "回滚后恢复 authenticated 执行权限"
@@ -262,6 +287,19 @@ assert_eq "0" "$(db_query "$DB_ATOMIC" "
 ")" "失败后没有留下出库单"
 assert_eq "5" "$(db_query "$DB_ATOMIC" "select stock_quantity from public.inventory_components where sku = 'ATOM-1'")" \
     "失败后库存未被扣减"
+
+# ------------------------------------------------------------------------------
+log "[7/7] P4 权限收口回滚 + 重新收紧"
+DB_P4="${DB_BASE}_p4"
+prepare_baseline "$DB_P4"
+apply_p0_p4 "$DB_P4"
+grant_api_roles "$DB_P4"
+db_apply "$DB_P4" "$P4"
+assert_eq "f" "$(db_query "$DB_P4" "select has_table_privilege('authenticated','public.repair_orders','INSERT')")"     "P4 收口后 authenticated 不能直接写维修单"
+db_apply "$DB_P4" "$ROLLBACK_P4"
+assert_eq "t" "$(db_query "$DB_P4" "select has_table_privilege('authenticated','public.repair_orders','INSERT')")"     "P4 回滚恢复表级写权限"
+db_apply "$DB_P4" "$P4"
+assert_eq "f" "$(db_query "$DB_P4" "select has_table_privilege('authenticated','public.repair_orders','INSERT')")"     "重新应用 P4 后再次收紧"
 
 # ------------------------------------------------------------------------------
 log "汇总"

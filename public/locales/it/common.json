@@ -621,6 +621,7 @@
       }
     },
     "message": {
+      "created": "Ordine salvato",
       "success": "Magazzino aggiornato",
       "successDescription": "Scorte aumentate e prezzi d'acquisto aggiornati.",
       "error": "Operazione fallita",
@@ -1021,5 +1022,19 @@
         "total_revenue": "Entrate Tot."
       }
     }
+  },
+  "errors": {
+      "version_conflict": "Dati modificati da un altro utente, ricaricare",
+      "invalid_state": "Stato non valido per questa operazione",
+      "insufficient_stock": "Scorte insufficienti",
+      "invalid_input": "Dati non validi",
+      "forbidden": "Permesso negato",
+      "not_found": "Record non trovato",
+      "request_in_progress": "Richiesta in corso, attendere",
+      "immutable": "Record registrato: usare lo storno",
+      "request_conflict": "Chiave richiesta riutilizzata con contenuti diversi",
+      "upgrade_required": "Sistema in aggiornamento, riprovare più tardi",
+      "network": "Errore di rete, riprovare",
+      "unknown": "Operazione fallita, contattare l'amministratore"
   }
 }

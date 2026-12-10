@@ -9,6 +9,7 @@ import {
 import {
   useCreateMany,
   useGetIdentity,
+  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -49,11 +50,15 @@ import {
   type RepairOrderFormValues,
   type RepairOrderPartInput,
 } from "../../lib/repair-order";
+import { isRpcEnabled } from "../../services/flags";
+import { repairCreate } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const RepairOrderCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { data: userData } = useGetIdentity();
+  const { list } = useNavigation();
   const [newCustomerOption, setNewCustomerOption] = useState<{
     label: string;
     value: string;
@@ -72,7 +77,7 @@ export const RepairOrderCreate = () => {
   } = useStepsForm({
     resource: "repair_orders",
     redirect: "list",
-    submit: (values) => {
+    submit: async (values) => {
       const formValues = values as unknown as RepairOrderFormValues;
       // 载荷集中构造，避免漏字段（A13: additional_notes）。
       const finalData = buildRepairOrderCreatePayload(
@@ -81,6 +86,31 @@ export const RepairOrderCreate = () => {
       );
 
       partsRef.current = normalizePartsInput(formValues.parts);
+
+      if (isRpcEnabled("repair")) {
+        try {
+          await repairCreate({
+            header: finalData as never,
+            parts: partsRef.current.map((part) => ({
+              component_id: part.component_id as string,
+              quantity: part.quantity as number,
+              unit_price: part.unit_price as number,
+            })),
+          });
+          open?.({
+            type: "success",
+            message: translate("repair_orders.message.created"),
+          });
+          list("repair_orders");
+        } catch (error) {
+          open?.({
+            type: "error",
+            message: translate(toServiceError(error).translationKey),
+          });
+        }
+        return;
+      }
+
       onFinish(finalData);
     },
     // 最终提交时的逻辑

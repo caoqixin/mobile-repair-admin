@@ -38,6 +38,9 @@ import {
 import { IInventoryItem } from "../../interface";
 import { formatCurrency } from "../../lib/utils";
 import { PAYMENT_OPTIONS } from "../../constants";
+import { isRpcEnabled } from "../../services/flags";
+import { salesCheckout } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 const { Text, Title } = Typography;
 
@@ -169,6 +172,15 @@ export const SalesOrderCreate = () => {
     }
 
     try {
+      if (isRpcEnabled("sales")) {
+        await salesCheckout({
+          paymentMethod: paymentMethod as never,
+          lines: cart.map((item) => ({
+            item_id: item.id,
+            quantity: item.quantity,
+          })),
+        });
+      } else {
       // 1. 创建 Sales Order 主表
       // Readable ID 由数据库触发器生成，前端无需传递
       const orderPayload = {
@@ -196,6 +208,7 @@ export const SalesOrderCreate = () => {
         resource: "sales_order_items",
         values: itemsPayload,
       });
+      }
 
       // 3. 成功后处理
       open?.({
@@ -209,9 +222,10 @@ export const SalesOrderCreate = () => {
       });
     } catch (error) {
       console.error(error);
+      const mapped = toServiceError(error);
       open?.({
         type: "error",
-        message: translate("sales_orders.create.message.error"),
+        message: translate(mapped.translationKey),
       });
     }
   };

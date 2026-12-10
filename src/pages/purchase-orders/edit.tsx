@@ -1,5 +1,11 @@
 import { Edit, useForm, useModalForm, useSelect } from "@refinedev/antd";
-import { useCreateMany, useDeleteMany, useTranslate } from "@refinedev/core";
+import {
+  useCreateMany,
+  useDeleteMany,
+  useNavigation,
+  useNotification,
+  useTranslate,
+} from "@refinedev/core";
 import {
   Form,
   Input,
@@ -22,9 +28,14 @@ import { PURCHASE_STATUS_OPTIONS, QUALITY } from "../../constants";
 import { IInventoryComponent } from "../../interface";
 import { FormLoader } from "../../components/loadings";
 import { deepEqual, formatCurrency } from "../../lib/utils";
+import { isRpcEnabled } from "../../services/flags";
+import { purchaseSave, purchaseOrder } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const PurchaseOrderEdit = () => {
   const translate = useTranslate();
+  const { list } = useNavigation();
+  const { open } = useNotification();
   const [selectedBrand, setSelectedBrand] = useState<number | null>(null);
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
   const [totalCost, setTotalCost] = useState(0);
@@ -198,6 +209,49 @@ export const PurchaseOrderEdit = () => {
 
   // --- 提交逻辑 ---
   const handleFinish = async (values: any) => {
+    if (isRpcEnabled("purchase") && record?.id) {
+      const lines = ((values.items || []) as Array<{
+        type?: string;
+        component_id?: { value?: string; label?: string };
+        quantity?: number;
+        unit_cost?: number;
+      }>).map((item) => ({
+        component_id:
+          item.type === "component" ? item.component_id?.value : null,
+        item_id: item.type === "item" ? item.component_id?.value : null,
+        product_name: item.component_id?.label,
+        quantity: Number(item.quantity),
+        unit_cost: Number(item.unit_cost) || 0,
+      }));
+      try {
+        const saved = await purchaseSave({
+          id: String(record.id),
+          expectedVersion: Number(record.version ?? 0),
+          header: {
+            supplier_id: values.supplier_id,
+            status: "draft",
+            expected_arrival_date: values.expected_arrival_date
+              ? values.expected_arrival_date.format("YYYY-MM-DD")
+              : null,
+          },
+          lines,
+        });
+        if (values.status === "ordered") {
+          await purchaseOrder({
+            id: String(record.id),
+            expectedVersion: Number(saved.document?.version ?? 0),
+          });
+        } else if (values.status !== "draft" && values.status !== record.status) {
+          throw new Error("BS008");
+        }
+        open?.({ type: "success", message: translate("purchase_orders.message.success") });
+        list("purchase_orders");
+      } catch (error) {
+        open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
+      }
+      return;
+    }
+
     // 1. 先更新主表
     const purchaseOrderFormData = {
       supplier_id: values.supplier_id,

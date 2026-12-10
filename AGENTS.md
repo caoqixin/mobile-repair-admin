@@ -4,7 +4,7 @@
 
 ## 当前任务边界
 
-第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）的实施与验收记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并在隔离环境验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧配置待核；GitHub Actions CI 已添加但尚未推送运行。
+第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）的实施与验收记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并在隔离环境验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧配置待核；GitHub Actions CI 已添加但尚未推送运行。第三阶段 3.0 设计已完成；3.1–3.4（P0–P4）已在仓库实现并在**本地 Supabase / 纯 PostgreSQL** 验证：新增 9 个迁移、`src/services/*`、受控 RPC、页面开关、pgTAP/集成/Harness 测试。**未推送、未应用生产迁移、未改 Cloudflare**。
 
 数据库迁移、授权/角色变更、部署与运行配置、历史数据修复，仍必须先分析影响并取得确认后再执行。`supabase/proposals/` 里的 SQL 不会被 Supabase CLI 执行；`supabase/migrations/` 的迁移已在本地验证，但生产库未执行。审查发现与本地验证都不构成修改线上服务的授权。
 
@@ -20,6 +20,8 @@
 | 数据库结构与迁移 | `supabase/migrations/`（安装/升级入口）、`supabase/proposals/`（待批准 SQL，CLI 不执行）、`supabase/rollbacks/`（回滚脚本）、`supabase/tests/`（pgTAP）、`docs/migrations/README.md`、`docs/migrations/PRODUCTION_CHECKLIST.md`。`schema.sql` 只是基线快照，不再作为安装入口。 |
 | 测试与验证 | `tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
 | 构建与部署 | `Dockerfile`（多阶段，Node 20，`serve -s` SPA 回退）、`.dockerignore`、`public/_redirects`、`wrangler.jsonc.example`、`docs/deploy/CLOUDFLARE_WORKERS.md`、`.github/workflows/ci.yml`（检查，不部署）。 |
+| 事务写入实现 | `src/services/`（client/errors/requestKey/flags/business）、`supabase/migrations/202602*`、`supabase/tests/050–080`。页面在 `VITE_TX_*=rpc` 时走 RPC，默认 legacy。 |
+| 事务/写入路径设计 | `docs/design/TRANSACTION_ARCHITECTURE.md`（RPC/幂等/状态机/账本）、`docs/design/BUSINESS_RULES.md`（待确认规则）、`docs/design/IMPLEMENTATION_PLAN.md`（P0–P4）。现状写入代码：`src/pages/repair-orders/`、`sales-orders/create.tsx`、`purchase-orders/edit|show.tsx`、`stock-entries/create.tsx`；数据库副作用：`supabase/migrations/20260101000000_baseline_schema.sql` 第 8 节。 |
 
 ## 运行与检查
 
@@ -31,7 +33,7 @@
 npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 115 警告，24 用例）
 npm run build       # 生产构建
 npm test            # 仅单元测试
-npm run db:verify   # 纯 PostgreSQL 16 验证迁移/回滚/并发/原子性（需 psql、pgTAP、pg_prove）
+npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4 权限（89 断言）
 ```
 
 - 数据库/集成测试需要本机 Docker：`npm run db:start`、`db:reset`、`test:db`、`test:integration`（Supabase CLI 固定 3.6.0）。集成测试强制只连 `localhost`/`127.0.0.1`，未配置 `TEST_SUPABASE_*` 时整组跳过；不要把线上地址或密钥写进测试环境。
@@ -45,8 +47,10 @@ npm run db:verify   # 纯 PostgreSQL 16 验证迁移/回滚/并发/原子性（�
 - 修改页面字段时，逐项核对 AntD Form 的 name、提交对象、数据库列/默认值、查询和回显。手写 interface 可能落后于 DDL。维修建单载荷集中在 `src/lib/repair-order.ts`，新增字段要同时改表单、构造器、详情回显、`IRepairOrder` 与两套语言键。新增页面操作要兼顾中/意翻译、深浅主题、店员小屏/打印等相关入口。
 - 数据库变更只写 `supabase/migrations/`，不改 `schema.sql` 快照；需业务确认的授权/角色 SQL 放 `supabase/proposals/`，回滚脚本放 `supabase/rollbacks/`。线上升级前先做结构/ACL 只读取证、在隔离副本演练并准备回滚，详见 `docs/migrations/README.md` 与 `docs/migrations/PRODUCTION_CHECKLIST.md`。【禁止】把基线迁移推送到已部署库。
 - 静态托管必须配置 SPA 回退（容器已用 `serve -s`，Cloudflare 见 `docs/deploy/CLOUDFLARE_WORKERS.md`）；新增页面路由后要在容器或预览环境直接刷新深链验证。
+- 关键写操作已收敛到 `public.api_*`（幂等请求键 + 唯一事件键 + 状态机 + 版本）。新增写路径必须沿用同一模式，不要再自行组合多次表写入。
+- P4 之后旧表写权限已撤销；**切换/回滚顺序**：先应用迁移（P0–P3）→ 部署默认 legacy 前端 → 将 `VITE_TX_*` 改为 `rpc` 并重新部署 → 最后应用 P4。P4 后 legacy 页面会失败。
 - `schema.sql` 是基线快照：它本身仍含循环外键与非幂等策略声明，**不要**按它安装或重放；安装/升级一律走 `supabase/migrations/`。涉及生产变更时先比对部署结构并验证迁移路径（`docs/migrations/PRODUCTION_CHECKLIST.md`）。生成目录 `dist/`、`node_modules/` 及历史 `bundle-stats.html` 不能作为构建成功的证明，请以 `npm run build`/CI 输出为准。
 
 ## 审查资料
 
-[项目概述](docs/audit/PROJECT_OVERVIEW.md) · [架构与数据模型](docs/audit/ARCHITECTURE.md) · [业务流程](docs/audit/BUSINESS_LOGIC.md) · [问题登记](docs/audit/CODE_AUDIT.md) · [优化路线](docs/audit/OPTIMIZATION_PLAN.md) · [A01/A02 安全核对](docs/audit/SECURITY_A01_A02.md) · [迁移机制](docs/migrations/README.md) · [生产迁移检查清单](docs/migrations/PRODUCTION_CHECKLIST.md) · [测试基础](docs/TESTING.md) · [Cloudflare 部署](docs/deploy/CLOUDFLARE_WORKERS.md) · [第二阶段进展](docs/PROGRESS.md)。
+[项目概述](docs/audit/PROJECT_OVERVIEW.md) · [架构与数据模型](docs/audit/ARCHITECTURE.md) · [业务流程](docs/audit/BUSINESS_LOGIC.md) · [问题登记](docs/audit/CODE_AUDIT.md) · [优化路线](docs/audit/OPTIMIZATION_PLAN.md) · [A01/A02 安全核对](docs/audit/SECURITY_A01_A02.md) · [事务架构设计](docs/design/TRANSACTION_ARCHITECTURE.md) · [业务规则清单](docs/design/BUSINESS_RULES.md) · [事务实施计划](docs/design/IMPLEMENTATION_PLAN.md) · [迁移机制](docs/migrations/README.md) · [生产迁移检查清单](docs/migrations/PRODUCTION_CHECKLIST.md) · [测试基础](docs/TESTING.md) · [Cloudflare 部署](docs/deploy/CLOUDFLARE_WORKERS.md) · [第二阶段进展](docs/PROGRESS.md)。

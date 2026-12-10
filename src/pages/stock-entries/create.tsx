@@ -3,6 +3,7 @@ import { Create, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useGetIdentity,
+  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -29,11 +30,15 @@ import {
 import { IInventoryComponent } from "../../interface";
 import { STOCK_ENTRY_OPTIONS } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
+import { isRpcEnabled } from "../../services/flags";
+import { stockAdjust } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const StockEntriesCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { data: user } = useGetIdentity();
+  const { list } = useNavigation();
   const [totalCost, setTotalCost] = useState(0);
   const itemsRef = useRef([]);
 
@@ -89,7 +94,32 @@ export const StockEntriesCreate = () => {
   });
 
   // 自定义提交：处理数据结构
-  const handleFinish = (values: any) => {
+  const handleFinish = async (values: any) => {
+    if (isRpcEnabled("stock")) {
+      const entries = ((values.items || []) as Array<{
+        type?: string;
+        product_id?: { value?: string };
+        quantity?: number;
+        cost_price?: number;
+      }>).map((item) => ({
+        component_id:
+          item.type === "component" ? item.product_id?.value : null,
+        item_id: item.type === "item" ? item.product_id?.value : null,
+        direction: values.direction === "out" ? "out" : "in",
+        quantity: Number(item.quantity),
+        unit_cost: Number(item.cost_price) || 0,
+        reason: values.reason,
+      }));
+      try {
+        await stockAdjust({ entries: entries as never, reason: values.reason });
+        open?.({ type: "success", message: translate("stock_entries.message.success") });
+        list("stock_entries");
+      } catch (error) {
+        open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
+      }
+      return;
+    }
+
     // 构造主表数据
     const entryData = {
       reference_number: values.reference_number,
@@ -175,6 +205,32 @@ export const StockEntriesCreate = () => {
         </Divider>
 
         {/* --- Items: 动态列表 (复用 PO 逻辑) --- */}
+        <Row gutter={24}>
+          <Col span={12}>
+            <Form.Item
+              label={translate("stock_entries.fields.type")}
+              name="direction"
+              initialValue="in"
+            >
+              <Select
+                options={[
+                  { value: "in", label: "IN / 入库" },
+                  { value: "out", label: "OUT / 出库" },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item
+              label={translate("stock_entries.fields.reference_number")}
+              name="reason"
+              rules={[{ required: true }]}
+            >
+              <Input />
+            </Form.Item>
+          </Col>
+        </Row>
+
         <Form.List name="items">
           {(fields, { add, remove }) => (
             <>

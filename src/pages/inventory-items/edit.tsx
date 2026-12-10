@@ -76,12 +76,6 @@ export const InventoryItemsEdit = () => {
         </Row>
         <Space>
           <Form.Item
-            label={translate("inventory_items.fields.stock")}
-            name={["stock_quantity"]}
-          >
-            <InputNumber min={0} placeholder="0" />
-          </Form.Item>
-          <Form.Item
             label={translate("inventory_items.fields.cost")}
             name={["cost_price"]}
           >

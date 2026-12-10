@@ -63,7 +63,6 @@ export const InventoryComponentsCreate = () => {
       category_id: values.category_id,
       supplier_id: values.supplier_id,
       quality: values.quality,
-      stock_quantity: values.stock_quantity,
       cost_price: values.cost_price,
       suggested_repair_price: values.suggested_repair_price,
       partner_repair_price: values.partner_repair_price,
@@ -234,15 +233,6 @@ export const InventoryComponentsCreate = () => {
           <Select options={options} />
         </Form.Item>
         <Row gutter={24}>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.stock")}
-              name={["stock_quantity"]}
-              initialValue={0}
-            >
-              <InputNumber min={0} />
-            </Form.Item>
-          </Col>
           <Col span={6}>
             <Form.Item
               label={translate("inventory_components.fields.cost")}

@@ -80,13 +80,6 @@ export const InventoryItemsCreate = () => {
         </Row>
         <Space>
           <Form.Item
-            label={translate("inventory_items.fields.stock")}
-            name={["stock_quantity"]}
-            initialValue={0}
-          >
-            <InputNumber min={0} placeholder="0" />
-          </Form.Item>
-          <Form.Item
             label={translate("inventory_items.fields.cost")}
             name={["cost_price"]}
             initialValue={0}

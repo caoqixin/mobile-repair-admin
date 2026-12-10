@@ -1,11 +1,6 @@
 -- ==============================================================================
--- A02 真实插入路径（pgTAP）
---
--- 运行前提: supabase/migrations 已应用，且 public 表对 authenticated 有表级权限
---           （Supabase 默认行为；纯 PostgreSQL harness 由 runner 授予）。
--- 验证点: 收紧 EXECUTE 后，员工（authenticated）仍能通过触发器生成单号；
---         直接 RPC 调用被拒绝；序号只递增、不重置。
--- 这是 A02 迁移最关键的行为假设，必须在隔离环境验证后再上云。
+-- P4 后：员工只能通过 RPC 创建单据（读路径不再允许直接写表）
+-- 覆盖：维修建单、零售结账、单号生成、直接调用/直接写表被拒。
 -- ==============================================================================
 create extension if not exists pgtap;
 
@@ -13,36 +8,60 @@ begin;
 
 select plan(5);
 
--- 夹具：员工 Auth 用户（基线触发器按元数据建档为 technician）、客户、机型
 insert into auth.users (id, email, raw_user_meta_data)
 values (
     'aaaaaaaa-1111-1111-1111-111111111111',
-    'a02-staff@example.test',
-    '{"full_name":"A02 Staff","role":"technician"}'::jsonb
+    'p4-staff@example.test',
+    '{"full_name":"P4 Staff","role":"technician"}'::jsonb
 );
 
 insert into public.customers (full_name, phone)
-values ('A02 测试客户', '+390000000002')
+values ('P4 测试客户', '+390000000004')
 returning id as customer_id \gset
 
-insert into public.brands (name) values ('A02 测试品牌') returning id as brand_id \gset
-insert into public.models (brand_id, name) values (:brand_id, 'A02 测试型号') returning id as model_id \gset
+insert into public.brands (name) values ('P4 测试品牌') returning id as brand_id \gset
+insert into public.models (brand_id, name) values (:brand_id, 'P4 测试型号') returning id as model_id \gset
+
+insert into public.inventory_items (name, sku, stock_quantity, retail_price, cost_price)
+values ('P4 测试商品', 'P4-ITEM-1', 5, 10, 4)
+returning id as item_id \gset
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-1111-1111-1111-111111111111","role":"authenticated"}';
 
--- 1) 员工插入维修单：触发器生成 readable_id（不依赖直接调用函数）
-insert into public.repair_orders (customer_id, model_id, problem_description)
-values (:'customer_id', :model_id, '屏幕')
-returning readable_id as first_readable_id \gset
+-- 1) 维修建单走 RPC
+select public.api_repair_create(
+    '10000000-0000-0000-0000-000000000001'::uuid,
+    jsonb_build_object(
+        'customer_id', :'customer_id',
+        'model_id', :model_id,
+        'problem_description', '屏幕',
+        'total_price', 100,
+        'deposit', 20
+    ),
+    '[]'::jsonb
+) as repair_result \gset
 
 select matches(
-    :'first_readable_id'::text,
+    (:'repair_result'::jsonb->'document'->>'readable_id'),
     '^RO-[0-9]{4}-[0-9]{4,}$',
-    'authenticated 插入时仍生成合法 readable_id'
+    '维修单通过 RPC 生成合法 readable_id'
 );
 
--- 2) 直接 RPC 调用被拒绝
+-- 2) 零售结账走 RPC
+select public.api_sales_checkout(
+    '10000000-0000-0000-0000-000000000002'::uuid,
+    'cash'::public.payment_method,
+    jsonb_build_array(jsonb_build_object('item_id', :'item_id', 'quantity', 2))
+) as sales_result \gset
+
+select matches(
+    (:'sales_result'::jsonb->'document'->>'readable_id'),
+    '^SO-[0-9]{4}-[0-9]{4,}$',
+    '销售单通过 RPC 生成合法 readable_id'
+);
+
+-- 3) 直接调用单号函数被拒
 select throws_ok(
     $$ select public.generate_tech_id('RO') $$,
     '42501',
@@ -50,36 +69,20 @@ select throws_ok(
     'authenticated 不能直接调用 generate_tech_id'
 );
 
--- 3) 第二张单号的序号递增且唯一
-insert into public.repair_orders (customer_id, model_id, problem_description)
-values (:'customer_id', :model_id, '电池')
-returning readable_id as second_readable_id \gset
-
-select isnt(
-    :'second_readable_id'::text,
-    :'first_readable_id'::text,
-    '连续插入得到不同单号'
+-- 4) 直接写业务表被拒（P4 权限收口）
+select throws_ok(
+    $$ insert into public.repair_orders (customer_id, model_id, problem_description)
+       values ('00000000-0000-0000-0000-000000000000', 1, 'x') $$,
+    '42501',
+    null,
+    'authenticated 不能绕过 RPC 直接写维修单'
 );
 
--- 4) 零售单同样走触发器（SO 前缀）
-insert into public.sales_orders (total_amount, payment_method)
-values (12, 'cash')
-returning readable_id as sales_readable_id \gset
-
-select matches(
-    :'sales_readable_id'::text,
-    '^SO-[0-9]{4}-[0-9]{4,}$',
-    'authenticated 插入销售单时生成 SO 单号'
-);
-
-reset role;
-
--- 5) 已写入的两张单确实存在
+-- 5) 返回契约
 select is(
-    (select count(*)::int from public.repair_orders
-      where readable_id in (:'first_readable_id', :'second_readable_id')),
-    2,
-    '员工插入的维修单均已落库'
+    (:'sales_result'::jsonb->>'schema_version')::int,
+    1,
+    'RPC 返回包含 schema_version'
 );
 
 select * from finish();

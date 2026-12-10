@@ -9,16 +9,44 @@ import {
   Col,
   Divider,
 } from "antd";
-import { useTranslate } from "@refinedev/core";
+import { useNavigation, useNotification, useTranslate } from "@refinedev/core";
 import { EuroCircleOutlined } from "@ant-design/icons";
 import { ITransaction } from "../../interface";
 import { PAYMENT_OPTIONS } from "../../constants";
+import { isRpcEnabled } from "../../services/flags";
+import { transactionCreate } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const TransactionsCreate = () => {
   const translate = useTranslate();
+  const { open } = useNotification();
+  const { list } = useNavigation();
   const { formProps, saveButtonProps } = useForm<ITransaction>({
     redirect: "list",
   });
+
+  const handleFinish = async (values: Record<string, unknown>) => {
+    if (isRpcEnabled("transaction")) {
+      try {
+        const category = Array.isArray(values.category)
+          ? values.category[0]
+          : values.category;
+        await transactionCreate({
+          type: values.type as never,
+          category: String(category ?? ""),
+          amount: Number(values.amount),
+          paymentMethod: values.payment_method as never,
+          description: (values.description as string | undefined) ?? null,
+        });
+        open?.({ type: "success", message: translate("transactions.message.success") });
+        list("transactions");
+      } catch (error) {
+        open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
+      }
+      return;
+    }
+    await formProps.onFinish?.(values);
+  };
 
   return (
     <Create
@@ -28,6 +56,7 @@ export const TransactionsCreate = () => {
       <Form
         {...formProps}
         layout="vertical"
+        onFinish={handleFinish}
         initialValues={{
           type: "expense", // 默认是支出
           payment_method: "cash",

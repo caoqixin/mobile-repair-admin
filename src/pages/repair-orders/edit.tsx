@@ -1,6 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { Edit, useForm, useSelect } from "@refinedev/antd";
-import { useCreateMany, useDeleteMany, useTranslate } from "@refinedev/core";
+import {
+  useCreateMany,
+  useDeleteMany,
+  useNavigation,
+  useNotification,
+  useTranslate,
+} from "@refinedev/core";
 import {
   Form,
   Input,
@@ -20,9 +26,14 @@ import { IInventoryComponent } from "../../interface";
 // 假设您的常量定义在这里，如果不一样请调整引用
 import { PAYMENT_OPTIONS, REPAIR_STATUS_OPTIONS } from "../../constants";
 import { deepEqual } from "../../lib/utils";
+import { isRpcEnabled } from "../../services/flags";
+import { repairSave, repairTransition } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 export const RepairOrderEdit = () => {
   const translate = useTranslate();
+  const { open } = useNotification();
+  const { list } = useNavigation();
   // 1. 数据更新 Hooks
   const { mutateAsync: deleteParts } = useDeleteMany();
   const { mutateAsync: createParts } = useCreateMany();
@@ -128,6 +139,65 @@ export const RepairOrderEdit = () => {
 
   // 5. 自定义提交
   const handleFinish = async (values: any) => {
+    if (isRpcEnabled("repair") && record?.id) {
+      const parts = ((values.parts || []) as Array<{
+        component_id?: string | { value?: string };
+        quantity?: number;
+        unit_price?: number;
+      }>).map((part) => ({
+        component_id:
+          typeof part.component_id === "string"
+            ? part.component_id
+            : part.component_id?.value ?? "",
+        quantity: Number(part.quantity),
+        unit_price: Number(part.unit_price) || 0,
+      }));
+
+      try {
+        if (record.status === "completed" && values.status === "delivered") {
+          await repairTransition({
+            id: String(record.id),
+            expectedVersion: Number(record.version ?? 0),
+            toStatus: "delivered",
+          });
+          open?.({
+            type: "success",
+            message: translate("repair_orders.message.created"),
+          });
+          list("repair_orders");
+          return;
+        }
+        await repairSave({
+          id: String(record.id),
+          expectedVersion: Number(record.version ?? 0),
+          header: {
+            model_id: values.model_id,
+            imei_sn: values.imei_sn,
+            problem_description: values.problem_description,
+            total_price: Number(values.total_price) || 0,
+            deposit: Number(values.deposit) || 0,
+            payment_method: values.payment_method,
+          },
+          parts,
+          toStatus:
+            values.status && values.status !== record.status
+              ? values.status
+              : null,
+        });
+        open?.({
+          type: "success",
+          message: translate("repair_orders.message.created"),
+        });
+        list("repair_orders");
+      } catch (error) {
+        open?.({
+          type: "error",
+          message: translate(toServiceError(error).translationKey),
+        });
+      }
+      return;
+    }
+
     // A. 更新主表
     await onFinish({
       status: values.status,

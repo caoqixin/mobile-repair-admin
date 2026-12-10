@@ -624,6 +624,7 @@
       }
     },
     "message": {
+      "created": "工单已保存",
       "success": "入库成功",
       "successDescription": "库存已增加，最新进价已更新，订单已锁定。",
       "error": "操作失败",
@@ -1025,5 +1026,19 @@
         "total_revenue": "总收入"
       }
     }
+  },
+  "errors": {
+      "version_conflict": "数据已被他人修改，请刷新后重试",
+      "invalid_state": "当前状态不允许该操作",
+      "insufficient_stock": "库存不足",
+      "invalid_input": "输入不合法",
+      "forbidden": "没有权限执行该操作",
+      "not_found": "记录不存在或已被删除",
+      "request_in_progress": "请求正在处理中，请稍候",
+      "immutable": "该记录已过账，不能直接修改；请使用冲销",
+      "request_conflict": "请求键冲突：相同请求键提交了不同内容",
+      "upgrade_required": "系统正在升级，请稍后重试",
+      "network": "网络异常，请重试",
+      "unknown": "操作失败，请联系管理员"
   }
 }

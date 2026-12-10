@@ -17,6 +17,14 @@
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
 
+## 第三阶段测试（P0–P4）
+
+- 单元：`tests/unit/services.test.ts`（开关、请求键、错误映射）。
+- pgTAP：`050` 幂等/期初、`060` 零售核价/权限、`070` 维修状态机/冲销/返修、`080` 采购/库存/权限、`090` RPC 安全审计；`supabase test db` 共 9 文件 **82 断言**。
+- 集成：`tests/integration/rpc-flows.test.ts` 通过 supabase-js 调用 RPC；总计 4 文件 **14 用例**。
+- 纯 PG runner：**89 PASS**（含 P4 权限回滚/重新收紧）。
+- 未覆盖：并发同一请求键的 HTTP 层压力、部分收货、零售退货。
+
 ## 单元测试（`tests/unit`）
 
 | 文件 | 锁定的行为 |
@@ -73,6 +81,20 @@ Windows PowerShell 用 `$env:TEST_SUPABASE_URL="..."`。
 - `npm run test:integration`：3 文件 / 9 用例通过（基线状态）。
 - 应用 A01 提案后：090 的 11 断言通过，集成测试仍 9/9 通过（验证 `create-user` 场景 B 的兼容路径）。
 - A01 回滚脚本执行后：自助建档策略与 `front_desk` 默认值恢复。
+
+## 本地启用 RPC 写入
+
+本地库执行 `supabase db reset` 后已应用 P4（撤销旧表写权限）。若要在本地浏览器验证新路径，在本地 `.env` 或启动环境设置：
+
+```sh
+VITE_TX_SALES=rpc
+VITE_TX_REPAIR=rpc
+VITE_TX_PURCHASE=rpc
+VITE_TX_STOCK=rpc
+VITE_TX_TRANSACTION=rpc
+```
+
+重新启动 `npm run dev`。默认（未设置）为 legacy，适用于尚未应用 P4 的生产环境。
 
 ## 纯 PostgreSQL harness（`supabase/harness`）
 

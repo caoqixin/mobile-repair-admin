@@ -7,6 +7,9 @@ import {
   useNotification,
   useTranslate,
 } from "@refinedev/core";
+import { isRpcEnabled } from "../../services/flags";
+import { repairCreateReturn } from "../../services/business";
+import { toServiceError } from "../../services/errors";
 
 type Props = {
   record: any; // 传入当前的保修单记录
@@ -24,7 +27,27 @@ export const CreateReturnButton = ({ record }: Props) => {
   const { data: userData } = useGetIdentity();
 
   // 处理返修逻辑
-  const handleCreateReturn = () => {
+  const handleCreateReturn = async () => {
+    if (isRpcEnabled("repair")) {
+      try {
+        const result = await repairCreateReturn({
+          warrantyId: String(record.id),
+          problemDescription: translate("warranty.text.description", {
+            count: (record.claim_count || 0) + 1,
+            id: record.repair_orders?.readable_id,
+          }),
+        });
+        open?.({ type: "success", message: translate("warranty.message.success") });
+        show("repair_orders", result.document?.id as string);
+      } catch (error) {
+        open?.({
+          type: "error",
+          message: translate(toServiceError(error).translationKey),
+        });
+      }
+      return;
+    }
+
     // 检查是否已经是 'claimed' 状态，防止重复点击
     if (record.status === "claimed") {
       open?.({

@@ -2,6 +2,8 @@
 
 基线 `3965bf0`。前端按 Refine 资源拆页面，数据库按业务单据和明细拆表。一次页面保存可能发出多次独立的数据库请求；每次请求内部触发器引起的写入才和该次请求共享事务。这决定了哪些步骤能够一起回滚。
 
+> **第三阶段更新**：关键写操作新增受控 RPC 层（`public.api_*` + `src/services/*`），默认通过 `VITE_TX_*` 开关切换，旧表写路径保留到 P4 收口。详见 `docs/design/TRANSACTION_ARCHITECTURE.md` 与 `docs/PROGRESS.md`。
+
 ## 运行时边界
 
 ```mermaid
