@@ -1,5 +1,4 @@
 import {
-  List,
   useTable,
   useSelect,
   EditButton,
@@ -22,7 +21,7 @@ import {
 import { SearchOutlined } from "@ant-design/icons";
 import { useTranslate, HttpError, useCan } from "@refinedev/core";
 import { IInventoryItem } from "../../interface";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const InventoryItemsList = () => {
   const translate = useTranslate();
@@ -75,12 +74,9 @@ export const InventoryItemsList = () => {
     },
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("inventory_items.titles.list")}>
+    <ListPage title={translate("inventory_items.titles.list")} resource="inventory_items" loading={isLoading}>
       <Card variant="borderless" styles={{ body: { padding: "24px" } }}>
         <Form
           {...searchFormProps}
@@ -137,7 +133,7 @@ export const InventoryItemsList = () => {
         </Form>
       </Card>
 
-      <Table {...tableProps} rowKey="id">
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="sku"
           title={translate("inventory_items.fields.sku")}
@@ -196,7 +192,7 @@ export const InventoryItemsList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

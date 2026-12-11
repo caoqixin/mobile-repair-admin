@@ -1,7 +1,6 @@
 import { BaseRecord, useCan, useTranslate } from "@refinedev/core";
 import {
   useTable,
-  List,
   EditButton,
   ShowButton,
   DateField,
@@ -9,7 +8,7 @@ import {
 } from "@refinedev/antd";
 import { Table, Space, Form, Input, Button } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 export const CustomerList = () => {
   const translate = useTranslate();
   const { data: canDelete } = useCan({
@@ -39,12 +38,9 @@ export const CustomerList = () => {
     },
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("customers.titles.list")}>
+    <ListPage title={translate("customers.titles.list")} resource="customers" loading={isLoading}>
       {/* 搜索栏 */}
       <Form {...searchFormProps} layout="inline" style={{ marginBottom: 20 }}>
         <Form.Item name="q">
@@ -63,7 +59,7 @@ export const CustomerList = () => {
         </Form.Item>
       </Form>
 
-      <Table {...tableProps} rowKey="id">
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="full_name"
           title={translate("customers.fields.full_name")}
@@ -103,7 +99,7 @@ export const CustomerList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

@@ -110,7 +110,7 @@ export const StockEntriesShow = () => {
           <Table.Column
             title={translate("stock_entries.detail.fields.quantity")}
             dataIndex="quantity"
-            render={(v) => <b style={{ color: "#52c41a" }}>+{v}</b>}
+            render={(v) => <b style={{ color: "var(--ant-color-success)" }}>+{v}</b>}
           />
           <Table.Column
             title={translate("stock_entries.detail.fields.cost_price")}

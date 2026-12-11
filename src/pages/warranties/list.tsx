@@ -1,4 +1,4 @@
-import { List, useTable, ShowButton, DateField } from "@refinedev/antd";
+import { useTable, ShowButton, DateField } from "@refinedev/antd";
 import {
   Table,
   Tag,
@@ -17,7 +17,6 @@ import {
   ToolOutlined,
 } from "@ant-design/icons";
 
-import { ListLoader } from "../../components/loadings";
 import { CreateReturnButton, VoidWarrantyButton } from "../../components/buttons";
 import { useTranslate } from "@refinedev/core";
 import {
@@ -26,6 +25,8 @@ import {
   warrantyProgress,
 } from "../../lib/warranty";
 import type { IWarranty } from "../../interface";
+import { ListPage, ResponsiveTable, StatusTag } from "../../components/ui";
+import { warrantyStatusTone } from "../../components/ui/status-tone";
 
 const { Text } = Typography;
 
@@ -72,17 +73,18 @@ export const WarrantyList = () => {
   const getStatusTag = (record: WarrantyRow) => {
     const state = effectiveWarrantyStatus(record);
     const conf = WARRANTY_STATUS_META[state] ?? {
-      color: "default",
       labelKey: "warranty.status.active",
     };
-    return <Tag color={conf.color}>{translate(conf.labelKey)}</Tag>;
+    return (
+      <StatusTag
+        label={translate(conf.labelKey)}
+        tone={warrantyStatusTone[state] ?? "neutral"}
+      />
+    );
   };
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("warranty.titles.list")}>
+    <ListPage title={translate("warranty.titles.list")} resource="warranties" loading={isLoading}>
       {/* 搜索栏 */}
       <Form {...searchFormProps} layout="inline" style={{ marginBottom: 20 }}>
         <Form.Item name="q">
@@ -104,7 +106,7 @@ export const WarrantyList = () => {
           </Button>
         </Form.Item>
       </Form>
-      <Table {...tableProps} rowKey="id">
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="readable_id"
           title={translate("warranty.fields.readable_id")}
@@ -183,8 +185,8 @@ export const WarrantyList = () => {
                       state === "voided"
                         ? "#ffccc7"
                         : isExpired
-                          ? "#d9d9d9"
-                          : "#52c41a"
+                          ? "var(--ant-color-text-quaternary)"
+                          : "var(--ant-color-success)"
                     }
                   />
                 </Tooltip>
@@ -221,7 +223,7 @@ export const WarrantyList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

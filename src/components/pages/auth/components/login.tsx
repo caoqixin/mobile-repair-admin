@@ -75,7 +75,7 @@ export const LoginPage: React.FC<LoginProps> = ({
     <Typography.Title
       level={3}
       style={{
-        color: token.colorPrimaryTextHover,
+        color: token.colorText,
         ...titleStyles,
       }}
     >
@@ -220,7 +220,7 @@ export const LoginPage: React.FC<LoginProps> = ({
             {forgotPasswordLink ?? (
               <Link
                 style={{
-                  color: token.colorPrimaryTextHover,
+                  color: token.colorText,
                   fontSize: "12px",
                   marginLeft: "auto",
                 }}
@@ -264,7 +264,7 @@ export const LoginPage: React.FC<LoginProps> = ({
               to="/register"
               style={{
                 fontWeight: "bold",
-                color: token.colorPrimaryTextHover,
+                color: token.colorText,
               }}
             >
               {translate("pages.login.signup", "Sign up")}
@@ -287,6 +287,41 @@ export const LoginPage: React.FC<LoginProps> = ({
         }}
       >
         <Col xs={22}>
+          {/* 品牌区块：登录是第一屏，保持与系统内一致的身份标识 */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              marginBottom: 20,
+            }}
+          >
+            <span
+              aria-hidden
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 9,
+                background: token.colorPrimary,
+                color: "#fff",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 700,
+              }}
+            >
+              LT
+            </span>
+            <div style={{ lineHeight: 1.25 }}>
+              <Typography.Text strong style={{ display: "block", fontSize: 15 }}>
+                {import.meta.env.VITE_APP_NAME || "Luna Tech"}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {import.meta.env.VITE_APP_STORE_NAME || ""}
+              </Typography.Text>
+            </div>
+          </div>
           {renderContent ? (
             renderContent(CardContent, PageTitle)
           ) : (

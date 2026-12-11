@@ -1,10 +1,10 @@
-import { List, useTable, ShowButton, DateField } from "@refinedev/antd";
+import { useTable, ShowButton, DateField } from "@refinedev/antd";
 import { Table, Tag, Space, Input, Form, Button } from "antd";
 import { SearchOutlined, UserOutlined } from "@ant-design/icons";
 import { IStockEntry } from "../../interface";
 import { HttpError, useTranslate } from "@refinedev/core";
-import { ListLoader } from "../../components/loadings";
 import { getTypeTag } from "../../lib/utils";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const StockEntriesList = () => {
   const translate = useTranslate();
@@ -39,12 +39,9 @@ export const StockEntriesList = () => {
     },
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("stock_entries.titles.list")}>
+    <ListPage title={translate("stock_entries.titles.list")} resource="stock_entries" loading={isLoading}>
       {/* 简单的搜索栏 */}
       <Form {...searchFormProps} layout="inline" style={{ marginBottom: 20 }}>
         <Form.Item name="q">
@@ -65,7 +62,7 @@ export const StockEntriesList = () => {
         </Form.Item>
       </Form>
 
-      <Table {...tableProps} rowKey="id">
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="reference_number"
           title={translate("stock_entries.fields.reference_number")}
@@ -108,7 +105,7 @@ export const StockEntriesList = () => {
             <ShowButton hideText size="small" recordItemId={record.id} />
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

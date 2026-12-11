@@ -211,7 +211,7 @@ export const WarrantyShow = () => {
                 <SafetyCertificateOutlined
                   style={{
                     fontSize: 56,
-                    color: isVoided || isExpired ? "#d9d9d9" : "#3f8600",
+                    color: isVoided || isExpired ? "var(--ant-color-text-quaternary)" : "var(--ant-color-success)",
                     marginBottom: 16,
                   }}
                 />
@@ -374,7 +374,7 @@ export const WarrantyShow = () => {
                       strong
                       style={{
                         fontSize: 16,
-                        color: isVoided || isExpired ? "#cf1322" : "inherit",
+                        color: isVoided || isExpired ? "var(--ant-color-error)" : "inherit",
                       }}
                     >
                       <DateField value={record?.end_date} format="DD/MM/YYYY" />

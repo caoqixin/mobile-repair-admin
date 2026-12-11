@@ -1,7 +1,6 @@
-import { BaseRecord, usePermissions, useTranslate } from "@refinedev/core";
+import { BaseRecord, useTranslate } from "@refinedev/core";
 import {
   useTable,
-  List,
   EditButton,
   EmailField,
   DateField,
@@ -10,7 +9,7 @@ import {
 import { Table, Space } from "antd";
 import { IProfile, UserRole } from "../../interface";
 import { USER_ROLE_MAP } from "../../constants";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const ProfileList = () => {
   const translate = useTranslate();
@@ -20,21 +19,14 @@ export const ProfileList = () => {
   } = useTable<IProfile>({
     syncWithLocation: true,
   });
-  const { data } = usePermissions<IProfile>({});
-
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List
-      canCreate={data?.role === "admin"}
+    <ListPage
       title={translate("profiles.list.title")}
-      createButtonProps={{
-        children: translate("profiles.list.button.create"),
-      }}
+      resource="profiles"
+      loading={isLoading}
     >
-      <Table
+      <ResponsiveTable
         {...tableProps}
         pagination={{
           ...tableProps.pagination,
@@ -74,7 +66,7 @@ export const ProfileList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

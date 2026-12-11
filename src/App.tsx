@@ -12,9 +12,7 @@ import routerProvider, {
   UnsavedChangesNotifier,
 } from "@refinedev/react-router";
 import { liveProvider } from "@refinedev/supabase";
-import { App as AntdApp } from "antd";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
-import { Header } from "./components/header";
 import { ColorModeContextProvider } from "./contexts/color-mode";
 import { CategoryCreate, CategoryEdit, CategoryList } from "./pages/categories";
 import authProvider from "./providers/auth";
@@ -22,8 +20,6 @@ import { dataProvider } from "./providers/data";
 import { supabaseClient } from "./providers/supabase-client";
 import { useTranslation } from "react-i18next";
 import { ThemedLayout } from "./components/layout";
-import { ThemedSider } from "./components/layout/sider";
-import { ThemedTitle } from "./components/layout/title";
 import { resources } from "./resources";
 import { customTitleHandler } from "./lib/customTitleHandler";
 import { accessControlProvider } from "./providers/accessControlProvider";
@@ -316,8 +312,7 @@ function App() {
   return (
     <BrowserRouter>
       <ColorModeContextProvider>
-        <AntdApp>
-          <Refine
+        <Refine
             dataProvider={dataProvider}
             liveProvider={liveProvider(supabaseClient)}
             authProvider={authProvider}
@@ -340,13 +335,7 @@ function App() {
                     key="authenticated-inner"
                     fallback={<CatchAllNavigate to="/login" />}
                   >
-                    <ThemedLayout
-                      Header={Header}
-                      Sider={(props) => <ThemedSider {...props} fixed />}
-                      Title={(props) => (
-                        <ThemedTitle {...props} text="Luna Tech" icon="LT" />
-                      )}
-                    >
+                    <ThemedLayout>
                       <React.Suspense fallback={<LayoutLoading />}>
                         <Outlet />
                       </React.Suspense>
@@ -578,17 +567,13 @@ function App() {
                 <Route
                   path="/login"
                   element={
-                    <AuthPage
-                      type="login"
-                      registerLink={false}
-                      title="Luna Tech Admin"
-                    />
+                    <AuthPage type="login" registerLink={false} />
                   }
                 />
                 <Route
                   path="/forgot-password"
                   element={
-                    <AuthPage title="Luna Tech Admin" type="forgotPassword" />
+                    <AuthPage type="forgotPassword" />
                   }
                 />
               </Route>
@@ -600,7 +585,7 @@ function App() {
               <Route
                 path="/update-password"
                 element={
-                  <AuthPage title="Luna Tech Admin" type="updatePassword" />
+                  <AuthPage type="updatePassword" />
                 }
               />
               <Route path="/mfa-verify" element={<MfaVerifyPage />} />
@@ -608,8 +593,7 @@ function App() {
 
             <UnsavedChangesNotifier />
             <DocumentTitleHandler handler={customTitleHandler} />
-          </Refine>
-        </AntdApp>
+        </Refine>
       </ColorModeContextProvider>
     </BrowserRouter>
   );

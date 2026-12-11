@@ -1,7 +1,6 @@
 import { BaseRecord, useCan, useTranslate } from "@refinedev/core";
 import {
   useTable,
-  List,
   EditButton,
   DateField,
   DeleteButton,
@@ -10,13 +9,9 @@ import {
 import { Table, Space } from "antd";
 import { CategoryType, ICategory } from "../../interface";
 import { CATEGORY_TYPE_MAP } from "../../constants";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const CategoryList = () => {
-  const { data: canCreate } = useCan({
-    resource: "categories",
-    action: "create",
-  });
   const { data: canEdit } = useCan({
     resource: "categories",
     action: "edit",
@@ -35,16 +30,14 @@ export const CategoryList = () => {
     syncWithLocation: true,
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List
-      canCreate={canCreate?.can}
+    <ListPage
       title={translate("categories.titles.list")}
+      resource="categories"
+      loading={isLoading}
     >
-      <Table
+      <ResponsiveTable
         {...tableProps}
         pagination={{
           ...tableProps.pagination,
@@ -95,7 +88,7 @@ export const CategoryList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

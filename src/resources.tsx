@@ -41,7 +41,7 @@ export const resources: ResourceProps[] = [
     meta: {
       translateKey: "resources.repairOrders",
       icon: <ToolOutlined />,
-      color: "#1890ff",
+      color: "var(--ant-color-primary)",
     },
   },
   {

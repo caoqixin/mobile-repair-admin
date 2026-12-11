@@ -1,69 +1,66 @@
-import React from "react";
-import { useLink, useRefineOptions } from "@refinedev/core";
-import { Typography, theme, Space } from "antd";
-import type { RefineLayoutThemedTitleProps } from "@refinedev/antd";
+import { Typography, theme } from "antd";
+import { useTranslate } from "@refinedev/core";
+import { ThunderboltFilled } from "@ant-design/icons";
 
-export const ThemedTitle: React.FC<RefineLayoutThemedTitleProps> = ({
-  collapsed,
-  icon: iconFromProps,
-  text: textFromProps,
-  wrapperStyles,
-}) => {
-  const { title: { icon: defaultIcon, text: defaultText } = {} } =
-    useRefineOptions();
-  const icon =
-    typeof iconFromProps === "undefined" ? defaultIcon : iconFromProps;
-  const text =
-    typeof textFromProps === "undefined" ? defaultText : textFromProps;
-  const Link = useLink();
+/**
+ * 品牌区块（第六阶段 6.2）。
+ * 收起时只显示图标；展开时显示门店名与副标题（来自公开环境变量）。
+ */
+export const AppBrand = ({ collapsed }: { collapsed?: boolean }) => {
   const { token } = theme.useToken();
+  const translate = useTranslate();
+  const appName = import.meta.env.VITE_APP_NAME || "Luna Tech";
+  const storeName = import.meta.env.VITE_APP_STORE_NAME || "";
+  const subtitle =
+    storeName || translate("documentTitle.default", { defaultValue: "" });
 
   return (
-    <Link
-      to="/"
+    <div
       style={{
         display: "flex",
-        justifyContent: "center",
         alignItems: "center",
-        width: "100%",
-        height: "100%",
-        textDecoration: "none",
-        borderBottom: "1px solid #c1c1c1",
-        borderRight: "1px solid #c1c1c1",
+        gap: 10,
+        padding: collapsed ? "14px 0" : "14px 16px",
+        justifyContent: collapsed ? "center" : "flex-start",
+        minHeight: 60,
       }}
     >
-      <Space
+      <span
+        aria-hidden
         style={{
-          display: "flex",
-          justifyContent: "center",
+          width: 32,
+          height: 32,
+          borderRadius: 9,
+          background: token.colorPrimary,
+          color: "#fff",
+          display: "inline-flex",
           alignItems: "center",
-          fontSize: "inherit",
-          ...wrapperStyles,
+          justifyContent: "center",
+          flexShrink: 0,
         }}
       >
-        <div
-          style={{
-            height: "24px",
-            width: "24px",
-            color: token.colorPrimary,
-          }}
-        >
-          {icon}
-        </div>
-
-        {!collapsed && (
-          <Typography.Title
-            style={{
-              fontSize: "inherit",
-              marginBottom: 0,
-              fontWeight: 700,
-              textAlign: "center",
-            }}
+        <ThunderboltFilled style={{ fontSize: 16 }} />
+      </span>
+      {!collapsed && (
+        <div style={{ minWidth: 0 }}>
+          <Typography.Text
+            strong
+            style={{ display: "block", lineHeight: 1.25, fontSize: 15 }}
+            ellipsis
           >
-            {text}
-          </Typography.Title>
-        )}
-      </Space>
-    </Link>
+            {appName}
+          </Typography.Text>
+          {subtitle && (
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: 12, lineHeight: 1.3, display: "block" }}
+              ellipsis
+            >
+              {subtitle}
+            </Typography.Text>
+          )}
+        </div>
+      )}
+    </div>
   );
 };

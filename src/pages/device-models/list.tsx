@@ -1,5 +1,4 @@
 import {
-  List,
   useTable,
   EditButton,
   DeleteButton,
@@ -10,7 +9,7 @@ import { Button, Card, Form, Input, Space, Table } from "antd";
 import { BaseRecord, HttpError, useCan, useTranslate } from "@refinedev/core";
 import { IBrand } from "../../interface";
 import { SearchOutlined } from "@ant-design/icons";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 export const DeviceModelList = () => {
   const translate = useTranslate();
 
@@ -57,20 +56,13 @@ export const DeviceModelList = () => {
     },
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List
+    <ListPage
       resource="brands"
       title={translate("brands.titles.brandList")}
-      headerButtons={({ defaultButtons }) => (
-        <>
-          {defaultButtons}
-          {canCreate?.can && <CreateButton />}
-        </>
-      )}
+      loading={isLoading}
+      extra={canCreate?.can ? <CreateButton resource="brands" /> : null}
     >
       <Card variant="borderless" style={{ marginBottom: "10px" }}>
         <Form
@@ -99,7 +91,7 @@ export const DeviceModelList = () => {
           </Form.Item>
         </Form>
       </Card>
-      <Table
+      <ResponsiveTable
         {...tableProps}
         pagination={{
           ...tableProps.pagination,
@@ -139,7 +131,7 @@ export const DeviceModelList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

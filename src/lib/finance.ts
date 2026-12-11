@@ -138,37 +138,37 @@ export const REPAIR_STATUS_GROUPS: Array<{
     key: "pending",
     statuses: ["pending_check", "pending_quote"],
     labelKey: "dashboard.status.pending",
-    color: "#faad14",
+    color: "#b45309",
   },
   {
     key: "approved",
     statuses: ["approved"],
     labelKey: "dashboard.status.approved",
-    color: "#13c2c2",
+    color: "#0369a1",
   },
   {
     key: "in_progress",
     statuses: ["repairing", "waiting_parts"],
     labelKey: "dashboard.status.in_progress",
-    color: "#1677ff",
+    color: "#2563eb",
   },
   {
     key: "completed",
     statuses: ["completed"],
     labelKey: "dashboard.status.completed",
-    color: "#52c41a",
+    color: "#15803d",
   },
   {
     key: "delivered",
     statuses: ["delivered"],
     labelKey: "dashboard.status.delivered",
-    color: "#36cfc9",
+    color: "#0f766e",
   },
   {
     key: "cancelled",
     statuses: ["cancelled"],
     labelKey: "dashboard.status.cancelled",
-    color: "#d9d9d9",
+    color: "#6b7280",
   },
 ];
 

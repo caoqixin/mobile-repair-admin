@@ -243,7 +243,7 @@ export const SalesOrderShow = () => {
                 <Text strong style={{ fontSize: 18 }}>
                   {renderBilingual("TOTALE", "总计")}:
                 </Text>
-                <Text strong style={{ color: "#3f8600", fontSize: 24 }}>
+                <Text strong style={{ color: "var(--ant-color-success)", fontSize: 24 }}>
                   {formatCurrency(record?.total_amount || 0)}
                 </Text>
               </div>

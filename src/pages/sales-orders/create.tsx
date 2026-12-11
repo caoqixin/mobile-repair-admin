@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   useList,
   useCreate,
@@ -10,37 +10,37 @@ import {
 } from "@refinedev/core";
 import {
   Alert,
-  Row,
-  Col,
+  Badge,
+  Button,
   Card,
+  Col,
+  Empty,
+  Flex,
   Input,
   List,
-  Button,
-  Typography,
+  Row,
   Radio,
-  Statistic,
-  Empty,
+  Space,
   Spin,
-  Badge,
-  Flex,
+  Tag,
+  Typography,
+  theme,
 } from "antd";
 import {
-  ShoppingOutlined,
-  PlusOutlined,
-  MinusOutlined,
-  ShoppingCartOutlined,
   BarcodeOutlined,
   DeleteOutlined,
-  PayCircleOutlined,
-  BackwardOutlined,
+  MinusOutlined,
+  PlusOutlined,
+  ShoppingCartOutlined,
+  ShoppingOutlined,
 } from "@ant-design/icons";
 import type { IInventoryItem, PaymentMethod } from "../../interface";
 import { formatCurrency } from "../../lib/utils";
 import { PAYMENT_OPTIONS } from "../../constants";
 import { isRpcEnabled } from "../../services/flags";
 import { salesCheckout } from "../../services/business";
-import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { toServiceError } from "../../services/errors";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import {
   addToCart,
   cartTotal,
@@ -49,47 +49,51 @@ import {
   toCheckoutLines,
   type CartLine,
 } from "../../lib/sales-cart";
+import { MoneyText, PageHeader } from "../../components/ui";
 
 const { Text, Title } = Typography;
 
+const PAGE_STEP = 12;
+
+/**
+ * 零售收银（第六阶段 6.4）。
+ *
+ * 柜台效率优先：
+ * - 商品区按屏幕宽度自适应列数，搜索自动聚焦，支持“加载更多”（A21）；
+ * - 购物车在桌面固定右侧、平板/手机折叠为底部结算条 + 抽屉；
+ * - 数量调整、删除、支付方式、总额一眼可见；结账按钮始终可点（无悬浮动画）；
+ * - 结算成功后清空购物车并失效库存/流水缓存（RPC 语义不变）。
+ */
 export const SalesOrderCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { list } = useNavigation();
   const { data: user } = useGetIdentity();
+  const { token } = theme.useToken();
   const { afterSalesCheckout } = useTxInvalidation();
 
-  // 1. 创建订单主表 Hook
   const {
     mutateAsync: createOrder,
     mutation: { isPending: isCreatingOrder },
   } = useCreate();
-  // 2. 批量创建订单子项 Hook
   const {
     mutateAsync: createOrderItems,
     mutation: { isPending: isCreatingItems },
   } = useCreateMany();
 
-  // --- 状态管理 ---
-  const [cart, setCart] = useState<CartLine[]>([]); // 购物车
-  const [searchTerm, setSearchTerm] = useState(""); // 搜索词
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [pageSize, setPageSize] = useState(PAGE_STEP);
+  const [cartOpen, setCartOpen] = useState(false);
 
-  // --- 数据获取 (商品库) ---
   const {
-    query: {
-      data: itemsDataResult,
-      isLoading: itemsLoading,
-      isError: itemsError,
-    },
+    query: { data: itemsDataResult, isLoading: itemsLoading, isError: itemsError, refetch },
   } = useList<IInventoryItem>({
     resource: "inventory_items",
-    pagination: {
-      pageSize: 12,
-      mode: "server",
-    },
+    pagination: { pageSize, mode: "server" },
     filters: [
-      { field: "stock_quantity", operator: "gt", value: 0 }, // 只卖有货的
+      { field: "stock_quantity", operator: "gt", value: 0 },
       {
         operator: "or",
         value: [
@@ -98,410 +102,422 @@ export const SalesOrderCreate = () => {
         ],
       },
     ],
-    queryOptions: {
-      enabled: true,
-    },
   });
 
-  const items = itemsDataResult?.data || [];
+  const items = itemsDataResult?.data ?? [];
+  const total = itemsDataResult?.total ?? items.length;
 
-  // --- 购物车逻辑（纯函数，见 lib/sales-cart.ts） ---
-
-  const handleAddToCart = (item: IInventoryItem) => {
+  const handleAdd = (item: IInventoryItem) => {
     const result = addToCart(cart, item);
     setCart(result.cart);
     if (result.failure === "out_of_stock") {
-      open?.({
-        type: "error",
-        message: translate("sales_orders.create.message.noStock"),
-      });
+      open?.({ type: "error", message: translate("sales_orders.create.message.noStock") });
     }
   };
 
-  const handleQuantityChange = (id: string, diff: number) => {
+  const handleQuantity = (id: string, diff: number) => {
     const result = changeQuantity(cart, id, diff);
     setCart(result.cart);
     if (result.failure === "stock_limit") {
-      open?.({
-        type: "error",
-        message: translate("sales_orders.create.message.stockLimit"),
-      });
+      open?.({ type: "error", message: translate("sales_orders.create.message.stockLimit") });
     }
   };
 
-  const handleRemoveLine = (id: string) => {
-    setCart(removeFromCart(cart, id));
-  };
-
-  // 计算总价
   const totalAmount = useMemo(() => cartTotal(cart), [cart]);
+  const itemCount = cart.reduce((sum, line) => sum + line.quantity, 0);
 
-  // --- 核心提交逻辑 ---
   const handleCheckout = async () => {
     if (cart.length === 0) {
-      open?.({
-        type: "error",
-        message: translate("sales_orders.create.message.empty"),
-      });
+      open?.({ type: "error", message: translate("sales_orders.create.message.empty") });
       return;
     }
-
     if (!user?.id) {
-      open?.({
-        type: "error",
-        message: translate("sales_orders.create.message.user"),
-      });
+      open?.({ type: "error", message: translate("sales_orders.create.message.user") });
       return;
     }
 
     try {
       if (isRpcEnabled("sales")) {
-        await salesCheckout({
-          paymentMethod,
-          lines: toCheckoutLines(cart),
-        });
+        await salesCheckout({ paymentMethod, lines: toCheckoutLines(cart) });
       } else {
-      // 1. 创建 Sales Order 主表
-      // Readable ID 由数据库触发器生成，前端无需传递
-      const orderPayload = {
-        seller_id: user.id,
-        payment_method: paymentMethod,
-        total_amount: totalAmount,
-      };
-
-      const { data: orderResponse } = await createOrder({
-        resource: "sales_orders",
-        values: orderPayload,
-      });
-
-      const orderId = orderResponse.id;
-
-      // 2. 创建 Sales Order Items 子表
-      const itemsPayload = cart.map((item) => ({
-        sales_order_id: orderId,
-        item_id: item.id,
-        quantity: item.quantity,
-        unit_price: item.retail_price,
-      }));
-
-      await createOrderItems({
-        resource: "sales_order_items",
-        values: itemsPayload,
-      });
+        const { data: orderResponse } = await createOrder({
+          resource: "sales_orders",
+          values: {
+            seller_id: user.id,
+            payment_method: paymentMethod,
+            total_amount: totalAmount,
+          },
+        });
+        await createOrderItems({
+          resource: "sales_order_items",
+          values: cart.map((line) => ({
+            sales_order_id: orderResponse.id,
+            item_id: line.id,
+            quantity: line.quantity,
+            unit_price: line.retail_price,
+          })),
+        });
       }
-
-      // 3. 成功后处理
-      open?.({
-        type: "success",
-        message: translate("sales_orders.create.message.success"),
-      });
-      setCart([]); // 清空购物车
+      open?.({ type: "success", message: translate("sales_orders.create.message.success") });
+      setCart([]);
+      setCartOpen(false);
       await afterSalesCheckout();
     } catch (error) {
-      const mapped = toServiceError(error);
-      open?.({
-        type: "error",
-        message: translate(mapped.translationKey),
-      });
+      open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
     }
   };
 
   const isLoading = isCreatingOrder || isCreatingItems;
 
-  return (
-    <Card
-      variant="borderless"
-      style={{ height: "calc(100vh - 124px)", padding: "12px" }}
-    >
-      <Row gutter={24} style={{ height: "100%" }}>
-        {/* --- 左侧：商品货架 (Product Grid) --- */}
-        <Col
-          span={16}
-          style={{ height: "100%", display: "flex", flexDirection: "column" }}
-        >
-          <Card
-            variant="borderless"
-            style={{ height: "100%", display: "flex", flexDirection: "column" }}
-            styles={{
-              body: {
-                flex: 1,
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                padding: "16px",
-              },
-            }}
-          >
-            {/* 搜索栏 */}
-            <Input
-              data-testid="product-search"
-              size="large"
-              placeholder={translate("sales_orders.create.placeholder")}
-              prefix={<BarcodeOutlined />}
-              allowClear
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ marginBottom: 16 }}
-              autoFocus
-            />
+  const cartPanel = (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ flex: 1, overflowY: "auto", minHeight: 120 }}>
+        {cart.length === 0 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={translate("sales_orders.create.shopCartEmpty")}
+            style={{ marginTop: 32 }}
+          />
+        ) : (
+          <List
+            dataSource={cart}
+            split={false}
+            renderItem={(line) => (
+              <List.Item style={{ paddingInline: 0 }}>
+                <Flex justify="space-between" style={{ width: "100%" }} gap={8}>
+                  <div style={{ minWidth: 0 }}>
+                    <Text strong ellipsis style={{ display: "block" }}>
+                      {line.name}
+                    </Text>
+                    <Text type="secondary" style={{ fontSize: 12 }} className="numeric">
+                      {line.sku ?? "—"} · {formatCurrency(line.retail_price)}
+                    </Text>
+                  </div>
+                  <Space size={4} align="center">
+                    <Button
+                      size="small"
+                      icon={<MinusOutlined />}
+                      aria-label="-"
+                      onClick={() => handleQuantity(line.id, -1)}
+                    />
+                    <Text strong className="numeric" style={{ minWidth: 24, textAlign: "center" }}>
+                      {line.quantity}
+                    </Text>
+                    <Button
+                      size="small"
+                      icon={<PlusOutlined />}
+                      aria-label="+"
+                      onClick={() => handleQuantity(line.id, 1)}
+                    />
+                    <Text strong className="numeric" style={{ minWidth: 70, textAlign: "right" }}>
+                      {formatCurrency(line.retail_price * line.quantity)}
+                    </Text>
+                    <Button
+                      type="text"
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      aria-label={translate("buttons.delete")}
+                      onClick={() => setCart(removeFromCart(cart, line.id))}
+                    />
+                  </Space>
+                </Flex>
+              </List.Item>
+            )}
+          />
+        )}
+      </div>
 
-            {/* 商品列表 */}
-            <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
+      <div style={{ borderTop: `1px solid ${token.colorSplit}`, paddingTop: 12 }}>
+        <Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
+          {translate("sales_orders.fields.payment_method")}
+        </Text>
+        <Radio.Group
+          value={paymentMethod}
+          onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}
+          optionType="button"
+          buttonStyle="solid"
+          style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}
+        >
+          {PAYMENT_OPTIONS.map((option) => (
+            <Radio.Button
+              key={option.value}
+              value={option.value}
+              style={{ flex: "1 1 auto", textAlign: "center" }}
+            >
+              {translate(option.label)}
+            </Radio.Button>
+          ))}
+        </Radio.Group>
+        <Flex justify="space-between" align="baseline" style={{ marginTop: 16 }}>
+          <Text>{translate("sales_orders.create.total")}</Text>
+          <Title level={2} style={{ margin: 0, fontSize: 28, fontWeight: 700 }} className="numeric">
+            <MoneyText value={totalAmount} strong size="lg" />
+          </Title>
+        </Flex>
+        <Button
+          type="primary"
+          size="large"
+          block
+          data-testid="checkout"
+          onClick={handleCheckout}
+          loading={isLoading}
+          disabled={cart.length === 0}
+          style={{ marginTop: 12, height: 46, fontWeight: 600 }}
+        >
+          {isLoading
+            ? translate("sales_orders.create.isLoading")
+            : translate("sales_orders.create.checkout")}
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="page-container">
+      <PageHeader
+        title={translate("sales_orders.titles.create")}
+        description={translate("sales_orders.create.description")}
+        extra={
+          <Button onClick={() => list("sales_orders")}>
+            {translate("buttons.backList")}
+          </Button>
+        }
+      />
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={16} xl={17}>
+          <Card variant="outlined" styles={{ body: { padding: 16 } }}>
+            <Space direction="vertical" size={12} style={{ width: "100%" }}>
+              <Input
+                data-testid="product-search"
+                size="large"
+                placeholder={translate("sales_orders.create.placeholder")}
+                prefix={<BarcodeOutlined />}
+                allowClear
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPageSize(PAGE_STEP);
+                }}
+                autoFocus
+              />
+              <Flex justify="space-between" align="center">
+                <Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
+                  {translate("sales_orders.create.results", { count: total })}
+                </Text>
+                {cart.length > 0 && (
+                  <Button
+                    type="text"
+                    icon={<ShoppingCartOutlined />}
+                    onClick={() => setCartOpen(true)}
+                    className="cart-trigger"
+                  >
+                    {translate("sales_orders.create.viewCart", { count: itemCount })}
+                  </Button>
+                )}
+              </Flex>
+
               {itemsError ? (
                 <Alert
                   type="error"
                   showIcon
                   data-testid="sales-items-error"
                   message={translate("sales_orders.create.message.loadFailed")}
-                  style={{ marginTop: 24 }}
+                  action={
+                    <Button size="small" onClick={() => refetch?.()}>
+                      {translate("states.retry")}
+                    </Button>
+                  }
                 />
               ) : itemsLoading ? (
-                <Flex
-                  justify="center"
-                  align="center"
-                  style={{ height: "100%" }}
-                >
-                  <Spin size="large" />
+                <Flex justify="center" style={{ paddingBlock: 48 }}>
+                  <Spin />
                 </Flex>
-              ) : (
-                <List
-                  grid={{
-                    gutter: 16,
-                    xs: 2,
-                    sm: 2,
-                    md: 3,
-                    lg: 3,
-                    xl: 4,
-                    xxl: 4,
-                  }}
-                  dataSource={items}
-                  renderItem={(item) => (
-                    <List.Item>
-                      <Badge.Ribbon
-                        text={`${translate("sales_orders.create.stock")}: ${
-                          item.stock_quantity ?? 0
-                        }`}
-                        color={(item.stock_quantity ?? 0) < 5 ? "red" : "green"}
-                      >
-                        <Card
-                          hoverable
-                          data-testid={`product-${item.sku}`}
-                          onClick={() => handleAddToCart(item)}
-                          size="small"
-                          style={{ cursor: "pointer", overflow: "hidden" }}
-                          styles={{ body: { padding: 12 } }}
-                        >
-                          <Text strong ellipsis style={{ display: "block" }}>
-                            <ShoppingOutlined
-                              style={{ fontSize: 28, color: "#bfbfbf" }}
-                            />{" "}
-                            {item.name}
-                          </Text>
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            {item.sku}
-                          </Text>
-
-                          <Flex
-                            justify="space-between"
-                            align="center"
-                            style={{ marginTop: 8 }}
-                          >
-                            <Text
-                              strong
-                              style={{ color: "#fa541c", fontSize: 16 }}
-                            >
-                              {formatCurrency(item.retail_price ?? 0)}
-                            </Text>
-                            <Button
-                              type="primary"
-                              shape="circle"
-                              size="small"
-                              icon={<PlusOutlined />}
-                            />
-                          </Flex>
-                        </Card>
-                      </Badge.Ribbon>
-                    </List.Item>
-                  )}
-                />
-              )}
-              {!itemsError && !itemsLoading && items.length === 0 && (
+              ) : items.length === 0 ? (
                 <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={translate("sales_orders.create.empty")}
-                  style={{ marginTop: 50 }}
+                  style={{ paddingBlock: 32 }}
                 />
+              ) : (
+                <>
+                  <Row gutter={[12, 12]}>
+                    {items.map((item) => {
+                      const inCart = cart.find((line) => line.id === item.id);
+                      const stock = item.stock_quantity ?? 0;
+                      return (
+                        <Col xs={12} sm={8} md={6} xl={6} key={item.id}>
+                          <Card
+                            hoverable
+                            size="small"
+                            data-testid={`product-${item.sku}`}
+                            onClick={() => handleAdd(item)}
+                            styles={{ body: { padding: 12 } }}
+                            style={{
+                              height: "100%",
+                              borderColor: inCart
+                                ? token.colorPrimary
+                                : token.colorBorder,
+                            }}
+                          >
+                            <Flex
+                              justify="space-between"
+                              align="start"
+                              gap={8}
+                              style={{ minHeight: 44 }}
+                            >
+                              <Text
+                                strong
+                                style={{
+                                  display: "-webkit-box",
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: "vertical",
+                                  overflow: "hidden",
+                                  fontSize: token.fontSizeSM,
+                                }}
+                              >
+                                {item.name}
+                              </Text>
+                              {inCart && (
+                                <Badge
+                                  count={inCart.quantity}
+                                  style={{ flexShrink: 0 }}
+                                />
+                              )}
+                            </Flex>
+                            <Text
+                              type="secondary"
+                              className="numeric"
+                              style={{ fontSize: 11, display: "block", marginTop: 4 }}
+                              ellipsis
+                            >
+                              {item.sku ?? "—"}
+                            </Text>
+                            <Flex
+                              justify="space-between"
+                              align="center"
+                              style={{ marginTop: 10 }}
+                            >
+                              <Text strong className="numeric" style={{ fontSize: 15 }}>
+                                {formatCurrency(item.retail_price ?? 0)}
+                              </Text>
+                              <Tag
+                                bordered={false}
+                                color={stock < 3 ? "red" : stock < 6 ? "orange" : "green"}
+                                style={{ margin: 0, fontSize: 11 }}
+                              >
+                                {translate("sales_orders.create.stock")} {stock}
+                              </Tag>
+                            </Flex>
+                          </Card>
+                        </Col>
+                      );
+                    })}
+                  </Row>
+                  {items.length < total && (
+                    <Flex justify="center" style={{ marginTop: 4 }}>
+                      <Button onClick={() => setPageSize((size) => size + PAGE_STEP)}>
+                        {translate("sales_orders.create.loadMore", {
+                          count: total - items.length,
+                        })}
+                      </Button>
+                    </Flex>
+                  )}
+                </>
               )}
-            </div>
+            </Space>
           </Card>
         </Col>
 
-        {/* --- 右侧：收银台 (Checkout) --- */}
-        <Col span={8} style={{ height: "100%" }}>
+        <Col xs={24} lg={8} xl={7}>
           <Card
-            title={
-              <Flex align="center" justify="space-between" gap="small">
-                <Title level={5}>
-                  <ShoppingCartOutlined />{" "}
-                  <span>{translate("sales_orders.create.current_order")}</span>
-                </Title>
-
-                <Button
-                  type="default"
-                  icon={<BackwardOutlined />}
-                  onClick={() => list("sales_orders")}
-                >
-                  {translate("buttons.backList")}
-                </Button>
-              </Flex>
-            }
-            variant="borderless"
-            style={{ height: "100%", display: "flex", flexDirection: "column" }}
-            styles={{
-              body: {
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                padding: 0,
-                overflow: "hidden",
-              },
-              header: {
-                padding: "0 16px",
-              },
+            variant="outlined"
+            style={{
+              position: "sticky",
+              top: 76,
+              height: "calc(100vh - 120px)",
+              maxHeight: 760,
             }}
+            styles={{ body: { height: "100%", padding: 16, overflow: "hidden" } }}
+            className="cart-panel"
+            title={
+              <Space size={8}>
+                <ShoppingOutlined />
+                {translate("sales_orders.create.current_order")}
+              </Space>
+            }
+            extra={
+              <Text type="secondary" className="numeric">
+                {itemCount} {translate("dashboard.pieces", { count: itemCount }).replace(/\d+\s*/, "")}
+              </Text>
+            }
           >
-            {/*  购物车清单 (Scrollable) */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "0 16px" }}>
-              {cart.length === 0 ? (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={translate("sales_orders.create.shopCartEmpty")}
-                  style={{ marginTop: 40 }}
-                />
-              ) : (
-                <List
-                  itemLayout="horizontal"
-                  dataSource={cart}
-                  renderItem={(item) => (
-                    <List.Item
-                      actions={[
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => handleRemoveLine(item.id)}
-                        />,
-                      ]}
-                    >
-                      <List.Item.Meta
-                        title={item.name}
-                        description={
-                          <Flex align="center" justify="space-between">
-                            <Text type="secondary">
-                              {formatCurrency(item.retail_price ?? 0)}
-                            </Text>
-                          </Flex>
-                        }
-                      />
-                      <Flex align="center" gap="small">
-                        <Button
-                          size="small"
-                          icon={<MinusOutlined />}
-                          onClick={() => handleQuantityChange(item.id, -1)}
-                        />
-                        <Text
-                          strong
-                          style={{ minWidth: 20, textAlign: "center" }}
-                        >
-                          {item.quantity}
-                        </Text>
-                        <Button
-                          size="small"
-                          icon={<PlusOutlined />}
-                          onClick={() => handleQuantityChange(item.id, 1)}
-                        />
-                        <Text strong style={{ width: 60, textAlign: "right" }}>
-                          {formatCurrency(item.retail_price * item.quantity)}
-                        </Text>
-                      </Flex>
-                    </List.Item>
-                  )}
-                />
-              )}
-            </div>
-
-            {/* 3. 结算底栏 (Fixed) */}
-            <div
-              style={{
-                padding: 16,
-                background: "#fafafa",
-                borderTop: "1px solid #f0f0f0",
-              }}
-            >
-              <div style={{ marginBottom: 16 }}>
-                <Text
-                  type="secondary"
-                  style={{ display: "block", marginBottom: 8 }}
-                >
-                  {translate("sales_orders.fields.payment_method")}:
-                </Text>
-                <Radio.Group
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  buttonStyle="solid"
-                  size="middle"
-                  style={{ width: "100%", display: "flex" }}
-                >
-                  {PAYMENT_OPTIONS.map((o) => (
-                    <Radio.Button
-                      key={o.value}
-                      value={o.value}
-                      style={{ flex: 1, textAlign: "center" }}
-                    >
-                      {translate(o.label)}
-                    </Radio.Button>
-                  ))}
-                </Radio.Group>
-              </div>
-
-              <Flex
-                justify="space-between"
-                align="flex-end"
-                style={{ marginBottom: 16 }}
-              >
-                <Text style={{ fontSize: 16 }}>
-                  {translate("sales_orders.create.total")}:
-                </Text>
-                <Statistic
-                  value={totalAmount}
-                  precision={2}
-                  prefix="€"
-                  valueStyle={{
-                    color: "#3f8600",
-                    fontWeight: "bold",
-                    fontSize: 28,
-                  }}
-                />
-              </Flex>
-
-              <Button
-                type="primary"
-                size="large"
-                block
-                data-testid="checkout"
-                icon={<PayCircleOutlined />}
-                onClick={handleCheckout}
-                loading={isLoading}
-                disabled={cart.length === 0}
-                style={{ height: 50, fontSize: 18, fontWeight: "bold" }}
-              >
-                {isLoading
-                  ? translate("sales_orders.create.isLoading")
-                  : translate("sales_orders.create.checkout")}
-              </Button>
-            </div>
+            {cartPanel}
           </Card>
         </Col>
       </Row>
-    </Card>
+
+      {/* 平板/手机：底部结算条 + 抽屉 */}
+      <div className="cart-bar no-print">
+        <Flex justify="space-between" align="center" gap={12}>
+          <div>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {translate("sales_orders.create.itemCount", { count: itemCount })}
+            </Text>
+            <div style={{ fontSize: 18, fontWeight: 700 }} className="numeric">
+              <MoneyText value={totalAmount} strong size="lg" />
+            </div>
+          </div>
+          <Space>
+            <Button
+              disabled={cart.length === 0}
+              onClick={() => setCartOpen(true)}
+              icon={<ShoppingCartOutlined />}
+            >
+              {translate("sales_orders.create.viewCartShort")}
+            </Button>
+          </Space>
+        </Flex>
+      </div>
+
+      {cartOpen && (
+        <div
+          role="dialog"
+          aria-label={translate("sales_orders.create.current_order")}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "flex-end",
+            background: "rgba(15, 23, 42, 0.35)",
+          }}
+          onClick={() => setCartOpen(false)}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "100%",
+              maxHeight: "85vh",
+              background: token.colorBgElevated,
+              borderTopLeftRadius: token.borderRadiusLG,
+              borderTopRightRadius: token.borderRadiusLG,
+              padding: 16,
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+              <Text strong>{translate("sales_orders.create.current_order")}</Text>
+              <Button type="text" onClick={() => setCartOpen(false)}>
+                {translate("buttons.cancel")}
+              </Button>
+            </Flex>
+            <div style={{ flex: 1, overflowY: "auto" }}>{cartPanel}</div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };

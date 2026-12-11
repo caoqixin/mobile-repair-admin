@@ -224,7 +224,9 @@
       "retail": "Cerca Prodotti",
       "quote": "Preventivi",
       "purchase": "Carico Magazzino"
-    }
+    },
+    "title": "Creazione rapida",
+    "create": "Nuovo"
   },
   "dashboard": {
     "yearly_income": "Entrate confermate {{year}}",
@@ -261,14 +263,26 @@
         "active": " ord.",
         "parts": "/ {{count}} pz",
         "retail": "/ {{count}} pz"
-      }
+      },
+      "year_income": "Ricavi confermati {{year}}",
+      "year_income_hint": "Riparazioni + retail + manuali",
+      "month_income": "Ricavi confermati del mese",
+      "month_income_hint": "{{count}} riparazioni nel mese",
+      "active": "Ordini in corso",
+      "active_hint": "{{count}} completati in attesa di ritiro",
+      "pending_pickup": "Ordini da ritirare",
+      "pending_pickup_hint": "{{count}} completati non consegnati, esclusi dai ricavi",
+      "parts": "Magazzino ricambi",
+      "retail": "Magazzino articoli"
     },
     "chart": {
       "income": "Trend entrate confermate {{year}}",
       "status": "Distribuzione Stati Ordine",
       "buttons": {
         "last_year": "Dati anni passati"
-      }
+      },
+      "income_desc": "Ricavi confermati e numero riparazioni per mese",
+      "status_desc": "Tutti gli 8 stati, raggruppati per significato operativo"
     },
     "status": {
       "pending": "Da diagnosticare/preventivo",
@@ -290,7 +304,20 @@
       "unknown_cost": "{{parts}} righe riparazione e {{sales}} righe retail senza costo storico: margine non calcolabile"
     },
     "load_error": "Impossibile caricare i dati del report. Riprova più tardi (i valori mostrati non sono reali).",
-    "fault_breakdown_invalid": "Alcuni dettagli per modello non sono leggibili: mostrati solo i totali."
+    "fault_breakdown_invalid": "Alcuni dettagli per modello non sono leggibili: mostrati solo i totali.",
+    "title": "Panoramica gestionale",
+    "description": "I ricavi sono flussi confermati (riparazioni consegnate + retail + manuali) per giornata lavorativa; ordini da ritirare e valore magazzino sono indicatori separati.",
+    "pieces": "{{count}} pz",
+    "top_desc": "Ordinati per numero di riparazioni, riflette la composizione del parco dispositivi",
+    "sections": {
+      "income": "Composizione ricavi (anno)",
+      "income_desc": "Riparazioni, retail e movimenti manuali conteggiati separatamente",
+      "inventory": "Patrimonio magazzino",
+      "inventory_desc": "Valorizzato al costo, solo giacenza attuale",
+      "inventory_foot": "{{repairs}} riparazioni nell'anno"
+    },
+    "total": "Totale",
+    "fault_stats_desc": "Riparazioni raggruppate per guasto (testo libero, possibili duplicati)"
   },
   "table": {
     "actions": "Azioni"
@@ -355,7 +382,8 @@
     "warranty": {
       "placeholder": "Cerca Cellulare Cliente...",
       "submitButton": "Cerca"
-    }
+    },
+    "search": "Cerca"
   },
   "categories": {
     "fields": {
@@ -663,7 +691,8 @@
       "collabor_price": "Partner",
       "inStock": "Sì",
       "outStock": "No"
-    }
+    },
+    "copyTooltip": "Copia il preventivo"
   },
   "repair_orders": {
     "titles": {
@@ -710,7 +739,8 @@
         "problemPlaceholder": "Scegli guasti (multiplo)",
         "newProblem": "Nuovo tipo guasto",
         "notes": "Note aggiuntive",
-        "notesPlaceholder": "es: pellicola presente, graffi scocca..."
+        "notesPlaceholder": "es: pellicola presente, graffi scocca...",
+        "problemHelp": "Selezione multipla; una sola descrizione per guasto"
       },
       "price": {
         "status": "Stato iniziale",
@@ -726,7 +756,8 @@
         "quantity": "Qtà",
         "add": "Aggiungi Ricambio",
         "depositMin": "L'acconto non puo essere negativo",
-        "depositMax": "Acconto superiore al prezzo totale"
+        "depositMax": "Acconto superiore al prezzo totale",
+        "partsSubtotal": "Subtotale ricambi (solo riferimento, non sovrascrive il totale)"
       },
       "check": {
         "no": "Nessuno",
@@ -740,7 +771,12 @@
         "total_price": "Costo Finale",
         "component": "Ricambi",
         "deposit": "Acconto",
-        "status": "Stato"
+        "status": "Stato",
+        "customerTitle": "Cliente",
+        "deviceTitle": "Dispositivo e guasto",
+        "quoteTitle": "Preventivo e ricambi",
+        "balance": "Da saldare al ritiro",
+        "payAtPickup": "Saldato alla consegna"
       },
       "edit": {
         "repair_info": "Dettagli Riparazione",
@@ -789,7 +825,8 @@
         "name": "Ricambio",
         "unit_price": "Unitario",
         "quantity": "Qtà",
-        "price": "Subtotale"
+        "price": "Subtotale",
+        "desc": "Ricambi e prezzi al momento della lavorazione; lo scarico segue questo elenco"
       },
       "order": {
         "title": "Stato Ordine",
@@ -805,7 +842,9 @@
         "warranty": "Garanzia",
         "source_warranty": "Garanzia di origine (rientro)",
         "own_warranty": "Garanzia di questo ordine"
-      }
+      },
+      "timeline": "Registro operazioni",
+      "timeline_desc": "Eventi di stato e storni (sola lettura)"
     },
     "message": {
       "customer": "Cliente creato e selezionato",
@@ -828,12 +867,43 @@
       "reasonPlaceholder": "Es. ordine completato per errore",
       "reasonRequired": "Inserire il motivo dello storno",
       "success": "Ordine stornato"
+    },
+    "list": {
+      "description": "Bacheca ordini: individua lo stato, apri la riga per il dettaglio; i ricavi si contano solo alla consegna.",
+      "table_title": "Elenco ordini",
+      "problem": "Guasto",
+      "kpi": {
+        "active": "Da gestire / in riparazione",
+        "active_hint": "Diagnosi, preventivo, approvati, in riparazione",
+        "waiting_parts": "In attesa ricambi",
+        "waiting_parts_hint": "Da sollecitare o riprogrammare",
+        "to_pickup": "Completati da ritirare",
+        "to_pickup_hint": "Ricambi scaricati, non consegnati: esclusi dai ricavi",
+        "delivered": "Consegnati",
+        "delivered_hint": "Stato finale, ricavo confermato"
+      }
+    },
+    "create": {
+      "description": "Inserimento guidato: cliente → dispositivo e guasto → preventivo e ricambi → conferma. Il totale è confermato manualmente.",
+      "stepHint": "Passo {{current}} di {{total}}"
+    },
+    "events": {
+      "create": "Ordine creato",
+      "save": "Modifica salvata",
+      "transition": "Cambio stato",
+      "void": "Storno ordine",
+      "claim": "Garanzia impegnata"
+    },
+    "edit": {
+      "description": "Modifica dispositivo, guasto, stato e preventivo; i cambi di stato sono validati dal server.",
+      "component_list_desc": "Alla chiusura i ricambi vengono scaricati secondo questo elenco"
     }
   },
   "sales_orders": {
     "titles": {
       "list": "Vendite Retail",
-      "show": "Dettaglio Vendita"
+      "show": "Dettaglio Vendita",
+      "create": "Cassa retail"
     },
     "fields": {
       "readable_id": "N. Scontrino",
@@ -859,7 +929,13 @@
         "success": "Vendita completata!",
         "error": "Errore nella creazione ordine",
         "loadFailed": "Impossibile caricare l'elenco prodotti. Riprova dopo aver verificato rete e permessi."
-      }
+      },
+      "description": "Tocca un articolo per aggiungerlo; i prezzi sono ricalcolati dal server e la stessa richiesta non viene addebitata due volte.",
+      "results": "{{count}} articoli disponibili",
+      "loadMore": "Mostra altri ({{count}} rimanenti)",
+      "viewCart": "Carrello ({{count}})",
+      "viewCartShort": "Carrello",
+      "itemCount": "{{count}} articoli"
     },
     "show": {
       "print": "Stampa Ricevuta"
@@ -986,6 +1062,10 @@
       "repair_income": "Riparazioni",
       "sales_income": "Retail",
       "manual": "Manuale"
+    },
+    "options": {
+      "income": "Entrata",
+      "expense": "Uscita"
     }
   },
   "warranty": {
@@ -1088,5 +1168,29 @@
     "upgrade_required": "Sistema in aggiornamento, riprovare più tardi",
     "network": "Errore di rete, riprovare",
     "unknown": "Operazione fallita, contattare l'amministratore"
+  },
+  "nav": {
+    "groups": {
+      "operations": "Operatività",
+      "registry": "Anagrafiche",
+      "inventory": "Magazzino e acquisti",
+      "finance": "Contabilità",
+      "settings": "Impostazioni"
+    },
+    "openMenu": "Apri menu",
+    "closeMenu": "Chiudi menu",
+    "toggle": "Comprimi/espandi menu",
+    "language": "Lingua",
+    "themeToggle": "Cambia tema",
+    "themeLight": "Passa al tema chiaro",
+    "themeDark": "Passa al tema scuro"
+  },
+  "states": {
+    "loadFailed": "Caricamento non riuscito",
+    "loadFailedHint": "Verifica rete e permessi e riprova; un valore vuoto non significa zero.",
+    "retry": "Riprova",
+    "empty": "Nessun dato",
+    "noResults": "Nessun risultato corrispondente",
+    "searching": "Ricerca in corso…"
   }
 }

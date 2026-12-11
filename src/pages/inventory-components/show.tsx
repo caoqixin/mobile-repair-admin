@@ -96,7 +96,7 @@ export const InventoryComponentsShow = () => {
                 ) : (
                   <span>
                     <AppstoreOutlined
-                      style={{ marginRight: 8, color: "#1890ff" }}
+                      style={{ marginRight: 8, color: "var(--ant-color-primary)" }}
                     />
                     {categoryName}
                   </span>
@@ -111,7 +111,7 @@ export const InventoryComponentsShow = () => {
                 ) : (
                   <span>
                     <ShopOutlined
-                      style={{ marginRight: 8, color: "#eb2f96" }}
+                      style={{ marginRight: 8, color: "var(--ant-color-text-tertiary)" }}
                     />
                     {supplierName}
                   </span>
@@ -176,7 +176,7 @@ export const InventoryComponentsShow = () => {
             title={translate("inventory_components.titles.stock_price")}
             variant="borderless"
             style={{ height: "100%" }}
-            styles={{ header: { backgroundColor: "#fafafa" } }}
+            styles={{ header: { backgroundColor: "var(--ant-color-fill-alter)" } }}
           >
             {/* 库存展示 */}
             <div style={{ textAlign: "center", marginBottom: 20 }}>
@@ -186,7 +186,7 @@ export const InventoryComponentsShow = () => {
                 prefix={<DropboxOutlined />}
                 valueStyle={{
                   color:
-                    (record?.stock_quantity || 0) < 5 ? "#cf1322" : "#3f8600",
+                    (record?.stock_quantity || 0) < 5 ? "var(--ant-color-error)" : "var(--ant-color-success)",
                 }}
               />
               {(record?.stock_quantity || 0) < 5 && (
@@ -221,7 +221,7 @@ export const InventoryComponentsShow = () => {
                   precision={2}
                   prefix="€"
                   valueStyle={{
-                    color: "#1890ff",
+                    color: "var(--ant-color-primary)",
                     fontSize: 20,
                     fontWeight: "bold",
                   }}
@@ -237,7 +237,7 @@ export const InventoryComponentsShow = () => {
                   value={record?.partner_repair_price}
                   precision={2}
                   prefix="€"
-                  valueStyle={{ color: "#faad14", fontSize: 16 }}
+                  valueStyle={{ color: "var(--ant-color-warning)", fontSize: 16 }}
                 />
               </Descriptions.Item>
             </Descriptions>

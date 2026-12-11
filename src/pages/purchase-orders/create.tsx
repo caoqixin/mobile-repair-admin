@@ -244,7 +244,7 @@ export const PurchaseOrderCreate = () => {
                   <Card
                     key={key}
                     size="small"
-                    style={{ marginBottom: 16, background: "#fafafa" }}
+                    style={{ marginBottom: 16, background: "var(--ant-color-fill-alter)" }}
                     extra={
                       <Button
                         type="text"

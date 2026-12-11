@@ -70,7 +70,7 @@ export const UpdatePasswordPage: React.FC<UpdatePasswordProps> = ({
     <Typography.Title
       level={3}
       style={{
-        color: token.colorPrimaryTextHover,
+        color: token.colorText,
         ...titleStyles,
       }}
     >

@@ -224,7 +224,9 @@
       "retail": "商品查询",
       "quote": "报价助手",
       "purchase": "进货入库"
-    }
+    },
+    "title": "快速新建",
+    "create": "新建"
   },
   "dashboard": {
     "yearly_income": "{{year}} 已确认收入",
@@ -261,14 +263,26 @@
         "active": "单",
         "parts": "/ {{count}}件",
         "retail": "/ {{count}}件"
-      }
+      },
+      "year_income": "已确认收入 {{year}}",
+      "year_income_hint": "维修 + 零售 + 手工，含税流水口径",
+      "month_income": "本月已确认收入",
+      "month_income_hint": "本月维修单 {{count}} 张",
+      "active": "进行中工单",
+      "active_hint": "其中 {{count}} 张已完成待取件",
+      "pending_pickup": "待取机订单额",
+      "pending_pickup_hint": "已完成未交付 {{count}} 单，不计入收入",
+      "parts": "维修配件库存",
+      "retail": "零售商品库存"
     },
     "chart": {
       "income": "{{year}}年 已确认收入趋势",
       "status": "订单状态分布",
       "buttons": {
         "last_year": "查看往年数据"
-      }
+      },
+      "income_desc": "每月已确认收入与维修单量，点击可查看历史年份",
+      "status_desc": "覆盖全部 8 个状态，按业务口径分组"
     },
     "status": {
       "pending": "待检测/待报价",
@@ -290,7 +304,20 @@
       "unknown_cost": "{{parts}} 条维修明细、{{sales}} 条零售明细缺少成本快照，毛利无法计算"
     },
     "load_error": "报表数据加载失败，请稍后重试（当前显示的不是真实数据）。",
-    "fault_breakdown_invalid": "部分故障的机型明细无法解析，已按汇总数展示。"
+    "fault_breakdown_invalid": "部分故障的机型明细无法解析，已按汇总数展示。",
+    "title": "经营看板",
+    "description": "收入口径为已确认财务流水（维修交付 + 零售 + 手工），按门店业务日统计；待取机金额与库存估值为独立指标。",
+    "pieces": "{{count}} 件",
+    "top_desc": "按维修单数量排序，反映门店机型结构",
+    "sections": {
+      "income": "收入结构（本年）",
+      "income_desc": "维修交付、零售结账与手工收支分开统计，不混算",
+      "inventory": "库存资产",
+      "inventory_desc": "按成本价估值，仅含当前结存",
+      "inventory_foot": "本年累计维修单 {{repairs}} 张"
+    },
+    "total": "合计",
+    "fault_stats_desc": "按故障名称聚合的维修单量（自由文本，可能同名拆分）"
   },
   "table": {
     "actions": "操作"
@@ -355,7 +382,8 @@
     "warranty": {
       "placeholder": "搜索用户手机号码...",
       "submitButton": "查询"
-    }
+    },
+    "search": "查询"
   },
   "categories": {
     "fields": {
@@ -663,7 +691,8 @@
       "collabor_price": "同行价",
       "inStock": "有货",
       "outStock": "缺货"
-    }
+    },
+    "copyTooltip": "复制报价信息"
   },
   "repair_orders": {
     "titles": {
@@ -710,7 +739,8 @@
         "problemPlaceholder": "选择故障现象 (可多选)",
         "newProblem": "添加新故障类型",
         "notes": "补充描述 (备注)",
-        "notesPlaceholder": "例如：客户保留贴膜，后盖有划痕..."
+        "notesPlaceholder": "例如：客户保留贴膜，后盖有划痕...",
+        "problemHelp": "可多选；同一故障只保留一条描述"
       },
       "price": {
         "status": "初始状态",
@@ -726,7 +756,8 @@
         "quantity": "数量",
         "add": "添加配件",
         "depositMin": "定金不能为负数",
-        "depositMax": "定金不能高于总价"
+        "depositMax": "定金不能高于总价",
+        "partsSubtotal": "配件小计（仅参考，不自动覆盖总价）"
       },
       "check": {
         "no": "无",
@@ -740,7 +771,12 @@
         "total_price": "维修费用",
         "component": "维修配件",
         "deposit": "预收定金",
-        "status": "维修状态"
+        "status": "维修状态",
+        "customerTitle": "客户",
+        "deviceTitle": "设备与故障",
+        "quoteTitle": "报价与配件",
+        "balance": "取机应付",
+        "payAtPickup": "交付时结清"
       },
       "edit": {
         "repair_info": "维修详情",
@@ -789,7 +825,8 @@
         "name": "配件",
         "unit_price": "单价",
         "quantity": "数量",
-        "price": "小计"
+        "price": "小计",
+        "desc": "配件库存与价格快照，完成维修时按此清单扣减"
       },
       "order": {
         "title": "订单状态",
@@ -805,7 +842,9 @@
         "warranty": "保修信息",
         "source_warranty": "来源保修（返修单）",
         "own_warranty": "本单保修"
-      }
+      },
+      "timeline": "操作记录",
+      "timeline_desc": "状态迁移与冲销的审计事件（只读）"
     },
     "message": {
       "created": "工单已保存",
@@ -828,12 +867,43 @@
       "reasonPlaceholder": "例如：修错机型，需重新开单",
       "reasonRequired": "请填写冲销原因",
       "success": "工单已冲销"
+    },
+    "list": {
+      "description": "柜台工单看板：按状态快速定位，点击行查看详情；已完成工单需交付后才计入收入。",
+      "table_title": "工单列表",
+      "problem": "故障",
+      "kpi": {
+        "active": "待处理与维修中",
+        "active_hint": "含待检测、待报价、已批准、维修中",
+        "waiting_parts": "等待配件",
+        "waiting_parts_hint": "需催料或改约客户",
+        "to_pickup": "完成待取件",
+        "to_pickup_hint": "已扣件、未交付，不计收入",
+        "delivered": "已交付",
+        "delivered_hint": "终态，收入已确认"
+      }
+    },
+    "create": {
+      "description": "按步骤录入：客户 → 设备与故障 → 报价与配件 → 复核提交。总价以人工确认为准。",
+      "stepHint": "第 {{current}} / {{total}} 步"
+    },
+    "events": {
+      "create": "创建工单",
+      "save": "保存修改",
+      "transition": "状态变更",
+      "void": "冲销工单",
+      "claim": "保修占用"
+    },
+    "edit": {
+      "description": "修改设备、故障、状态与报价；状态变更由服务端状态机校验。",
+      "component_list_desc": "完成维修时按此清单扣减库存；保存成本快照"
     }
   },
   "sales_orders": {
     "titles": {
       "list": "零售单",
-      "show": "订单详情"
+      "show": "订单详情",
+      "create": "零售收银"
     },
     "fields": {
       "readable_id": "订单号",
@@ -859,7 +929,13 @@
         "success": "收款成功！",
         "error": "创建订单失败，请重试",
         "loadFailed": "商品列表加载失败，请检查网络或权限后重试。"
-      }
+      },
+      "description": "点选商品加入购物车；金额由服务端按零售价核算，提交后同一请求键不会重复成交。",
+      "results": "共 {{count}} 件可售商品",
+      "loadMore": "加载更多（还有 {{count}} 件）",
+      "viewCart": "购物车（{{count}}）",
+      "viewCartShort": "购物车",
+      "itemCount": "{{count}} 件商品"
     },
     "show": {
       "print": "打印小票"
@@ -986,6 +1062,10 @@
       "repair_income": "维修",
       "sales_income": "零售",
       "manual": "手工"
+    },
+    "options": {
+      "income": "收入",
+      "expense": "支出"
     }
   },
   "warranty": {
@@ -1088,5 +1168,29 @@
     "upgrade_required": "系统正在升级，请稍后重试",
     "network": "网络异常，请重试",
     "unknown": "操作失败，请联系管理员"
+  },
+  "nav": {
+    "groups": {
+      "operations": "门店业务",
+      "registry": "档案",
+      "inventory": "库存与采购",
+      "finance": "财务",
+      "settings": "设置"
+    },
+    "openMenu": "打开菜单",
+    "closeMenu": "关闭菜单",
+    "toggle": "收起/展开导航",
+    "language": "语言",
+    "themeToggle": "切换主题",
+    "themeLight": "切换到浅色主题",
+    "themeDark": "切换到深色主题"
+  },
+  "states": {
+    "loadFailed": "数据加载失败",
+    "loadFailedHint": "请检查网络或权限后重试；此处的空值不代表业务为零。",
+    "retry": "重试",
+    "empty": "暂无数据",
+    "noResults": "没有符合条件的结果",
+    "searching": "正在查询…"
   }
 }

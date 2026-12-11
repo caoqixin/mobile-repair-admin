@@ -1,328 +1,158 @@
-import React, { useContext } from "react";
+import { Link } from "react-router";
+import { Button, Drawer, Grid, Layout, Menu, theme, type MenuProps } from "antd";
 import {
-  type TreeMenuItem,
-  useTranslate,
-  useLogout,
-  CanAccess,
-  useIsExistAuthentication,
-  useMenu,
-  useLink,
-  useWarnAboutChange,
-} from "@refinedev/core";
-import { ThemedTitle, useThemedLayoutContext } from "@refinedev/antd";
-import {
-  LogoutOutlined,
-  UnorderedListOutlined,
-  BarsOutlined,
-  LeftOutlined,
-  RightOutlined,
+  CloseOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
 } from "@ant-design/icons";
-import {
-  Layout,
-  Menu,
-  Grid,
-  Drawer,
-  Button,
-  theme,
-  ConfigProvider,
-} from "antd";
-import type { RefineThemedLayoutSiderProps } from "@refinedev/antd";
-import type { CSSProperties } from "react";
+import { useTranslate } from "@refinedev/core";
+import { AppBrand } from "./title";
+import { useAppMenu } from "./nav";
+import { layoutMetrics } from "../../theme";
 
-const drawerButtonStyles: CSSProperties = {
-  borderStartStartRadius: 0,
-  borderEndStartRadius: 0,
-  position: "fixed",
-  top: 64,
-  zIndex: 999,
-};
+interface AppSiderProps {
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+  /** 移动端抽屉是否打开。 */
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
 
-const SIDER_WIDTH = 240;
-const COLLAPSED_WIDTH = 80;
-
-export const ThemedSider: React.FC<RefineThemedLayoutSiderProps> = ({
-  Title: TitleFromProps,
-  render,
-  meta,
-  fixed,
-  activeItemDisabled = false,
-  siderItemsAreCollapsed = true,
-}) => {
+/**
+ * 侧边导航（第六阶段 6.2）。
+ *
+ * 桌面：固定列 + 分组菜单（没有二级折叠，任意页面一次点击可达）。
+ * 平板/手机：抽屉；点击菜单项后自动关闭，避免遮挡内容。
+ */
+export const AppSider = ({
+  collapsed,
+  onToggleCollapsed,
+  mobileOpen,
+  onCloseMobile,
+}: AppSiderProps) => {
   const { token } = theme.useToken();
-  const {
-    siderCollapsed,
-    setSiderCollapsed,
-    mobileSiderOpen,
-    setMobileSiderOpen,
-  } = useThemedLayoutContext();
-
-  const isExistAuthentication = useIsExistAuthentication();
-  const direction = useContext(ConfigProvider.ConfigContext)?.direction;
-  const Link = useLink();
-  const { warnWhen, setWarnWhen } = useWarnAboutChange();
   const translate = useTranslate();
-  const { menuItems, selectedKey, defaultOpenKeys } = useMenu({ meta });
   const breakpoint = Grid.useBreakpoint();
-  const { mutate: mutateLogout } = useLogout();
+  const isMobile = !breakpoint.lg;
+  const { groups, selectedKey } = useAppMenu();
 
-  const isMobile =
-    typeof breakpoint.lg === "undefined" ? false : !breakpoint.lg;
+  const items: MenuProps["items"] = groups.map((group) => ({
+    type: "group",
+    key: group.key,
+    label: (
+      <span style={{ fontWeight: 600, letterSpacing: "0.04em" }}>
+        {group.label}
+      </span>
+    ),
+    children: group.items.map((item) => ({
+      key: item.key,
+      icon: item.icon,
+      label: <Link to={item.route}>{item.label}</Link>,
+    })),
+  }));
 
-  const RenderToTitle = TitleFromProps ?? ThemedTitle;
-
-  const renderTreeView = (tree: TreeMenuItem[], selectedKey?: string) => {
-    return tree.map((item: TreeMenuItem) => {
-      const { key, name, children, meta, list } = item;
-      const parentName = meta?.parent;
-      const translateKey = meta?.translateKey;
-      const label = translate(translateKey);
-      const icon = meta?.icon;
-      const route = list;
-
-      if (children.length > 0) {
-        return (
-          <CanAccess
-            key={item.key}
-            resource={name}
-            action="list"
-            params={{
-              resource: item,
-            }}
-          >
-            <Menu.SubMenu
-              key={item.key}
-              icon={icon ?? <UnorderedListOutlined />}
-              title={label}
-            >
-              {renderTreeView(children, selectedKey)}
-            </Menu.SubMenu>
-          </CanAccess>
-        );
-      }
-      const isSelected = key === selectedKey;
-      const isRoute = !(parentName !== undefined && children.length === 0);
-
-      const linkStyle: React.CSSProperties =
-        activeItemDisabled && isSelected ? { pointerEvents: "none" } : {};
-
-      return (
-        <CanAccess
-          key={item.key}
-          resource={name}
-          action="list"
-          params={{
-            resource: item,
-          }}
-        >
-          <Menu.Item
-            key={item.key}
-            icon={icon ?? (isRoute && <UnorderedListOutlined />)}
-            style={linkStyle}
-          >
-            <Link to={route ?? ""} style={linkStyle}>
-              {label}
-            </Link>
-            {!siderCollapsed && isSelected && (
-              <div className="ant-menu-tree-arrow" />
-            )}
-          </Menu.Item>
-        </CanAccess>
-      );
-    });
-  };
-
-  const handleLogout = () => {
-    if (warnWhen) {
-      const confirm = window.confirm(
-        translate(
-          "warnWhenUnsavedChanges",
-          "Are you sure you want to leave? You have unsaved changes.",
-        ),
-      );
-
-      if (confirm) {
-        setWarnWhen(false);
-        mutateLogout();
-      }
-    } else {
-      mutateLogout();
-    }
-  };
-
-  const logout = isExistAuthentication && (
-    <Menu.Item
-      key="logout"
-      onClick={() => handleLogout()}
-      icon={<LogoutOutlined />}
-    >
-      {translate("buttons.logout", "Logout")}
-    </Menu.Item>
+  const menu = (
+    <Menu
+      mode="inline"
+      items={items}
+      selectedKeys={selectedKey ? [selectedKey] : []}
+      style={{ borderInlineEnd: "none", background: "transparent" }}
+      onClick={() => {
+        if (isMobile) onCloseMobile();
+      }}
+    />
   );
 
-  const defaultExpandMenuItems = (() => {
-    if (siderItemsAreCollapsed) return [];
-
-    return menuItems.map(({ key }) => key);
-  })();
-
-  const items = renderTreeView(menuItems, selectedKey);
-
-  const renderSider = () => {
-    if (render) {
-      return render({
-        items,
-        logout,
-        collapsed: siderCollapsed,
-      });
-    }
-
-    return [...items, logout].filter(Boolean);
-  };
-
-  const renderMenu = () => {
+  if (isMobile) {
     return (
-      <Menu
-        selectedKeys={selectedKey ? [selectedKey] : []}
-        defaultOpenKeys={[...defaultOpenKeys, ...defaultExpandMenuItems]}
-        mode="inline"
-        style={{
-          paddingTop: "8px",
-          border: "none",
-          overflow: "auto",
-          height: "calc(100% - 72px)",
-          width: "100%",
-        }}
-        onClick={() => {
-          setMobileSiderOpen(false);
+      <Drawer
+        open={mobileOpen}
+        onClose={onCloseMobile}
+        placement="left"
+        width={layoutMetrics.siderWidth}
+        closable={false}
+        styles={{
+          body: {
+            padding: 0,
+            display: "flex",
+            flexDirection: "column",
+            height: "100%",
+            background: token.colorBgElevated,
+          },
+          header: { display: "none" },
         }}
       >
-        {renderSider()}
-      </Menu>
-    );
-  };
-
-  const renderDrawerSider = () => {
-    return (
-      <>
-        <Drawer
-          open={mobileSiderOpen}
-          onClose={() => setMobileSiderOpen(false)}
-          placement={direction === "rtl" ? "right" : "left"}
-          closable={false}
-          width={SIDER_WIDTH}
-          styles={{
-            body: {
-              padding: 0,
-              height: "100vh",
-              display: "flex",
-              flexDirection: "column",
-              backgroundColor: token.colorBgContainer,
-              borderRight: `1px solid ${token.colorBgElevated}`,
-              overflowX: "hidden",
-            },
-          }}
-          maskClosable={true}
-        >
-          <div
-            style={{
-              width: `${SIDER_WIDTH}px`,
-              display: "flex",
-              justifyContent: "flex-start",
-              alignItems: "center",
-              height: "64px",
-              backgroundColor: token.colorBgElevated,
-            }}
-          >
-            <RenderToTitle collapsed={false} />
-          </div>
-          <div style={{ flex: 1, overflowY: "auto" }}>{renderMenu()}</div>
-        </Drawer>
-        <Button
-          style={drawerButtonStyles}
-          size="large"
-          onClick={() => setMobileSiderOpen(true)}
-          icon={<BarsOutlined />}
-        />
-      </>
-    );
-  };
-
-  if (isMobile) {
-    return renderDrawerSider();
-  }
-
-  const siderStyles: React.CSSProperties = {
-    backgroundColor: token.colorBgContainer,
-    borderRight: `1px solid ${token.colorBgElevated}`,
-  };
-
-  if (fixed) {
-    siderStyles.position = "fixed";
-    siderStyles.top = 0;
-    siderStyles.height = "100vh";
-    siderStyles.zIndex = 999;
-  }
-  const renderClosingIcons = () => {
-    const iconProps = { style: { color: token.colorPrimary } };
-    const OpenIcon = direction === "rtl" ? RightOutlined : LeftOutlined;
-    const CollapsedIcon = direction === "rtl" ? LeftOutlined : RightOutlined;
-    const IconComponent = siderCollapsed ? CollapsedIcon : OpenIcon;
-
-    return <IconComponent {...iconProps} />;
-  };
-
-  return (
-    <>
-      {fixed && (
         <div
           style={{
-            width: siderCollapsed ? `${COLLAPSED_WIDTH}px` : `${SIDER_WIDTH}px`,
-            transition: "all 0.2s",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderBottom: `1px solid ${token.colorSplit}`,
           }}
-        />
-      )}
-      <Layout.Sider
-        style={siderStyles}
-        collapsible
-        collapsed={siderCollapsed}
-        onCollapse={(collapsed, type) => {
-          if (type === "clickTrigger") {
-            setSiderCollapsed(collapsed);
-          }
-        }}
-        width={SIDER_WIDTH}
-        collapsedWidth={COLLAPSED_WIDTH}
-        breakpoint="lg"
-        trigger={
+        >
+          <AppBrand />
           <Button
             type="text"
-            style={{
-              borderRadius: 0,
-              height: "100%",
-              width: "100%",
-              backgroundColor: token.colorBgElevated,
-            }}
-          >
-            {renderClosingIcons()}
-          </Button>
-        }
+            aria-label={translate("nav.closeMenu")}
+            icon={<CloseOutlined />}
+            onClick={onCloseMobile}
+            style={{ marginInlineEnd: 8 }}
+          />
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", paddingBlock: 8 }}>
+          {menu}
+        </div>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Layout.Sider
+      width={layoutMetrics.siderWidth}
+      collapsedWidth={layoutMetrics.siderCollapsedWidth}
+      collapsed={collapsed}
+      trigger={null}
+      theme="light"
+      style={{
+        position: "fixed",
+        insetInlineStart: 0,
+        top: 0,
+        bottom: 0,
+        zIndex: 30,
+        background: token.colorBgElevated,
+        borderInlineEnd: `1px solid ${token.colorSplit}`,
+      }}
+    >
+      <div
+        style={{
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+        }}
       >
+        <div style={{ borderBottom: `1px solid ${token.colorSplit}` }}>
+          <AppBrand collapsed={collapsed} />
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", paddingBlock: 8 }}>
+          {menu}
+        </div>
         <div
           style={{
-            width: siderCollapsed ? `${COLLAPSED_WIDTH}px` : `${SIDER_WIDTH}px`,
-            padding: "0",
+            borderTop: `1px solid ${token.colorSplit}`,
+            padding: 8,
             display: "flex",
-            justifyContent: siderCollapsed ? "center" : "flex-start",
-            alignItems: "center",
-            height: "64px",
-            backgroundColor: token.colorBgElevated,
-            fontSize: "14px",
+            justifyContent: collapsed ? "center" : "flex-end",
           }}
         >
-          <RenderToTitle collapsed={siderCollapsed} />
+          <Button
+            type="text"
+            onClick={onToggleCollapsed}
+            aria-label={translate("nav.toggle")}
+            data-testid="sider-toggle"
+            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          />
         </div>
-        {renderMenu()}
-      </Layout.Sider>
-    </>
+      </div>
+    </Layout.Sider>
   );
 };

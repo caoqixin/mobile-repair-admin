@@ -1,235 +1,270 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useList, useTranslate } from "@refinedev/core";
-import { Alert, Card, Space, Skeleton, Button, Modal, Table, Tag, Typography } from "antd";
-import { WarningOutlined, RightOutlined } from "@ant-design/icons";
 import {
-  PieChart,
-  Pie,
-  Tooltip as RechartsTooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
+  Alert,
+  Button,
+  Empty,
+  Flex,
+  List,
+  Modal,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  theme,
+} from "antd";
+import { RightOutlined, WarningOutlined } from "@ant-design/icons";
+import { Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-import { getRankColor } from "../../lib/utils";
 import { FAULT_COLORS } from "../../constants";
 import {
   toFaultStatsRows,
   type FaultStatsRow,
   type FaultStatsViewRow,
 } from "../../lib/stats";
+import { SectionCard } from "../ui";
 
+const { Text } = Typography;
+
+/**
+ * 故障分布（第六阶段 6.5）。
+ *
+ * 展示层重做：环形图不再画外置标签（中文/意大利文文本长度差异会互相遮挡），
+ * 改为“图 + 列表图例”；明细仍通过弹窗表格查看。
+ * 数据口径与解析逻辑不变（`lib/stats.ts`，解析失败会提示而不是显示成 0 明细）。
+ */
 export const FaultStats = () => {
   const translate = useTranslate();
-  const [isFaultModalOpen, setIsFaultModalOpen] = useState(false);
+  const { token } = theme.useToken();
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 获取数据
-  const {
-    query: { data: faultData, isLoading: faultLoading },
-  } = useList<FaultStatsViewRow>({
+  const { query } = useList<FaultStatsViewRow>({
     resource: "dashboard_fault_stats",
     pagination: { mode: "off" },
   });
 
-  // 解析 + 排序在纯函数里完成（tests/unit/stats.test.ts）
-  const allFaults = useMemo(
-    () => toFaultStatsRows(faultData?.data),
-    [faultData],
-  );
-
-  // 存在无法解析的机型明细时提示，而不是显示成“该故障没有机型明细”
+  const rows = useMemo(() => toFaultStatsRows(query.data?.data), [query.data]);
   const hasInvalidBreakdown = useMemo(
-    () => allFaults.some((item) => item.breakdownInvalid),
-    [allFaults],
+    () => rows.some((row) => row.breakdownInvalid),
+    [rows],
   );
 
-  // 饼图数据聚合 (Top 5 + 其他)
   const pieData = useMemo(() => {
-    if (!allFaults || allFaults.length === 0) return [];
-
-    // 取前 5 名
-    const top5 = allFaults.slice(0, 5);
-    // 取剩下的所有
-    const others = allFaults.slice(5);
-
-    const result: Array<{
-      fault_name: string;
-      repair_count: number;
-      fill: string;
-    }> = top5.map((item, index) => ({
-      fault_name: item.fault_name,
-      repair_count: item.repair_count,
+    const top = rows.slice(0, 5).map((row, index) => ({
+      name: row.fault_name,
+      value: row.repair_count,
       fill: FAULT_COLORS[index % FAULT_COLORS.length],
     }));
-
-    // 如果还有其他数据，把它们合并成一项 "其他"
+    const others = rows.slice(5);
     if (others.length > 0) {
-      const othersCount = others.reduce(
-        (sum, item) => sum + (Number(item.repair_count) || 0),
-        0,
-      );
-      result.push({
-        fault_name: translate("dashboard.others"),
-        repair_count: othersCount,
-        fill: "#d9d9d9", // 灰色表示其他
+      top.push({
+        name: translate("dashboard.others"),
+        value: others.reduce((sum, row) => sum + row.repair_count, 0),
+        fill: token.colorFillSecondary,
       });
     }
+    return top.filter((item) => item.value > 0);
+  }, [rows, translate, token.colorFillSecondary]);
 
-    return result;
-  }, [allFaults, translate]);
+  const total = pieData.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <>
-      <Card
+      <SectionCard
         title={
-          <Space>
-            <WarningOutlined style={{ color: "#faad14" }} />
+          <Space size={8}>
+            <WarningOutlined style={{ color: token.colorWarning }} />
             {translate("dashboard.fault_stats")}
           </Space>
         }
-        variant="borderless"
-        style={{ height: "100%", display: "flex", flexDirection: "column" }}
-        styles={{
-          body: { flex: 1, display: "flex", flexDirection: "column", gap: 32 },
-        }}
+        description={translate("dashboard.fault_stats_desc")}
+        loading={query.isLoading}
+        style={{ height: "100%" }}
       >
-        <Skeleton loading={faultLoading} active>
-          {hasInvalidBreakdown && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 12 }}
-              message={translate("dashboard.fault_breakdown_invalid")}
-            />
-          )}
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={pieData}
-                cx="50%"
-                cy="45%"
-                innerRadius={60}
-                outerRadius={90}
-                paddingAngle={4}
-                dataKey="repair_count"
-                nameKey="fault_name"
-                label={(props: { name?: string; percent?: number }) =>
-                  `${props.name ?? ""} ${((props.percent || 0) * 100).toFixed(0)}%`
-                }
-              ></Pie>
-              <RechartsTooltip
-                formatter={(value) => [
-                  `${String(value ?? 0)} ${translate("dashboard.count")}`,
-                  translate("dashboard.repair_count"),
-                ]}
+        {query.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            message={translate("states.loadFailed")}
+            action={
+              <Button size="small" onClick={() => query.refetch?.()}>
+                {translate("states.retry")}
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            {hasInvalidBreakdown && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message={translate("dashboard.fault_breakdown_invalid")}
               />
-              <Legend verticalAlign="bottom" height={36} />
-            </PieChart>
-          </ResponsiveContainer>
+            )}
+            {total === 0 ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={translate("states.empty")}
+              />
+            ) : (
+              <Flex gap={16} align="center" wrap>
+                <div style={{ position: "relative", width: 220, height: 200 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={60}
+                        outerRadius={88}
+                        paddingAngle={2}
+                        stroke="none"
+                        isAnimationActive={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: token.borderRadiusLG,
+                          border: `1px solid ${token.colorSplit}`,
+                          background: token.colorBgElevated,
+                          fontSize: token.fontSizeSM,
+                        }}
+                        formatter={(value) => [
+                          `${String(value ?? 0)} ${translate("dashboard.count")}`,
+                          translate("dashboard.repair_count"),
+                        ]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      {translate("dashboard.total")}
+                    </Text>
+                    <span style={{ fontSize: 22, fontWeight: 650 }}>{total}</span>
+                  </div>
+                </div>
+                <List
+                  size="small"
+                  split={false}
+                  style={{ flex: 1, minWidth: 200 }}
+                  dataSource={pieData}
+                  renderItem={(item) => (
+                    <List.Item style={{ padding: "4px 0" }}>
+                      <Flex justify="space-between" style={{ width: "100%" }}>
+                        <Space size={8}>
+                          <span
+                            aria-hidden
+                            style={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: 2,
+                              background: item.fill,
+                              display: "inline-block",
+                            }}
+                          />
+                          <Text ellipsis style={{ maxWidth: 220 }}>
+                            {item.name}
+                          </Text>
+                        </Space>
+                        <Text strong className="numeric">
+                          {item.value}
+                        </Text>
+                      </Flex>
+                    </List.Item>
+                  )}
+                />
+              </Flex>
+            )}
+            <div style={{ marginTop: 8 }}>
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 0 }}
+                onClick={() => setIsModalOpen(true)}
+              >
+                {translate("dashboard.view_details")} <RightOutlined />
+              </Button>
+            </div>
+          </>
+        )}
+      </SectionCard>
 
-          <div style={{ textAlign: "center", marginTop: 16, paddingBottom: 8 }}>
-            <Button onClick={() => setIsFaultModalOpen(true)}>
-              {translate("dashboard.view_details")} <RightOutlined />
-            </Button>
-          </div>
-        </Skeleton>
-      </Card>
-
-      {/* 详情模态框 */}
       <Modal
         title={translate("dashboard.fault_details")}
-        open={isFaultModalOpen}
-        onCancel={() => setIsFaultModalOpen(false)}
+        open={isModalOpen}
+        onCancel={() => setIsModalOpen(false)}
         footer={null}
-        width={750}
+        width={760}
+        destroyOnHidden
       >
         <Table<FaultStatsRow>
-          dataSource={allFaults} // 列表中依然展示所有数据，不受 Top 5 限制
+          dataSource={rows}
           rowKey="fault_name"
-          pagination={{ pageSize: 10 }}
+          size="small"
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
           columns={[
             {
               title: translate("dashboard.fault_rank"),
               key: "rank",
-              width: 80,
-              render: (_, __, index) => (
-                <Tag color={index < 3 ? getRankColor(index) : "default"}>
-                  #{index + 1}
-                </Tag>
-              ),
+              width: 72,
+              render: (_, __, index) => <Tag>#{index + 1}</Tag>,
             },
             {
               title: translate("dashboard.fault_name"),
               dataIndex: "fault_name",
               key: "fault_name",
-              render: (text) => (
-                <Typography.Text strong>{text}</Typography.Text>
-              ),
+              render: (value: string) => <Text strong>{value}</Text>,
             },
             {
               title: translate("dashboard.repair_count"),
               dataIndex: "repair_count",
               key: "repair_count",
               sorter: (a, b) => a.repair_count - b.repair_count,
-              render: (val) => (
-                <Typography.Text type="danger" strong>
-                  {translate("dashboard.fault_count", { count: val })}
-                </Typography.Text>
+              render: (value: number) => (
+                <Text className="numeric">
+                  {translate("dashboard.fault_count", { count: value })}
+                </Text>
               ),
             },
           ]}
           expandable={{
-            // 确保安全解析子列表
-            expandedRowRender: (record) => {
-              return (
-                <div
-                  style={{
-                    padding: "16px 24px",
-                    backgroundColor: "#fafafa",
-                    borderRadius: 8,
-                    margin: "8px 0",
-                  }}
-                >
-                  <Typography.Text
-                    type="secondary"
-                    style={{ marginBottom: 12, display: "block" }}
-                  >
-                    <WarningOutlined /> {translate("dashboard.model_breakdown")}
-                  </Typography.Text>
-                  <Table
-                    dataSource={record.parsed_breakdown} // 直接使用预处理好的数据
-                    rowKey="model_name"
-                    size="small" // 紧凑型表格
-                    pagination={{
-                      pageSize: 10, // 每页只渲染 10 个机型，彻底告别卡顿
-                      hideOnSinglePage: true, // 如果不到 10 个机型，自动隐藏分页器
-                      showSizeChanger: false,
-                    }}
-                    columns={[
-                      {
-                        title: translate("dashboard.model_name"),
-                        dataIndex: "model_name",
-                        key: "model_name",
-                      },
-                      {
-                        title: translate("dashboard.repair_count"),
-                        dataIndex: "count",
-                        key: "count",
-                        width: 120,
-                        render: (val) => (
-                          <Tag color="blue">
-                            {translate("dashboard.fault_count", {
-                              count: val,
-                            })}
-                          </Tag>
-                        ),
-                      },
-                    ]}
-                  />
-                </div>
-              );
-            },
-            // 只有当解析后数组长度大于 0 时，才显示 `+` 号展开图标
-            rowExpandable: (record) => record.parsed_breakdown?.length > 0,
+            expandedRowRender: (row) => (
+              <Table
+                dataSource={row.parsed_breakdown}
+                rowKey="model_name"
+                size="small"
+                pagination={{ pageSize: 10, hideOnSinglePage: true }}
+                columns={[
+                  {
+                    title: translate("dashboard.model_name"),
+                    dataIndex: "model_name",
+                    key: "model_name",
+                  },
+                  {
+                    title: translate("dashboard.repair_count"),
+                    dataIndex: "count",
+                    key: "count",
+                    width: 120,
+                    render: (value: number) => (
+                      <Tag>
+                        {translate("dashboard.fault_count", { count: value })}
+                      </Tag>
+                    ),
+                  },
+                ]}
+              />
+            ),
+            rowExpandable: (row) => row.parsed_breakdown.length > 0,
           }}
         />
       </Modal>

@@ -75,7 +75,7 @@ export const ForgotPasswordPage: React.FC<ResetPassworProps> = ({
     <Typography.Title
       level={3}
       style={{
-        color: token.colorPrimaryTextHover,
+        color: token.colorText,
         ...titleStyles,
       }}
     >
@@ -156,7 +156,7 @@ export const ForgotPasswordPage: React.FC<ResetPassworProps> = ({
               <Link
                 style={{
                   fontWeight: "bold",
-                  color: token.colorPrimaryTextHover,
+                  color: token.colorText,
                 }}
                 to="/login"
               >

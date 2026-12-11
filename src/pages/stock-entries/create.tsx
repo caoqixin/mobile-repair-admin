@@ -147,7 +147,13 @@ export const StockEntriesCreate = () => {
 
   return (
     <Create
-      saveButtonProps={{ ...saveButtonProps, onClick: form.submit }}
+      saveButtonProps={
+        {
+          ...saveButtonProps,
+          onClick: form.submit,
+          "data-testid": "stock-entry-save",
+        } as never
+      }
       title={translate("stock_entries.titles.create")}
     >
       <Form
@@ -237,7 +243,7 @@ export const StockEntriesCreate = () => {
                 <Card
                   key={key}
                   size="small"
-                  style={{ marginBottom: 16, background: "#fafafa" }}
+                  style={{ marginBottom: 16, background: "var(--ant-color-fill-alter)" }}
                 >
                   <Row gutter={16} align="middle">
                     {/* 1. 类型切换 */}

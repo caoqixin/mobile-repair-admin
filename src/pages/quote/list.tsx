@@ -1,28 +1,18 @@
 import React, { useState } from "react";
 import { useTable, useSelect } from "@refinedev/antd";
-import {
-  Table,
-  Card,
-  Select,
-  Typography,
-  Tag,
-  Space,
-  Button,
-  Tooltip,
-  Empty,
-} from "antd";
+import { Table, Divider, Select, Typography, Space, Button, Tooltip, Empty } from "antd";
 import {
   SearchOutlined,
   CopyOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
 import { useNotification, useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
+import { PageShell, SectionCard, ResponsiveTable, StatusTag } from "../../components/ui";
 import { useAuthStore } from "../../stores/authStore";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 /** 伙伴视图行（只含安全字段）。 */
 type PartnerQuoteRow = {
@@ -164,18 +154,12 @@ export const Quote = () => {
     isPartner ? record.component_name : record.inventory_components?.name;
 
   return (
-    <div style={{ padding: 12, maxWidth: 1200, margin: "0 auto" }}>
-      <Card variant="borderless" className="shadow-sm">
-        {/* 顶部极简搜索区 */}
-        <div style={{ textAlign: "center", marginBottom: 20 }}>
-          <Title level={3} style={{ marginBottom: 8 }}>
-            <ThunderboltOutlined style={{ color: "#faad14" }} />{" "}
-            {translate("quote.title")}
-          </Title>
-          <Text type="secondary">{translate("quote.description")}</Text>
-        </div>
-
-        <div style={{ maxWidth: 500, margin: "0 auto 32px" }}>
+    <PageShell
+      title={translate("quote.title")}
+      description={translate("quote.description")}
+    >
+      <SectionCard>
+        <div style={{ maxWidth: 560 }}>
           <Select
             {...modelSelectProps}
             data-testid="quote-model"
@@ -191,21 +175,21 @@ export const Quote = () => {
           />
         </div>
 
-        {/* 结果展示区 */}
+        <Divider style={{ margin: "20px 0 4px" }} />
+
         {!selectedModel ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={translate("quote.pendingSearch")}
-            style={{ color: "#999" }}
+            style={{ paddingBlock: 24 }}
           />
         ) : (
-          <Table
+          <ResponsiveTable
             {...tableProps}
             rowKey={(record) =>
               isPartner ? String(record.component_id) : String(record.id)
             }
             pagination={false}
-            size="middle"
             loading={isLoading}
             locale={{ emptyText: translate("quote.emptyResult") }}
           >
@@ -222,20 +206,20 @@ export const Quote = () => {
                       {record.inventory_components?.sku}
                     </Text>
                   )}
-                  <Tag
-                    color={
-                      (isPartner ? record.quality : record.inventory_components?.quality) ===
-                      "originale"
-                        ? "gold"
-                        : "blue"
-                    }
-                  >
-                    {(
+                  <StatusTag
+                    label={String(
                       isPartner
                         ? record.quality
-                        : record.inventory_components?.quality
-                    )?.toUpperCase()}
-                  </Tag>
+                        : record.inventory_components?.quality,
+                    ).toUpperCase()}
+                    tone={
+                      (isPartner ? record.quality : record.inventory_components?.quality) ===
+                      "originale"
+                        ? "warning"
+                        : "neutral"
+                    }
+                    compact
+                  />
                 </Space>
               )}
             />
@@ -261,22 +245,21 @@ export const Quote = () => {
                   ? record.in_stock === true
                   : (record.inventory_components?.stock_quantity || 0) > 0;
                 return inStock ? (
-                  <Tag
-                    color="success"
-                    style={{ width: "100%", textAlign: "center" }}
-                  >
-                    <CheckCircleOutlined />{" "}
-                    {translate("quote.fields.inStock")}
-                    {!isPartner &&
-                      `(${record.inventory_components?.stock_quantity})`}
-                  </Tag>
+                  <StatusTag
+                    label={`${translate("quote.fields.inStock")}${
+                      isPartner
+                        ? ""
+                        : ` (${record.inventory_components?.stock_quantity})`
+                    }`}
+                    tone="success"
+                    icon={<CheckCircleOutlined />}
+                  />
                 ) : (
-                  <Tag
-                    color="error"
-                    style={{ width: "100%", textAlign: "center" }}
-                  >
-                    <CloseCircleOutlined /> {translate("quote.fields.outStock")}
-                  </Tag>
+                  <StatusTag
+                    label={translate("quote.fields.outStock")}
+                    tone="danger"
+                    icon={<CloseCircleOutlined />}
+                  />
                 );
               }}
             />
@@ -287,7 +270,7 @@ export const Quote = () => {
                 title={translate("quote.fields.retail_price")}
                 align="right"
                 render={(_, record: QuoteRow) => (
-                  <Text strong style={{ fontSize: 20, color: "#3f8600" }}>
+                  <Text strong style={{ fontSize: 18 }}>
                     {formatCurrency(
                       record.inventory_components?.suggested_repair_price ?? 0,
                     )}
@@ -300,16 +283,11 @@ export const Quote = () => {
             <Table.Column
               title={translate("quote.fields.collabor_price")}
               align="right"
-              responsive={["sm"]}
               render={(_, record: QuoteRow) => (
                 <Text
                   strong={isPartner}
                   type={isPartner ? undefined : "secondary"}
-                  style={
-                    isPartner
-                      ? { fontSize: 18, color: "#3f8600" }
-                      : { fontSize: 13 }
-                  }
+                  style={isPartner ? { fontSize: 18 } : { fontSize: 13 }}
                 >
                   {formatCurrency(
                     (isPartner
@@ -326,7 +304,7 @@ export const Quote = () => {
               align="center"
               width={80}
               render={(_, record: QuoteRow) => (
-                <Tooltip title={translate("quote.copied")}>
+                <Tooltip title={translate("quote.copyTooltip")}>
                   <Button
                     type="dashed"
                     shape="circle"
@@ -336,9 +314,9 @@ export const Quote = () => {
                 </Tooltip>
               )}
             />
-          </Table>
+          </ResponsiveTable>
         )}
-      </Card>
-    </div>
+      </SectionCard>
+    </PageShell>
   );
 };

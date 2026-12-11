@@ -282,12 +282,16 @@ test("Dashboard 统计与数据库流水一致", async ({ page }) => {
   expect(Number(overview?.year_income)).toBeCloseTo(yearIncome, 2);
   expect(Number(overview?.year_repair_income)).toBeCloseTo(repairIncome, 2);
 
-  // 页面展示的维修收入与库内一致（AntD Statistic 的显示格式由浏览器区域决定）
-  const card = page.locator(".ant-card").filter({ hasText: /Panoramica|经营概览/ });
-  await expect(card.first()).toContainText(/Ricavi riparazioni \(anno\)\s*€[\d.,]+/);
+  // 页面展示的维修收入与库内一致（金额格式由浏览器区域决定：
+  // 可能是 "€1.000,00" 前缀式或 "1.000,00 €" 后缀式，两种都接受）
+  const card = page.locator(".ant-card").filter({ hasText: /Composizione ricavi|收入结构/ });
+  await expect(card.first()).toContainText(/Ricavi riparazioni \(anno\)/);
+  await expect(card.first()).toContainText(/[\d.,]+\s*€|€\s*[\d.,]+/);
 
   const cardText = await card.first().innerText();
-  const displayedRaw = cardText.match(/Ricavi riparazioni \(anno\)\s*€([\d.,]+)/);
+  const displayedRaw = cardText.match(
+    /Ricavi riparazioni \(anno\)[\s\S]{0,40}?(?:€\s*)?([\d.]+,\d{2}|[\d,]+.\d{2})/,
+  );
   expect(displayedRaw).not.toBeNull();
   expect(parseDisplayedNumber(displayedRaw?.[1] ?? "")).toBeCloseTo(
     repairIncome,

@@ -50,6 +50,33 @@ export const pickMonthStats = (
   };
 };
 
+/**
+ * 补齐 12 个月的序列（视图只返回有数据的月份）。
+ * 图表需要完整横轴，否则单月数据会画成“一个点”；缺失月份按 0 绘制，
+ * 这是**展示补齐**，不改变任何统计口径。
+ */
+export interface MonthlySeriesPoint {
+  month: number;
+  month_str: string;
+  revenue: number;
+  repairCount: number;
+}
+
+export const toMonthlySeries = (
+  rows: IMonthlyStats[] | undefined,
+  year: number,
+): MonthlySeriesPoint[] =>
+  Array.from({ length: 12 }, (_, index) => {
+    const month = index + 1;
+    const row = rows?.find((item) => Number(item.month) === month);
+    return {
+      month,
+      month_str: `${year}-${String(month).padStart(2, "0")}`,
+      revenue: num(row?.total_revenue),
+      repairCount: num(row?.repair_count),
+    };
+  });
+
 export interface InventoryValue {
   value: number;
   quantity: number;

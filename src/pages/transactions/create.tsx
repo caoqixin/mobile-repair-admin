@@ -161,6 +161,11 @@ export const TransactionsCreate = () => {
             >
               <Select
                 mode="tags" // 允许用户手动输入列表里没有的选项
+                // 选中后收起下拉：否则弹出层会盖住下方/上方的操作按钮（实测会挡住保存）
+                onChange={() => {
+                  const active = document.activeElement;
+                  if (active instanceof HTMLElement) active.blur();
+                }}
                 placeholder={translate("transactions.placeholder.category")}
                 options={MANUAL_CATEGORY_KEYS.map((key) => ({
                   label: translate(`transactions.categories.${key}`),

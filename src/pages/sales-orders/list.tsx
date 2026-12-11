@@ -1,16 +1,20 @@
-import { List, useTable, ShowButton, DateField } from "@refinedev/antd";
+import { useTable, ShowButton, DateField } from "@refinedev/antd";
 import { Table, Tag, Typography } from "antd";
 import { PAYMENT_MAP, PAYMENT_OPTIONS } from "../../constants";
 import { PaymentMethod } from "../../interface";
 import { useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
 import type { ISalesOrder } from "../../interface";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 const { Text } = Typography;
 
 export const SalesOrderList = () => {
   const translate = useTranslate();
-  const { tableProps } = useTable({
+  const {
+    tableProps,
+    tableQuery: { isLoading },
+  } = useTable({
     syncWithLocation: true,
     meta: {
       // 关联查询：客户信息、销售员信息
@@ -40,8 +44,8 @@ export const SalesOrderList = () => {
   };
 
   return (
-    <List title={translate("sales_orders.titles.list")}>
-      <Table {...tableProps} rowKey="id">
+    <ListPage title={translate("sales_orders.titles.list")} resource="sales_orders" loading={isLoading}>
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="readable_id"
           title={translate("sales_orders.fields.readable_id")}
@@ -52,7 +56,7 @@ export const SalesOrderList = () => {
           dataIndex="total_amount"
           title={translate("sales_orders.fields.total_amount")}
           render={(val) => (
-            <Text strong style={{ color: "#3f8600" }}>
+            <Text strong style={{ color: "var(--ant-color-success)" }}>
               {formatCurrency(val)}
             </Text>
           )}
@@ -83,7 +87,7 @@ export const SalesOrderList = () => {
             <ShowButton hideText size="small" recordItemId={record.id} />
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

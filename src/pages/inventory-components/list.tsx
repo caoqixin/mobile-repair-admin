@@ -1,5 +1,4 @@
 import {
-  List,
   useTable,
   EditButton,
   ShowButton,
@@ -22,11 +21,11 @@ import { SearchOutlined } from "@ant-design/icons";
 import { useTranslate, HttpError, useCan } from "@refinedev/core";
 import { useState } from "react";
 import { IInventoryComponent } from "../../interface";
-import { ListLoader } from "../../components/loadings";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
 import { normalizeModelIds } from "../../lib/component";
 import { isRpcEnabled } from "../../services/flags";
 import { ComponentDeleteButton } from "../../components/buttons";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 type ComponentRow = IInventoryComponent & {
   component_compatibility?: Array<{ model_id?: number }> | null;
@@ -100,12 +99,9 @@ export const InventoryComponentsList = () => {
     selectedBrand,
   } = useInventoryOptions();
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("inventory_components.titles.list")}>
+    <ListPage title={translate("inventory_components.titles.list")} resource="inventory_components" loading={isLoading}>
       {/* --- 顶部搜索筛选栏 --- */}
       <Card variant="borderless" styles={{ body: { padding: "24px" } }}>
         <Form
@@ -118,8 +114,8 @@ export const InventoryComponentsList = () => {
             model_id: null,
           }}
         >
-          <Row gutter={16}>
-            <Col span={6}>
+          <Row gutter={[12, 0]}>
+            <Col xs={24} md={8} lg={6}>
               <Form.Item
                 label={translate("inventory_components.search.label.query")}
                 name="q"
@@ -135,7 +131,7 @@ export const InventoryComponentsList = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={12} md={4}>
               <Form.Item
                 label={translate("inventory_components.search.label.category")}
                 name="category_id"
@@ -153,7 +149,7 @@ export const InventoryComponentsList = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={12} md={4}>
               <Form.Item
                 label={translate("inventory_components.search.label.brand")}
                 name="brand_id"
@@ -183,7 +179,7 @@ export const InventoryComponentsList = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={6}>
+            <Col xs={12} md={4} lg={6}>
               <Form.Item
                 label={translate("inventory_components.search.label.model")}
                 name="model_id"
@@ -207,7 +203,7 @@ export const InventoryComponentsList = () => {
                 />
               </Form.Item>
             </Col>
-            <Col span={4} style={{ display: "flex", alignItems: "flex-end" }}>
+            <Col xs={12} md={4} style={{ display: "flex", alignItems: "flex-end" }}>
               <Form.Item>
                 <Button
                   type="primary"
@@ -223,7 +219,7 @@ export const InventoryComponentsList = () => {
       </Card>
 
       {/* --- 表格区域 --- */}
-      <Table {...tableProps} rowKey="id">
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="sku"
           title={translate("inventory_components.fields.sku")}
@@ -338,7 +334,7 @@ export const InventoryComponentsList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

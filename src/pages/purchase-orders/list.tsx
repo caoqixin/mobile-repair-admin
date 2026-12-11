@@ -1,7 +1,6 @@
 import {
   DateField,
   EditButton,
-  List,
   ShowButton,
   TagField,
   useTable,
@@ -9,10 +8,10 @@ import {
 import { Space, Table } from "antd";
 import { formatCurrency, getStatusColor } from "../../lib/utils";
 import { useTranslate } from "@refinedev/core";
-import { ListLoader } from "../../components/loadings";
 import { PURCHASE_STATUS_OPTIONS } from "../../constants";
 import type { IPurchaseOrder } from "../../interface";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const PurchaseOrderList = () => {
   const translate = useTranslate();
@@ -41,13 +40,10 @@ export const PurchaseOrderList = () => {
     translate,
   );
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("purchase_orders.titles.list")}>
-      <Table {...tableProps} rowKey="id">
+    <ListPage title={translate("purchase_orders.titles.list")} resource="purchase_orders" loading={isLoading}>
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="readable_id"
           title={translate("purchase_orders.fields.readable_id")}
@@ -90,7 +86,7 @@ export const PurchaseOrderList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

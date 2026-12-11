@@ -68,6 +68,28 @@ flowchart TD
 `Form.useWatch` 不可用于“保存后立即客户端跳转”的场景（实测会让 `list()`/`go()` 静默失效），
 合计类派生状态保留 `onValuesChange` + `useState`，计算逻辑仍在 `lib`。
 
+## UI 分层（第六阶段）
+
+```mermaid
+flowchart TD
+  Tokens["theme/tokens.ts（色板/间距/字号/度量）"] --> Theme["theme/index.ts（AntD Token + cssVar）"]
+  Theme --> Provider["contexts/color-mode（浅/深色 + ConfigProvider）"]
+  Provider --> Shell["layout/*（外壳/顶栏/分组导航/抽屉）"]
+  Shell --> Pages["pages/*"]
+  Pages --> UI["components/ui/*（PageShell/StatCard/StatusTag/States/Table）"]
+  Pages --> Feature["components/{charts,buttons,stats,purchase-orders}"]
+  UI --> AntD["Ant Design 5"]
+```
+
+| 层 | 位置 | 约束 |
+| --- | --- | --- |
+| 设计令牌 | `src/theme/tokens.ts` | 唯一色板/间距/圆角/字号来源；页面禁止写死色值 |
+| 主题 | `src/theme/index.ts` | AntD 全局 Token + 组件 Token + `cssVar`（`--ant-*`） |
+| 全局样式 | `src/theme/global.css` | 只放 Token 表达不了的内容（滚动条、表格密度、焦点、打印、响应式细节） |
+| 公共 UI | `src/components/ui/*` | 页面骨架、指标卡、状态标签、三态、表格、金额/字段 |
+| 业务组件 | `src/components/{charts,buttons,stats,purchase-orders}` | 组合公共 UI + 业务取数，不放页面级布局 |
+| 页面 | `src/pages/*` | 只做“取数 → 组合 → 交互”，业务逻辑在 `src/lib/*`、写入在 `src/services/*` |
+
 ## 数据模型
 
 依据 `schema.sql:92–349`。字典类多用 `serial`，主要业务实体和明细用 UUID，金额多为 `numeric(10,2)`，保修采用日期，单据创建时间采用带时区时间戳。

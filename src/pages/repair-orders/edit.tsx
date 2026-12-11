@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from "react";
-import { Edit, useForm, useSelect } from "@refinedev/antd";
+import { SaveButton, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
+  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -15,7 +16,7 @@ import {
   InputNumber,
   Divider,
   Button,
-  Card,
+  Space,
   Tag,
   Typography,
   Radio,
@@ -42,6 +43,8 @@ import { isRpcEnabled } from "../../services/flags";
 import { repairSave, repairTransition } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
+import { PageShell, SectionCard, StatusTag } from "../../components/ui";
+import { repairStatusTone } from "../../components/ui/status-tone";
 
 /** 编辑页表单值：故障描述是文本、可改付款方式（与建单页的 labelInValue 不同）。 */
 interface RepairOrderEditFormValues extends RepairOrderFormValues {
@@ -52,6 +55,7 @@ interface RepairOrderEditFormValues extends RepairOrderFormValues {
 export const RepairOrderEdit = () => {
   const translate = useTranslate();
   const { open } = useNotification();
+  const { list } = useNavigation();
   // 1. 数据更新 Hooks
   const { mutateAsync: deleteParts } = useDeleteMany();
   const { mutateAsync: createParts } = useCreateMany();
@@ -253,24 +257,39 @@ export const RepairOrderEdit = () => {
     "data-testid": "repair-save",
   };
   return (
-    <Edit
-      title={translate("repair_orders.titles.edit", {
-        id: record?.readable_id,
-      })}
-      isLoading={formLoading}
-      saveButtonProps={saveProps}
+    <PageShell
+      title={
+        <Space size={12} wrap>
+          <span className="numeric">
+            {record?.readable_id ?? translate("repair_orders.titles.edit", { id: "" })}
+          </span>
+          {record?.status && (
+            <StatusTag
+              label={
+                status_options.find((option) => option.value === record.status)?.label ??
+                record.status
+              }
+              tone={repairStatusTone[record.status] ?? "neutral"}
+            />
+          )}
+        </Space>
+      }
+      description={translate("repair_orders.edit.description")}
+      onBack={() => list("repair_orders")}
+      backLabel={translate("buttons.backList")}
+      extra={<SaveButton {...saveProps} />}
+      loading={formLoading}
     >
       <Form {...formProps} layout="vertical" onFinish={handleFinish}>
         {/* 自动化/人工都以此为“单据已加载、可安全编辑”的信号 */}
         {record?.status ? (
           <span data-testid="repair-edit-ready" style={{ display: "none" }} />
         ) : null}
-        <Row gutter={24}>
-          <Col span={16}>
-            <Card
+        <Row gutter={[16, 16]}>
+          <Col xs={24} lg={16}>
+            <SectionCard
               title={translate("repair_orders.form.edit.repair_info")}
-              variant="borderless"
-              style={{ marginBottom: 24 }}
+              style={{ marginBottom: 16 }}
             >
               <Row gutter={16}>
                 <Col span={24}>
@@ -333,11 +352,11 @@ export const RepairOrderEdit = () => {
                   </Form.Item>
                 </Col>
               </Row>
-            </Card>
+            </SectionCard>
 
-            <Card
+            <SectionCard
               title={translate("repair_orders.form.edit.component_list")}
-              variant="borderless"
+              description={translate("repair_orders.form.edit.component_list_desc")}
             >
               <Form.List name="parts">
                 {(fields, { add, remove }) => (
@@ -420,13 +439,13 @@ export const RepairOrderEdit = () => {
                   </>
                 )}
               </Form.List>
-            </Card>
+            </SectionCard>
           </Col>
 
-          <Col span={8}>
-            <Card
+          <Col xs={24} lg={8}>
+            <SectionCard
               title={translate("repair_orders.form.edit.checkout")}
-              variant="borderless"
+              style={{ position: "sticky", top: 76 }}
             >
               <Form.Item
                 label={translate("repair_orders.form.edit.total_price")}
@@ -495,16 +514,14 @@ export const RepairOrderEdit = () => {
                 </Form.Item>
               )}
 
-              <Divider />
-              <div style={{ textAlign: "right" }}>
-                <Typography.Text type="secondary">
-                  {translate("repair_orders.form.edit.tips")}
-                </Typography.Text>
-              </div>
-            </Card>
+              <Divider style={{ margin: "12px 0" }} />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {translate("repair_orders.form.edit.tips")}
+              </Typography.Text>
+            </SectionCard>
           </Col>
         </Row>
       </Form>
-    </Edit>
+    </PageShell>
   );
 };

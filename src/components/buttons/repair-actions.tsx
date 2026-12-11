@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Form, Input, Modal, Popconfirm } from "antd";
+import { Button, Form, Input, Modal, Popconfirm, Tooltip } from "antd";
 import { CloseCircleOutlined, RollbackOutlined } from "@ant-design/icons";
 import {
   useCan,
@@ -20,7 +20,14 @@ type RepairRecord = {
 };
 
 /** 取消维修单（未完成）：单事务状态迁移，不产生库存/收入副作用。 */
-export const CancelRepairButton = ({ record }: { record: RepairRecord }) => {
+export const CancelRepairButton = ({
+  record,
+  iconOnly = false,
+}: {
+  record: RepairRecord;
+  /** 列表里只显示图标（文字会撑破操作列），详情页保留文字。 */
+  iconOnly?: boolean;
+}) => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { afterRepairWrite } = useTxInvalidation();
@@ -75,21 +82,31 @@ export const CancelRepairButton = ({ record }: { record: RepairRecord }) => {
       okButtonProps={{ danger: true }}
       onConfirm={handleCancel}
     >
-      <Button
-        danger
-        size="small"
-        icon={<CloseCircleOutlined />}
-        loading={loading || mutation.isPending}
-        data-testid="repair-cancel"
-      >
-        {translate("repair_orders.cancel.button")}
-      </Button>
+      <Tooltip title={iconOnly ? translate("repair_orders.cancel.button") : undefined}>
+        <Button
+          danger
+          type={iconOnly ? "text" : "default"}
+          size="small"
+          icon={<CloseCircleOutlined />}
+          loading={loading || mutation.isPending}
+          data-testid="repair-cancel"
+          aria-label={translate("repair_orders.cancel.button")}
+        >
+          {iconOnly ? null : translate("repair_orders.cancel.button")}
+        </Button>
+      </Tooltip>
     </Popconfirm>
   );
 };
 
 /** 冲销已完成的维修单（管理员）：生成反向库存流水并置为 cancelled。 */
-export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
+export const VoidRepairButton = ({
+  record,
+  iconOnly = false,
+}: {
+  record: RepairRecord;
+  iconOnly?: boolean;
+}) => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { afterRepairVoid } = useTxInvalidation();
@@ -138,15 +155,19 @@ export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
 
   return (
     <>
-      <Button
-        danger
-        size="small"
-        icon={<RollbackOutlined />}
-        onClick={() => setIsOpen(true)}
-        data-testid="repair-void"
-      >
-        {translate("repair_orders.void.button")}
-      </Button>
+      <Tooltip title={iconOnly ? translate("repair_orders.void.button") : undefined}>
+        <Button
+          danger
+          type={iconOnly ? "text" : "default"}
+          size="small"
+          icon={<RollbackOutlined />}
+          onClick={() => setIsOpen(true)}
+          data-testid="repair-void"
+          aria-label={translate("repair_orders.void.button")}
+        >
+          {iconOnly ? null : translate("repair_orders.void.button")}
+        </Button>
+      </Tooltip>
       <Modal
         open={isOpen}
         title={translate("repair_orders.void.title")}

@@ -1,0 +1,247 @@
+/* =============================================================================
+ * 全局基础样式（第六阶段 6.1）
+ *
+ * 只放“Token 表达不了”的东西：文档级底色、字体渲染、滚动条、表格密度、
+ * 打印规则、焦点可见性、横向滚动容器。颜色一律走 Ant Design CSS 变量或
+ * theme.useToken()，这里不写业务色值。
+ * ========================================================================== */
+
+:root {
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-color-mode="dark"] {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-feature-settings: "tnum" 1; /* 数字等宽，金额/数量对齐 */
+}
+
+/* 数字类内容统一使用等宽数字，避免表格里金额跳动 */
+.numeric,
+.ant-statistic-content,
+.ant-table-cell-numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* 滚动条：细、低对比，避免抢占视觉 */
+* {
+  scrollbar-width: thin;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(120, 130, 145, 0.35);
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 130, 145, 0.55);
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 键盘可达性：统一 focus-visible 轮廓（鼠标点击不显示） */
+:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* 表格：去掉单元格之间的竖线，靠表头底色与行悬停区分 */
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  vertical-align: top;
+}
+.ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin-block: 16px 0;
+}
+
+/* 表单：错误提示不撑开行高 */
+.ant-form-item-explain-error {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+/* 卡片标题与内容对齐更紧凑 */
+.ant-card-head {
+  min-height: 52px;
+}
+
+/* 小屏表格允许横向滚动，但不允许把整页撑开 */
+.responsive-table .ant-table {
+  overflow-x: auto;
+}
+.responsive-table .ant-table-content,
+.responsive-table .ant-table-body {
+  overflow-x: auto !important;
+}
+
+/* 页面容器：统一最大宽度与横向安全区 */
+.page-container {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+}
+
+/* 打印：只保留单据内容 */
+@media print {
+  .no-print,
+  .ant-layout-sider,
+  .ant-layout-header,
+  .ant-breadcrumb,
+  .ant-table-pagination,
+  .ant-btn {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+/* 减少动效偏好：关闭非必要过渡 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* =============================================================================
+ * 响应式收银台（第六阶段 6.4）
+ * 桌面显示右侧购物车；< lg 隐藏右栏，改用底部结算条 + 抽屉。
+ * ========================================================================== */
+.cart-bar {
+  display: none;
+}
+@media (max-width: 991px) {
+  .cart-panel {
+    display: none !important;
+  }
+  .cart-bar {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 900;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--ant-color-bg-elevated, #fff);
+    border-top: 1px solid var(--ant-color-split, #e5e7eb);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+  /* 给底部结算条留出空间，避免遮挡最后一行商品 */
+  .cart-bar ~ * {
+    margin-bottom: 72px;
+  }
+}
+.cart-trigger {
+  display: none;
+}
+@media (max-width: 991px) {
+  .cart-trigger {
+    display: inline-flex;
+  }
+}
+.mobile-only {
+  display: none !important;
+}
+@media (max-width: 991px) {
+  .mobile-only {
+    display: inline-flex !important;
+  }
+  .header-label {
+    display: none;
+  }
+}
+
+/* =============================================================================
+ * Refine 资源页（List/Create/Edit/Show）
+ * 顶栏已经显示“资源 / 动作”面包屑，页内重复的面包屑隐藏，
+ * 标题字号与 PageHeader 对齐，操作区靠右，整体与自绘页面一致。
+ * ========================================================================== */
+.ant-page-header {
+  padding: 0 0 16px;
+}
+.ant-page-header .ant-breadcrumb {
+  display: none;
+}
+.ant-page-header-heading {
+  align-items: center;
+  row-gap: 8px;
+}
+.ant-page-header-heading-left {
+  margin: 0;
+}
+.ant-page-header-heading-title {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: normal;
+}
+.ant-page-header-heading-sub-title {
+  margin-top: 4px;
+}
+.ant-page-header-heading-extra {
+  white-space: normal;
+}
+/* 资源页内容卡片与 SectionCard 视觉一致（1px 边框、10px 圆角、无重阴影） */
+.ant-page-header + .ant-card,
+.ant-page-header-content > .ant-card {
+  border-radius: 10px;
+}
+
+/* =============================================================================
+ * 小屏细节（第六阶段 6.6）
+ * - 顶栏：隐藏面包屑与用户名，只保留菜单按钮、快捷新建（图标）、语言/主题、头像；
+ * - 行内筛选表单：小屏换行铺满，避免被压成逐字换行；
+ * - 表格：卡片内横向滚动，不撑破页面。
+ * ========================================================================== */
+@media (max-width: 991px) {
+  .header-breadcrumb,
+  .header-quick-label,
+  .header-user-text {
+    display: none !important;
+  }
+  .ant-form-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ant-form-inline .ant-form-item {
+    flex: 1 1 150px;
+    margin-inline-end: 0;
+    margin-bottom: 8px;
+  }
+  .ant-form-inline .ant-form-item .ant-input,
+  .ant-form-inline .ant-form-item .ant-select,
+  .ant-form-inline .ant-form-item .ant-picker {
+    width: 100% !important;
+  }
+}

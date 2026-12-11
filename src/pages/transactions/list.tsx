@@ -1,5 +1,4 @@
 import {
-  List,
   useTable,
   DateField,
   NumberField,
@@ -13,10 +12,10 @@ import {
   ArrowDownOutlined,
 } from "@ant-design/icons";
 import { ITransaction } from "../../interface";
-import { ListLoader } from "../../components/loadings";
 import { FinancialStats } from "../../components/stats";
 import { PAYMENT_OPTIONS } from "../../constants";
 import { financeCategoryLabel } from "../../lib/finance";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 const { Text } = Typography;
 
@@ -44,14 +43,11 @@ export const TransactionsList = () => {
     },
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List resource="transactions" title={translate("transactions.titles.list")}>
+    <ListPage resource="transactions" title={translate("transactions.titles.list")} loading={isLoading}>
       <FinancialStats />
-      <Table
+      <ResponsiveTable
         {...tableProps}
         pagination={{
           ...tableProps.pagination,
@@ -119,7 +115,7 @@ export const TransactionsList = () => {
             <Text
               strong
               style={{
-                color: record.type === "income" ? "#389e0d" : "#cf1322",
+                color: record.type === "income" ? "var(--ant-color-success)" : "var(--ant-color-error)",
               }}
             >
               {record.type === "expense" ? "- " : "+ "}
@@ -200,7 +196,7 @@ export const TransactionsList = () => {
           title={translate("transactions.fields.description")}
           ellipsis
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

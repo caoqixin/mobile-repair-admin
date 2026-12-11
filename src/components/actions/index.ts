@@ -1,1 +1,0 @@
-export { QuickActionsWidget } from "./quick";

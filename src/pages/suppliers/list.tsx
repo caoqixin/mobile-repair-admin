@@ -1,7 +1,6 @@
 import { BaseRecord, useTranslate } from "@refinedev/core";
 import {
   useTable,
-  List,
   EditButton,
   UrlField,
   DateField,
@@ -9,7 +8,7 @@ import {
   TagField,
 } from "@refinedev/antd";
 import { Table, Space } from "antd";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const SupplierList = () => {
   const translate = useTranslate();
@@ -22,13 +21,10 @@ export const SupplierList = () => {
     syncWithLocation: true,
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List title={translate("suppliers.titles.list")}>
-      <Table {...tableProps} rowKey="id">
+    <ListPage title={translate("suppliers.titles.list")} resource="suppliers" loading={isLoading}>
+      <ResponsiveTable {...tableProps} rowKey="id">
         <Table.Column
           dataIndex="name"
           title={translate("suppliers.fields.name")}
@@ -69,7 +65,7 @@ export const SupplierList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

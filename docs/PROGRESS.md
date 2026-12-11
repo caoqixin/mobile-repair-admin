@@ -20,6 +20,7 @@
 | 3.0 | 核心业务事务架构设计 | 完成 | `docs/design/` 三份文档 |
 | 3.1–3.4 | P0 事务基座 → P1 零售 → P2 维修 → P3 采购/库存 → P4 收口 | **已实现并在本地 Supabase / 纯 PostgreSQL 验证**；未推送、未上生产 | 9 个新迁移、12 个 api_* RPC、`src/services/*`、页面开关、pgTAP/集成/Playwright/Harness 测试 |
 | 5.0–5.7 | 代码质量与架构优化（A19/A22/A23） | **已实现并在本地完整回归验证**；未推送、未上生产、无新增迁移 | 生成数据库类型、类型分层、Service 类型与返回校验、逻辑下沉 `lib/`、采购弹窗复用、统一缓存失效、依赖清理；lint 0/0，单元 124，Playwright 23/23 |
+| 6.0–6.7 | UI/UX 全面重构（设计系统、布局导航、业务页面、响应式） | **已实现并在本地完整回归验证**；未推送、未上生产、无新增迁移 | `src/theme` 设计系统、分组导航与顶栏、维修/收银/Dashboard 重排、29 个 Playwright 用例（含响应式）、前后截图对比 |
 
 ## 验证环境（全部为隔离环境）
 
@@ -552,3 +553,76 @@ net start winnat
   收费返修/退款/保修期重算/IVA：未确认，未实施。
 - 生产迁移、Cloudflare 开关切换、CI 首次运行、线上取证：未执行。
 - Realtime：本地 `supabase_realtime` 发布为空，生产是否启用待核；本阶段未删除 `liveProvider`。
+
+## 第六阶段 · UI/UX 全面重构（6.0–6.7）
+
+基线 `26e775a`（第五阶段）。行为保持型重构：技术栈、业务规则、权限、统计口径、RPC/幂等/库存账本均未改；
+**无新增迁移**，未连接/修改生产环境，未推送 GitHub。设计规范见
+[DESIGN_SYSTEM](../design/DESIGN_SYSTEM.md)，复核/实施/验收细节见 [PHASE6_PLAN](../design/PHASE6_PLAN.md)。
+
+### 交付摘要
+
+| 子阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| 6.0 | 51 张基线截图 + 溢出/控制台采集；登记 16 项问题并排序 | 完成 |
+| 6.1 | 设计令牌 + AntD 组件 Token + 全局样式 + 10 个公共 UI 组件 | 完成 |
+| 6.2 | 分组侧栏、顶栏（面包屑/快速新建/语言/主题/用户）、抽屉导航、统一页面骨架 | 完成 |
+| 6.3 | 维修列表 KPI/分段/行点击；建单拆分 4 步组件；编辑/详情重排 + 操作记录 | 完成 |
+| 6.4 | 收银台自适应 + 加载更多 + 底部结算条/抽屉；采购/库存列表与筛选统一 | 完成 |
+| 6.5 | Dashboard 四层信息结构；财务页紧凑化；报价页重构；档案/设置/登录统一 | 完成 |
+| 6.6 | 三态（加载/空/失败+重试）、危险操作确认、键盘与 aria、中意双语长度 | 完成 |
+| 6.7 | 29 个 E2E（新增 6 个响应式/主题/角色用例）、截图对比、全量回归 | 完成 |
+
+### 新增/调整的主要文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/theme/{tokens.ts,index.ts,global.css}` | 设计令牌、AntD 主题（含 `cssVar`）、全局样式 |
+| `src/components/ui/*` | PageHeader/PageShell/ListPage/DetailPage/FormPage/SectionCard/StatCard/StatusTag/States/Toolbar/ResponsiveTable/MoneyText |
+| `src/components/layout/{index,header,sider,nav,title,quick-create}.tsx` | 应用外壳、顶栏、分组导航、品牌、快速新建 |
+| `src/pages/repair-orders/components/steps.tsx` | 建单四步展示组件（编排仍在页面） |
+| `src/pages/{repair-orders,sales-orders,dashboard,quote,warranties}/*` | 重点页面重排 |
+| `tests/e2e/responsive.spec.ts` | 桌面/平板/手机/主题/角色导航验收 |
+| `scripts/capture-ui.mjs` + `docs/ui-review/phase6/*` | 前后截图与采集报告 |
+
+### 本轮发现并修复的真实问题
+
+1. **侧栏权限失效**：改用 AntD `items` 后丢失 `<CanAccess>` 包裹，合作商能看到全部菜单。
+   改为与 CASL 矩阵同源（`defineAbilitiesFor(role).can("list", resource)`）。
+2. **保修列表出现“新建”**：该资源没有 create 路由。`ListPage` 改为按 `resources.tsx` 声明决定是否渲染新建按钮。
+3. **收银台小屏不可用**：固定三栏 + 12 条无翻页 + `Pay` 硬编码英文 → 自适应栅格、加载更多、底部结算条/抽屉、i18n。
+4. **手工收支无法提交**：分类 tags 下拉遮挡保存按钮（点击被拦截）。选中后自动收起。
+5. **维修建单吸底操作条**：`position: sticky` 导致“下一步”在某些内容高度下不可点击；主操作移到页头右侧。
+6. **第五阶段误删语言键**：`transactions.options.*` 被静态扫描判定为未使用而删除，实际由本页使用（界面上显示原始键）。
+   已恢复中/意文案。
+7. **暗色模式固定定位组件发白**：启用 `cssVar` 并把 26 处硬编码颜色替换为 `--ant-*` 变量。
+8. **手机端配件列表整页横向溢出**：筛选栅格固定 6/4 栅格 → 响应式列，溢出为 0。
+
+### 验证结果（本机隔离环境）
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 通过 |
+| `npm run lint` | **0 错误 / 0 警告** |
+| 单元测试 | 13 文件 / **126 用例**（第五阶段 124 + 月度序列 2） |
+| `npm run build` | 通过 |
+| `supabase db reset` | 通过（15 个迁移，未新增） |
+| `supabase test db` | 通过（13 文件 / 184 断言） |
+| 集成测试 | 通过（4 文件 / 14 用例） |
+| 纯 PostgreSQL runner | **109 PASS / 0 FAIL** |
+| Playwright E2E | **29/29 通过**（含 6 个响应式/主题/角色用例） |
+| `npm run container:verify` | 通过（首页/2 深链/静态资源/无 `.env`） |
+| UI 截图（before/after） | 整页横向溢出 1 → **0**；有控制台告警页面 51 → 36（仅开发期 `useForm` 提示） |
+
+### 测试定位方式调整（业务断言未降低）
+
+- 库存入库保存按钮增加 `data-testid="stock-entry-save"`（原来用“第一个主按钮”，会被顶栏快捷新建抢到）。
+- Dashboard 金额断言适配新布局（标签与数值分行，接受 `€1.000,00` 与 `1.000,00 €` 两种格式）。
+- 收银台商品选择器排除 `product-search`（搜索框 testid 前缀冲突）。
+- 导航断言改为按分组/角色可见性（原断言命中的是旧折叠菜单）。
+
+### 仍未完成（与第五阶段一致）
+
+- A20（真实体量性能测量）、A26（故障自由文本建模）、采购/库存创建编辑页的进一步重排。
+- A01/create-user、账号停用、服务端 MFA 强制、收费返修/退款/保修重算/IVA。
+- 生产迁移、Cloudflare 切换、CI 首次运行、线上取证；未推送 GitHub。

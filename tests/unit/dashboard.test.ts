@@ -5,6 +5,7 @@ import {
   pickMonthStats,
   pickYearStats,
   toOverview,
+  toMonthlySeries,
   toStatusCounts,
   toTopModels,
 } from "../../src/lib/dashboard";
@@ -209,5 +210,25 @@ describe("报表行解析", () => {
     expect(row.parsed_breakdown[0]).toEqual({ model_name: "B", count: 4 });
 
     expect(toFaultStatsRows(undefined)).toEqual([]);
+  });
+});
+
+describe("月度序列补齐", () => {
+  it("始终返回 12 个月，缺失月份补 0", () => {
+    const series = toMonthlySeries([monthly({ month: 3, total_revenue: 400 })], 2026);
+    expect(series).toHaveLength(12);
+    expect(series[2]).toMatchObject({
+      month: 3,
+      month_str: "2026-03",
+      revenue: 400,
+    });
+    expect(series[0]).toMatchObject({ month: 1, revenue: 0, repairCount: 0 });
+    expect(series[11].month_str).toBe("2026-12");
+  });
+
+  it("没有数据时返回全 0 序列（不抛错）", () => {
+    const series = toMonthlySeries(undefined, 2026);
+    expect(series).toHaveLength(12);
+    expect(series.every((point) => point.revenue === 0)).toBe(true);
   });
 });

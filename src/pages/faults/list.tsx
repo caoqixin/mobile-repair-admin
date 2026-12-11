@@ -1,7 +1,6 @@
 import { BaseRecord, useCan, useExport, useTranslate } from "@refinedev/core";
 import {
   useTable,
-  List,
   EditButton,
   DateField,
   DeleteButton,
@@ -9,16 +8,11 @@ import {
 } from "@refinedev/antd";
 import { Table, Space } from "antd";
 import { IFault } from "../../interface";
-import { ListLoader } from "../../components/loadings";
+import { ListPage, ResponsiveTable } from "../../components/ui";
 
 export const FaultList = () => {
   const translate = useTranslate();
 
-  // A28：按真实资源与动作判断（原先全部探测 device_models/create）
-  const { data: canCreate } = useCan({
-    resource: "faults",
-    action: "create",
-  });
   const { data: canEdit } = useCan({
     resource: "faults",
     action: "edit",
@@ -39,28 +33,21 @@ export const FaultList = () => {
     syncWithLocation: true,
   });
 
-  if (isLoading) {
-    return <ListLoader />;
-  }
 
   return (
-    <List
+    <ListPage
       title={translate("faults.titles.list")}
-      canCreate={canCreate?.can}
-      headerButtons={({ defaultButtons }) => (
-        <>
-          {canCreate?.can && (
-            <ExportButton
-              onClick={triggerExport}
-              loading={exportLoading}
-              children={translate("buttons.export")}
-            />
-          )}
-          {defaultButtons}
-        </>
-      )}
+      resource="faults"
+      loading={isLoading}
+      extra={
+        <ExportButton
+          onClick={triggerExport}
+          loading={exportLoading}
+          children={translate("buttons.export")}
+        />
+      }
     >
-      <Table
+      <ResponsiveTable
         {...tableProps}
         pagination={{
           ...tableProps.pagination,
@@ -106,7 +93,7 @@ export const FaultList = () => {
             </Space>
           )}
         />
-      </Table>
-    </List>
+      </ResponsiveTable>
+    </ListPage>
   );
 };

@@ -102,7 +102,7 @@ test("库存调整：盘盈入库与盘亏（管理员）", async ({ page }) => 
   await page.locator("#reason").fill("E2E 盘盈");
   await selectOption(page, "#items_0_product_id", `E2E Part ${fixtures.suffix}`);
   await page.locator("#items_0_quantity").fill("2");
-  await page.locator("button.ant-btn-primary").first().click();
+  await page.getByTestId("stock-entry-save").click();
   await expect(page.locator(".ant-notification")).toContainText(
     /completat|success|成功|riuscit|salvat/i,
   );
@@ -116,7 +116,7 @@ test("库存调整：盘盈入库与盘亏（管理员）", async ({ page }) => 
   await selectOption(page, "[data-testid=stock-direction]", "OUT / 出库");
   await selectOption(page, "#items_0_product_id", `E2E Part ${fixtures.suffix}`);
   await page.locator("#items_0_quantity").fill("1");
-  await page.locator("button.ant-btn-primary").first().click();
+  await page.getByTestId("stock-entry-save").click();
   await expect(page.locator(".ant-notification")).toContainText(
     /completat|success|成功|riuscit|salvat/i,
   );

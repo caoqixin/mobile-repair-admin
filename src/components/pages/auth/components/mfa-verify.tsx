@@ -89,7 +89,7 @@ export const MfaVerifyPage: React.FC = () => {
   };
 
   return (
-    <Layout style={{ minHeight: "100vh", backgroundColor: "#f0f2f5" }}>
+    <Layout style={{ minHeight: "100vh", backgroundColor: "var(--ant-color-bg-layout)" }}>
       <Row justify="center" align="middle" style={{ flex: 1 }}>
         <Col xs={22} sm={16} md={12} lg={8}>
           <Card

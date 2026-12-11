@@ -310,7 +310,7 @@ export const PurchaseOrderShow = () => {
           <Card
             title={translate("purchase_orders.text.orderTotal")}
             variant="borderless"
-            styles={{ header: { background: "#fafafa" } }}
+            styles={{ header: { background: "var(--ant-color-fill-alter)" } }}
           >
             <Statistic
               title={translate("purchase_orders.text.estimated_cost")}
@@ -318,13 +318,13 @@ export const PurchaseOrderShow = () => {
               precision={2}
               prefix={<EuroCircleOutlined />}
               valueStyle={{
-                color: isReceived ? "#52c41a" : "#faad14",
+                color: isReceived ? "var(--ant-color-success)" : "var(--ant-color-warning)",
                 fontWeight: "bold",
               }}
             />
             <Divider />
             {isReceived ? (
-              <div style={{ textAlign: "center", color: "#52c41a" }}>
+              <div style={{ textAlign: "center", color: "var(--ant-color-success)" }}>
                 <CheckCircleOutlined
                   style={{ fontSize: 24, marginBottom: 8 }}
                 />

@@ -1,37 +1,47 @@
-// 品牌色
-export const BRAND_COLOR = "#1890ff";
+/**
+ * 图表与加载页用色（第六阶段 6.1）。
+ *
+ * 与 `src/theme/tokens.ts` 的品牌/语义色保持一致；这里保留纯字符串，
+ * 因为 recharts 需要具体色值，不能直接吃 CSS 变量。
+ * 业务状态色请优先使用 `components/ui/status-tone.ts` 的语义映射。
+ */
+export const BRAND_COLOR = "#2563eb";
 
-// 定义颜色板
+/** 收入类渐变（由深到浅）。 */
 export const COLORS_INCOME = [
-  "#389e0d",
-  "#52c41a",
-  "#73d13d",
-  "#95de64",
-  "#b7eb8f",
+  "#15803d",
+  "#16a34a",
+  "#22c55e",
+  "#4ade80",
+  "#bbf7d0",
 ];
+
+/** 支出类渐变（由深到浅）。 */
 export const COLORS_EXPENSE = [
-  "#cf1322",
-  "#f5222d",
-  "#ff4d4f",
-  "#ff7875",
-  "#ffa39e",
+  "#b91c1c",
+  "#dc2626",
+  "#ef4444",
+  "#f87171",
+  "#fecaca",
 ];
 
 export const COLORS_BASE = {
-  primary: "#1890ff",
-  success: "#52c41a",
-  warning: "#faad14",
-  error: "#ff4d4f",
-  purple: "#722ed1",
-  cyan: "#13c2c2",
-  pink: "#eb2f96",
+  primary: "#2563eb",
+  success: "#15803d",
+  warning: "#b45309",
+  error: "#b91c1c",
+  info: "#0369a1",
+  purple: "#6d28d9",
+  cyan: "#0f766e",
+  pink: "#be185d",
 };
 
+/** 故障分布用色（与语义无关，仅保证相邻可区分）。 */
 export const FAULT_COLORS = [
-  "#1677ff", // 蓝
-  "#52c41a", // 绿
-  "#faad14", // 黄
-  "#f5222d", // 红
-  "#722ed1", // 紫
-  "#13c2c2", // 青
+  "#2563eb",
+  "#15803d",
+  "#b45309",
+  "#b91c1c",
+  "#6d28d9",
+  "#0f766e",
 ];

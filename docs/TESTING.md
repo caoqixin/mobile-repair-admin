@@ -18,8 +18,11 @@
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
 
-**第五阶段结果**：lint **0 错误 / 0 警告**、单元 **13 文件 / 124 用例**、pgTAP 13 文件 / 184 断言、
-集成 14、纯 PG runner 109、Playwright **23/23**、容器验收通过；数据库类型可重复生成（同库两次生成一致）。
+**第六阶段结果**：lint **0 错误 / 0 警告**、单元 **13 文件 / 126 用例**、pgTAP 13 文件 / 184 断言、
+集成 14、纯 PG runner 109、Playwright **29/29**（新增 6 个响应式/主题/角色用例）、容器验收通过；
+`db reset` 15 个迁移、未新增迁移。
+
+**第五阶段结果**：lint 0/0、单元 124、Playwright 23/23；数据库类型可重复生成（同库两次生成一致）。
 
 **第四阶段收尾环境**：WSL 已加入 `docker` 组，本地 Supabase（PG 17.12）与 Docker 均可用，因此
 `supabase db reset`（15 迁移）、`supabase test db`（13 文件/184 断言）、集成测试（14）、
@@ -47,6 +50,7 @@ Playwright 全量（23）与容器验收**均已实际执行**。
 | 纯 PG runner | 15 个迁移的安装/重放/升级/回滚/并发/原子性/P4+4.4 权限 | **109 PASS / 0 FAIL** |
 | 集成 | 4 文件 / 14 用例（含 4.4 合作商视图与财务只读） | 通过（本机 Supabase） |
 | 浏览器 | `phase4.spec.ts`（8）+ `regression.spec.ts`（5：采购全流程、双会话并发、Dashboard 核对、双语+`VITE_TX_CATALOG`、P4+legacy） | **23/23 通过** |
+| 浏览器（第六阶段） | `responsive.spec.ts`（6）：桌面侧栏/分组/无溢出、主题切换持久化、平板抽屉导航、手机列表与收银台、角色导航 | **29/29 通过** |
 | 容器 | `npm run container:verify` | 通过（首页/2 个深链/静态资源/镜像无 `.env`）；另有 `docker build --no-cache` 全量构建通过 |
 
 ## 第三阶段测试（P0–P4）
@@ -95,6 +99,21 @@ Playwright 全量（23）与容器验收**均已实际执行**。
 - `access-control.test.ts`：匿名、员工、伙伴三种会话的读写边界。
 
 这些断言记录的是**当前已部署规则**。修复 A03/A04/A05/A06 等的原子性时，要同步更新断言，让改动先在本地暴露差异。
+
+### UI 截图与视觉验收（第六阶段）
+
+```sh
+# 需要本机 Supabase + 已登录可用的种子用户（E2E 账号）
+# 1) 先启动带 RPC 开关的 dev/preview 服务（默认 http://127.0.0.1:5188）
+# 2) 采集
+node scripts/capture-ui.mjs --label before   # 重构前
+node scripts/capture-ui.mjs --label after    # 重构后
+```
+
+- 采集 17 条路由 × 桌面 1440×900 / 平板 834×1112 / 手机 390×844，输出到
+  `docs/ui-review/phase6/<label>/`，并写 `report.json`（整页横向溢出、控制台错误、页面路径）。
+- 仓库只保留“全部桌面 + 9 个关键页面的平板/手机”截图以控制体积；完整清单见 `report.json`。
+- 脚本不参与 CI，不写入 `dist/`；使用合成数据与本地环境。
 
 ### 数据库类型生成（第五阶段）
 

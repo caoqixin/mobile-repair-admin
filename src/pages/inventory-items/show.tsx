@@ -122,7 +122,7 @@ export const InventoryItemsShow = () => {
             variant="borderless"
             styles={{
               body: { padding: 24 },
-              header: { backgroundColor: "#fafafa" },
+              header: { backgroundColor: "var(--ant-color-fill-alter)" },
             }}
           >
             {/* 库存板块 */}
@@ -133,7 +133,7 @@ export const InventoryItemsShow = () => {
                 prefix={<InboxOutlined />}
                 valueStyle={{
                   color:
-                    (record?.stock_quantity || 0) < 10 ? "#faad14" : "#3f8600",
+                    (record?.stock_quantity || 0) < 10 ? "var(--ant-color-warning)" : "var(--ant-color-success)",
                 }}
               />
               {(record?.stock_quantity || 0) <= 5 && (
@@ -150,7 +150,7 @@ export const InventoryItemsShow = () => {
               <Descriptions.Item
                 label={translate("inventory_items.labels.retail")}
               >
-                <Text strong style={{ fontSize: 18, color: "#1890ff" }}>
+                <Text strong style={{ fontSize: 18, color: "var(--ant-color-primary)" }}>
                   <EuroCircleOutlined />{" "}
                   {formatCurrency(record?.retail_price as number)}
                 </Text>
@@ -179,7 +179,7 @@ export const InventoryItemsShow = () => {
                 <Text type="success">
                   <RiseOutlined /> {translate("inventory_items.text.profit")}
                 </Text>
-                <Text strong style={{ color: "#52c41a" }}>
+                <Text strong style={{ color: "var(--ant-color-success)" }}>
                   +€ {profit.toFixed(2)} ({profitPercent}%)
                 </Text>
               </Row>

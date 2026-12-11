@@ -1,65 +1,82 @@
-import React, { useEffect } from "react";
-import { ThemedLayoutContextProvider } from "@refinedev/antd";
-import { ThemedHeader as DefaultHeader } from "./header";
-import { ThemedSider as DefaultSider } from "./sider";
-import { Grid, Layout as AntdLayout } from "antd";
-import type { RefineThemedLayoutProps } from "@refinedev/antd";
-import { useTranslation } from "react-i18next";
-import { useResourceParams } from "@refinedev/core";
-import { customTitleHandler } from "../../lib/customTitleHandler";
+import { useEffect, useState, type PropsWithChildren } from "react";
+import { Grid, Layout, theme } from "antd";
+import { AppSider } from "./sider";
+import { AppHeader } from "./header";
+import { layoutMetrics } from "../../theme";
 
-export const ThemedLayout: React.FC<RefineThemedLayoutProps> = ({
-  children,
-  Header,
-  Sider,
-  Title,
-  Footer,
-  OffLayoutArea,
-  initialSiderCollapsed,
-  onSiderCollapsed,
-}) => {
+const COLLAPSE_KEY = "siderCollapsed";
+
+/**
+ * 应用外壳（第六阶段 6.2）。
+ *
+ * 结构：固定侧栏（桌面）+ 吸顶顶栏 + 内容区。
+ * 内容最大宽度 1600px 并居中，超宽屏下表单/表格不会被拉散；
+ * 小屏（<lg）隐藏侧栏，改用抽屉 + 顶栏菜单按钮（修复原实现按钮遮挡标题的问题）。
+ */
+export const ThemedLayout = ({ children }: PropsWithChildren) => {
+  const { token } = theme.useToken();
   const breakpoint = Grid.useBreakpoint();
-  const SiderToRender = Sider ?? DefaultSider;
-  const HeaderToRender = Header ?? DefaultHeader;
-  const isSmall = typeof breakpoint.sm === "undefined" ? true : breakpoint.sm;
-  const hasSider = !!SiderToRender({ Title });
-  const { i18n } = useTranslation();
-  const { resource, action, id } = useResourceParams(); // 获取当前资源和动作
+  const isMobile = !breakpoint.lg;
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem(COLLAPSE_KEY) === "true",
+  );
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    // 当语言切换时，手动重新计算并设置标题
-    const newTitle = customTitleHandler({
-      resource,
-      action,
-      params: { id: id as string },
-    });
+    localStorage.setItem(COLLAPSE_KEY, String(collapsed));
+  }, [collapsed]);
 
-    document.title = newTitle;
-  }, [i18n.language, resource, action, id]); // 监听语言和路由状态
+  // 路由变化时关闭移动端抽屉由各菜单项点击处理；屏幕变宽时也收起
+  useEffect(() => {
+    if (!isMobile) setMobileOpen(false);
+  }, [isMobile]);
+
+  const siderWidth = collapsed
+    ? layoutMetrics.siderCollapsedWidth
+    : layoutMetrics.siderWidth;
 
   return (
-    <ThemedLayoutContextProvider
-      initialSiderCollapsed={initialSiderCollapsed}
-      onSiderCollapsed={onSiderCollapsed}
-    >
-      <AntdLayout style={{ minHeight: "100vh" }} hasSider={hasSider}>
-        <SiderToRender Title={Title} />
-        <AntdLayout>
-          <HeaderToRender />
-          <AntdLayout.Content>
-            <div
-              style={{
-                minHeight: 360,
-                padding: isSmall ? 24 : 12,
-              }}
-            >
-              {children}
-            </div>
-            {OffLayoutArea && <OffLayoutArea />}
-          </AntdLayout.Content>
-          {Footer && <Footer />}
-        </AntdLayout>
-      </AntdLayout>
-    </ThemedLayoutContextProvider>
+    <Layout style={{ minHeight: "100vh", background: token.colorBgLayout }}>
+      {!isMobile && (
+        <AppSider
+          collapsed={collapsed}
+          onToggleCollapsed={() => setCollapsed((value) => !value)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      )}
+      {isMobile && (
+        <AppSider
+          collapsed
+          onToggleCollapsed={() => undefined}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      )}
+
+      <Layout
+        style={{
+          marginInlineStart: isMobile ? 0 : siderWidth,
+          transition: "margin-inline-start .2s ease",
+          background: token.colorBgLayout,
+          minWidth: 0,
+        }}
+      >
+        <AppHeader onOpenMobileMenu={() => setMobileOpen(true)} />
+        <Layout.Content>
+          <div
+            className="page-container"
+            style={{
+              padding: isMobile
+                ? `${layoutMetrics.contentPaddingYMobile}px ${layoutMetrics.contentPaddingXMobile}px 32px`
+                : `${layoutMetrics.contentPaddingY}px ${layoutMetrics.contentPaddingX}px 40px`,
+              maxWidth: layoutMetrics.contentMaxWidth,
+            }}
+          >
+            {children}
+          </div>
+        </Layout.Content>
+      </Layout>
+    </Layout>
   );
 };
