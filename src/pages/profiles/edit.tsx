@@ -3,7 +3,7 @@ import { Form, Input, Select } from "antd";
 import { useTranslate } from "@refinedev/core";
 import { IProfile } from "../../interface";
 import { PROFILE_OPTIONS } from "../../constants";
-import { useMemo } from "react";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 export const ProfileEdit = () => {
   const translate = useTranslate();
@@ -11,14 +11,7 @@ export const ProfileEdit = () => {
     warnWhenUnsavedChanges: true,
   });
 
-  const options = useMemo(
-    () =>
-      PROFILE_OPTIONS?.map((o) => ({
-        ...o,
-        label: translate(o.label as string),
-      })),
-    [PROFILE_OPTIONS, translate],
-  );
+  const options = useTranslatedOptions(PROFILE_OPTIONS ?? [], translate);
 
   return (
     <Edit

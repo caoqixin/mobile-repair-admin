@@ -24,7 +24,7 @@ export const CustomerList = () => {
     tableQuery: { isLoading },
   } = useTable({
     syncWithLocation: true,
-    onSearch: (params: any) => {
+    onSearch: (params: { q?: string }) => {
       const { q } = params;
 
       return [
@@ -79,7 +79,7 @@ export const CustomerList = () => {
         <Table.Column
           dataIndex={["created_at"]}
           title={translate("customers.fields.created_at")}
-          render={(value: any) => <DateField value={value} />}
+          render={(value: string) => <DateField value={value} />}
         />
         <Table.Column
           title={translate("table.actions")}

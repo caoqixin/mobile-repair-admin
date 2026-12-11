@@ -2,6 +2,8 @@
 
 2026-12-10 · 基线 `3965bf0`。本登记包含 28 项，优先级按故障后果和当前路径判断。P0 有 7 项，P1 有 14 项，P2 有 5 项，P3 有 2 项。条目中的文件位置均相对于仓库根目录，区间含首尾行。
 
+> **第五阶段更新（2026-12-11）**　A19 / A22 / A23 已在本地完成并验证（详见 [第五阶段计划与复核](../design/PHASE5_PLAN.md)、[进展记录](../PROGRESS.md)）：新增 `supabase gen types` 生成类型与四层类型分离（数据库行/业务实体/表单模型/写入载荷），RPC 参数与返回走生成的 `Functions` 并在运行时校验响应包；`lib/` 下沉购物车、采购明细、库存变动、Dashboard 派生与故障统计解析（新增 42 条单测）；采购页两处重复的快速建档弹窗抽成共享组件；统一事务后缓存失效；Dashboard/收银/故障统计区分“查询失败”与“确实为 0”。清理：未接入的注册页与 `register` 分支、`@uiw/react-md-editor`/`react-live` 及 292 个传递依赖、`vendor-editor` 强制分块、`bundle-stats.html`、死语言键。ESLint **0 错误 / 0 警告**（基线 106），业务层显式 `any` 与 `as never` 均为 0；单元 124、pgTAP 184、集成 14、纯 PG 109、Playwright 23/23、容器验收全部通过。**未新增迁移、未推送、未改生产。**
+
 > **第四阶段收尾回归（2026-12-10）**　在恢复的本地 Supabase（PG 17.12）上执行了完整回归（pgTAP 184 断言、集成 14、Playwright 23/23、纯 PG runner 109），并发现两个**第三阶段遗留的真实缺陷**：① `purchase_orders` 在 P0 增加 `received_by` 后，页面 `profiles(...)` 嵌入变为歧义，采购列表/详情返回 300 空白（已用显式外键修复）；② P1–P3 新增的 `app_*` 内部函数默认对 `PUBLIC` 可执行，登录用户可绕过状态机直接调用副作用函数（已在 4.4 收回权限、固定 `search_path`、并以 pgTAP 130 锁定）。另修复第四阶段引入的状态下拉加载竞态、配件保存后不跳转、`dashboard_category_stats` 旧列丢失与 4.4 迁移不可重放。`supabase db reset`/`supabase test db`/容器验收仍因 Docker root 权限未执行。
 
 > **第四阶段更新（2026-12-10）**　4.1–4.5 已实现并在隔离环境验证（见 [进展记录](../PROGRESS.md) 与 [第四阶段计划](../design/PHASE4_PLAN.md)）：A12（保修生命周期，含作废 RPC）、A15（配件+机型原子保存、成本快照）、A16（财务口径统一、稳定分类键、毛利与概览）、A09/A10/A24/A28（合作商最小可见、路由守卫、密码恢复、权限映射）已完成技术修复；A10 的服务端 MFA 强制按用户确认**不做**，账号停用仍未实现。**未执行**：本地 Supabase/pgTAP CLI、集成测试、Playwright、容器验收、生产迁移与部署。
@@ -304,7 +306,19 @@
 
 ### A19 · 前端数据类型、状态定义和大表单已经出现漂移
 
-**P2 · 已确认 · 实施复杂度中。**
+**第五阶段状态**：已修复（类型与逻辑部分）；页面体积仍待第六阶段。
+
+- 新增 `src/types/database.generated.ts`（`npm run db:types` 可重复生成，禁止手改）与 `src/types/db.ts` 别名，
+  `src/interface/index.d.ts` 全部改为由数据库结构派生：`readable_id` 修正为 `string | null`，
+  删除数据库不存在的 `labor_cost`/`parts_cost`，`customer_id`/`model_id` 非空语义、视图列可空语义与库一致。
+- 类型分层：数据库行（生成）→ 业务实体（`interface`）→ 表单模型（`lib/*FormValues`）→ 写入载荷（`services/types`）→ 展示模型（`lib/{finance,dashboard,stats}`）。
+- `supabaseClient` 改为 `SupabaseClient<Database>`；RPC 参数/返回值由 `Functions` 推导。
+- 业务层**显式 `any` 从 94 处降到 0**，`as never` 从 11 处降到 0，`as unknown as` 仅剩 3 处（i18next 重载、`import.meta.env` ×2，均注释说明）。
+- 大表单：采购新建/编辑 741/792 行 → **405/427 行**（明细构造、回显、合计、状态过滤、快速建档弹窗全部下沉/复用）；
+  `repair-orders/create.tsx`（892 → 888 行）只提取了载荷与合计，进一步拆分**留到第六阶段**（与 UI 重构一起做）。
+- 验证：`tsc` 0 错误、ESLint 0/0、单元 124 用例、Playwright 23/23。
+
+
 
 - **证据位置**　`src/interface/index.d.ts:206–225`、`schema.sql:207–228`、`src/constants/index.ts:15–55`、`src/constants/maps.ts:23–32`、`src/pages/purchase-orders/create.tsx:165–198`、`src/pages/purchase-orders/edit.tsx:200–274`。
 - **成因**　IRepairOrder 将可读单号定义为 number，包含 SQL 没有的 labor_cost/parts_cost；多个页面另写 any 载荷。维修建单 834 行，采购新建/编辑 701/732 行，各自拼装配件。状态选项、映射和角色落点也有重复。
@@ -340,9 +354,18 @@
 
 ### A22 · lint 失败，部分错误会被视作空数据
 
-**P2 · 已确认本地检查与代码路径 · 实施复杂度低至中。**
+**第五阶段状态**：已修复。
 
-**第二阶段状态**：4 个 ESLint 错误已修复（`src/components/charts/faults-stats.tsx` 清理未使用导入、空 catch 改为显式兜底并校验 JSON 结果）；现有 0 错误 / 115 警告，警告仍以显式 `any` 与 Hooks 依赖为主，按 A19 后续处理。
+- **lint 归零**：0 错误 / **0 警告**（基线 106）。`no-explicit-any` 94 → 0；`exhaustive-deps` 11 → 0
+  （选项翻译统一为 `useTranslatedOptions`，依赖只保留 `options` 与 `translate`）；`react-refresh` 1 → 0（颜色模式 context 拆分）。
+- **失败不再显示为空数据**：
+  - Dashboard 6 个报表查询取 `isError` → 顶部错误提示（`dashboard.load_error`），不再把失败渲染成 `0 € / 0 单`；
+  - 收银商品列表失败 → 明确错误态（`sales_orders.create.message.loadFailed`），不再显示“暂无商品”；
+  - 故障统计机型明细解析失败 → 提示“明细不可用”（`dashboard.fault_breakdown_invalid`），可识别部分仍展示；
+  - 视图行解析改为 `unknown` + 类型守卫（`lib/stats.ts`），不再 `JSON.parse` 后裸断言。
+- 观测：错误只上报本地化键（`ServiceError.translationKey`），不输出会话、联系方式或原始载荷。
+
+**第二阶段状态（保留记录）**：4 个 ESLint 错误已在第二阶段修复。
 
 - **证据位置**　`src/components/charts/faults-stats.tsx:12–14,34–58`、`src/pages/dashboard/list.tsx:150–190`、`src/providers/auth.ts:203–205`、`eslint.config.js:25–45`。
 - **成因**　三个未使用导入、一个空 catch 使 lint 退出 1。故障 JSON 解析失败被吞掉，首页多个查询缺数据时回退为 0。现有 onError 主要输出控制台。
@@ -370,7 +393,21 @@
 
 ### A23 · 存在未接入的功能与依赖，缺少明确的保留理由
 
-**P3 · 已确认本仓库引用情况；退役决定待确认 · 实施复杂度低。**
+**第五阶段状态**：已按“封闭开户 + 无引用”清理，剩余只读保留项已标注理由。
+
+| 项 | 处理 | 依据 |
+| --- | --- | --- |
+| `pages/register.tsx`、`AuthPage` 的 `register` 分支、`authProvider.register`、`/register` 标题分支、对应语言键 | **删除** | 无路由；业务规则为禁止公开注册（A01），账号只能由管理员创建 |
+| `@uiw/react-md-editor`（仅出现在 `manualChunks`） | **删除依赖 + 分块** | `src` 无引用；产物里曾因 `manualChunks` 被强制打包成 `vendor-editor`（eager 预加载） |
+| `react-live` | **删除依赖** | 无引用，也不是 `@refinedev/supabase` 的 peer 依赖；实时的 `liveProvider` 与它无关 |
+| 传递依赖 | 随上两项移除 **292 个包** | 锁文件变更仅含删除（0 新增、0 版本变化） |
+| `bundle-stats.html`（2.8 MB，入库） | 移出版本控制 + `.gitignore`；`npm run build:analyze` 按需生成 | 构建产物 |
+| `transactions.options.*`、`repair_orders.form.check.unkownModel`、`*.fields.id` 等死语言键 | 删除 | 全量键扫描 + 用法核对；Refine 默认键（`actions.*`/`buttons.*`/`notifications.*`/`tags.*`/`pages.error.*`）与动态模板键（`transactions.categories.*`）**保留** |
+
+**保留并说明理由**：报价页（在用，合作商数据源）、`partner_inventory_view` 等视图（数据库对象，退役需迁移）、
+`VITE_TX_*` 开关与 legacy 写入路径（生产尚未迁移，回滚需要）、旧分类文本映射（历史数据）。
+
+**待产品确认（未处理）**：`A26` 故障统计的自由文本建模（属于业务建模变更，需要门店确认）。
 
 - **证据位置**　`src/components/pages/auth/index.tsx:24–36`、`src/App.tsx:461–493`、`schema.sql:475–488`、`src/interface/index.d.ts:300–310`、`package.json:15–24`、`vite.config.ts:24`。
 - **成因**　注册页面有实现但无路由；报价视图和类型未被现有报价页使用；业务 src 未直接引用 react-live 或 Markdown 编辑器，后者仍列入手工分包。

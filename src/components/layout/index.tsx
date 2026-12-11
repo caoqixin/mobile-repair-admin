@@ -30,7 +30,7 @@ export const ThemedLayout: React.FC<RefineThemedLayoutProps> = ({
     // 当语言切换时，手动重新计算并设置标题
     const newTitle = customTitleHandler({
       resource,
-      action: action as any,
+      action,
       params: { id: id as string },
     });
 

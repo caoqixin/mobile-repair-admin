@@ -14,6 +14,7 @@ import {
   effectiveWarrantyStatus,
   isWarrantyClaimable,
 } from "../../lib/warranty";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 
 type WarrantyReturnRecord = {
   id: string | number;
@@ -40,6 +41,7 @@ export const CreateReturnButton = ({ record }: Props) => {
     mutation: { isPending },
   } = useCreate();
   const { show } = useNavigation();
+  const { afterRepairReturn } = useTxInvalidation();
 
   const { data: userData } = useGetIdentity();
 
@@ -61,6 +63,7 @@ export const CreateReturnButton = ({ record }: Props) => {
           type: "success",
           message: translate("warranty.message.success"),
         });
+        await afterRepairReturn();
         show("repair_orders", result.document?.id as string);
       } catch (error) {
         open?.({

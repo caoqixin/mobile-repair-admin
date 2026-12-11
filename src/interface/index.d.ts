@@ -1,380 +1,205 @@
 /**
- * ==========================================
- * 1. 枚举定义 (Enums)
- * ==========================================
+ * 业务实体类型（第五阶段 5.1 / A19）。
  *
+ * 分层原则：
+ * - **数据库模型**：`src/types/database.generated.ts`（生成，唯一结构真相）；
+ * - **业务实体**：本文件 = 数据库行 + 页面需要的关系字段（`customers`、`models`…）。
+ *   可空列保持数据库语义（`null`），不再用"看起来更像业务模型"的手写声明覆盖它；
+ * - **表单模型**：`src/types/forms.ts`（表单值可能不完整/字符串与数字混用）；
+ * - **写入载荷**：`src/services/types.ts` + `src/lib/*` 的构造函数；
+ * - **视图/报表模型**：本文件底部由生成类型派生。
+ *
+ * 历史问题（A19）：`IRepairOrder` 曾把可读单号声明为 `number`、并声明了数据库
+ * 不存在的 `labor_cost` / `parts_cost`。改动后编译期即可发现字段漂移。
  */
+import type {
+  Enum,
+  Insert,
+  Row,
+  Update,
+  ViewRow,
+} from "../types/db";
 
-export type UserRole = "admin" | "technician" | "front_desk" | "partner";
+/* ========================================================================== *
+ * 1. 枚举（全部来自数据库 enum，不再手写字符串联合）
+ * ========================================================================== */
 
-export type OrderStatus =
-  | "pending_check" // 待检测
-  | "pending_quote" // 待报价
-  | "approved" // 客户已同意
-  | "repairing" // 维修中
-  | "waiting_parts" // 等待配件
-  | "completed" // 维修完成
-  | "delivered" // 已取件
-  | "cancelled"; // 已取消
+export type UserRole = Enum<"user_role">;
+export type OrderStatus = Enum<"order_status">;
+export type PartQuality = Enum<"part_quality">;
+export type PaymentMethod = Enum<"payment_method">;
+export type PoStatus = Enum<"po_status">;
+export type StockEntryType = Enum<"stock_entry_type">;
+export type TransactionType = Enum<"transaction_type">;
+export type WarrantyStatus = Enum<"warranty_status">;
 
-export type PaymentMethod = "cash" | "card" | "transfer" | "wechat" | "alipay";
-
-export type PartQuality =
-  | "compatibile"
-  | "originale"
-  | "rigenerato"
-  | "service_pack_original"
-  | "incell"
-  | "hard_oled"
-  | "soft_oled";
-
-export type PoStatus = "draft" | "ordered" | "received" | "cancelled";
-
-export type StockEntryType = "purchase" | "return" | "adjust" | "repair";
-
-export type TransactionType = "income" | "expense";
-
-export type WarrantyStatus = "active" | "expired" | "voided" | "claimed";
-
+/** 分类类型在数据库中是 text（只有 component/item 两个业务值）。 */
 export type CategoryType = "component" | "item";
 
+/** 状态标签（颜色 + i18n 键）。 */
 export interface StatusTag {
   label: string;
   color: string;
 }
 
-/**
- * ==========================================
- * 2. 核心实体定义 (Tables)
- * ==========================================
- */
+/* ========================================================================== *
+ * 2. 表行 + 关联（页面通过 `select=*,relation(...)` 取回的字段）
+ * ========================================================================== */
+
 // 2.1 员工与权限 (profiles)
-export interface IProfile {
-  id: string; // uuid
-  email: string;
-  full_name?: string;
-  role: UserRole;
-  created_at: string;
-}
+/** `role` 在数据库可为 null：没有角色的账号等于没有权限（fail closed）。 */
+export type IProfile = Row<"profiles">;
+export type IProfileInsert = Insert<"profiles">;
+export type IProfileUpdate = Update<"profiles">;
 
 // 2.2 客户档案 (customers)
-export interface ICustomer {
-  id: string;
-  full_name: string;
-  phone: string;
-  email?: string | null;
-  notes?: string | null;
-  created_at: string;
-}
+export type ICustomer = Row<"customers">;
+export type ICustomerInsert = Insert<"customers">;
 
 // 2.3 供应商 (suppliers)
-export interface ISupplier {
-  id: string;
-  name: string;
-  website?: string | null;
-  description?: string | null;
-  created_at: string;
-}
+export type ISupplier = Row<"suppliers">;
+export type ISupplierInsert = Insert<"suppliers">;
 
 // 2.4 分类 (categories)
-export interface ICategory {
-  id: number; // serial
-  name: string;
-  type: CategoryType;
-  created_at: string;
-}
+export type ICategory = Row<"categories"> & { type: CategoryType | null };
+export type ICategoryInsert = Insert<"categories">;
 
 // 2.5 故障类型 (faults)
-export interface IFault {
-  id: number;
-  name: string;
-  description?: string | null;
-  created_at: string;
-}
+export type IFault = Row<"faults">;
+export type IFaultInsert = Insert<"faults">;
 
 // 2.6 品牌 (brands)
-export interface IBrand {
-  id: number;
-  name: string;
-}
+export type IBrand = Row<"brands">;
 
 // 2.7 机型 (models)
-export interface IDeviceModel {
-  id: number;
-  brand_id: number;
-  name: string;
-  code?: string | null;
-  is_tablet: boolean;
-  release_year?: number | null;
-  created_at: string;
-  // 关联字段 (用于 select=*,brands(*))
-  brands?: IBrand;
-}
+export type IDeviceModel = Row<"models"> & {
+  /** 关联：`select=*,brands(*)` */
+  brands?: IBrand | null;
+};
+export type IDeviceModelInsert = Insert<"models">;
 
 // 2.8 维修配件 (inventory_components)
-export interface IInventoryComponent {
-  id: string;
-  sku?: string | null;
-  name: string;
-  category_id?: number | null;
-  supplier_id?: string | null;
-  quality: PartQuality;
-  stock_quantity: number;
-  cost_price: number; // numeric
-  suggested_repair_price?: number | null;
-  partner_repair_price?: number | null;
-  created_at: string;
-  // 关联字段
-  categories?: ICategory;
-  suppliers?: ISupplier;
-}
+export type IInventoryComponent = Row<"inventory_components"> & {
+  categories?: ICategory | null;
+  suppliers?: ISupplier | null;
+};
+export type IInventoryComponentInsert = Insert<"inventory_components">;
 
 // 2.9 配件兼容性 (component_compatibility)
-export interface IComponentCompatibility {
-  id: number;
-  component_id: string;
-  model_id: number;
-  // 关联字段
-  models?: IDeviceModel;
-  inventory_components?: IInventoryComponent;
-}
+export type IComponentCompatibility = Row<"component_compatibility"> & {
+  models?: IDeviceModel | null;
+  inventory_components?: IInventoryComponent | null;
+};
 
 // 2.10 零售商品 (inventory_items)
-export interface IInventoryItem {
-  id: string;
-  sku?: string | null;
-  name: string;
-  category_id?: number | null;
-  stock_quantity: number;
-  cost_price: number;
-  retail_price: number;
-  created_at: string;
-  // 关联字段
-  categories?: ICategory;
-}
+export type IInventoryItem = Row<"inventory_items"> & {
+  categories?: ICategory | null;
+};
+export type IInventoryItemInsert = Insert<"inventory_items">;
 
 // 2.11 进货单 (purchase_orders)
-export interface IPurchaseOrder {
-  id: string;
-  readable_id: number;
-  supplier_id?: string | null;
-  status: PoStatus;
-  total_estimated_cost?: number | null;
-  created_by?: string | null;
-  expected_arrival_date?: string | null;
-  created_at: string;
-  // 关联字段
-  suppliers?: ISupplier;
-  profiles?: IProfile;
-  items?: IPurchaseOrderItem[]; // 用于 Form.List
-}
+export type IPurchaseOrder = Row<"purchase_orders"> & {
+  suppliers?: ISupplier | null;
+  /** 显式外键别名：`creator:profiles!purchase_orders_created_by_fkey` */
+  creator?: IProfile | null;
+  receiver?: IProfile | null;
+  /** 兼容旧查询（P0 之前未指定外键的写法） */
+  profiles?: IProfile | null;
+  purchase_order_items?: IPurchaseOrderItem[];
+  /** 表单 Form.List 用（与数据库行无关） */
+  items?: IPurchaseOrderItem[];
+};
 
-export interface IPurchaseOrderItem {
-  id: string;
-  purchase_order_id: string;
-  component_id?: string | null;
-  item_id?: string | null;
-  product_name?: string | null;
-  quantity: number;
-  unit_cost?: number | null;
-  // 关联字段
-  inventory_components?: IInventoryComponent;
-  inventory_items?: IInventoryItem;
-}
+export type IPurchaseOrderItem = Row<"purchase_order_items"> & {
+  inventory_components?: IInventoryComponent | null;
+  inventory_items?: IInventoryItem | null;
+};
 
 // 2.12 入库记录 (stock_entries)
-export interface IStockEntry {
-  id: string;
-  reference_number?: string | null;
-  type: StockEntryType;
-  created_by?: string | null;
-  created_at: string;
-  // 关联字段
-  profiles?: IProfile;
-}
+export type IStockEntry = Row<"stock_entries"> & {
+  profiles?: IProfile | null;
+  stock_entry_items?: IStockEntryItem[];
+};
 
-export interface IStockEntryItem {
-  id: string;
-  entry_id: string;
-  component_id?: string | null;
-  item_id?: string | null;
-  quantity: number;
-  cost_price?: number | null;
-}
+export type IStockEntryItem = Row<"stock_entry_items"> & {
+  inventory_components?: IInventoryComponent | null;
+  inventory_items?: IInventoryItem | null;
+};
 
 // 2.13 维修订单 (repair_orders)
-export interface IRepairOrder {
-  id: string;
-  readable_id: number;
-  customer_id?: string | null;
-  model_id?: number | null;
-  imei_sn?: string | null;
-  problem_description?: string | null;
-  additional_notes?: string | null;
-  status: OrderStatus;
-  labor_cost: number;
-  parts_cost: number;
-  total_price: number;
-  deposit: number;
-  warranty_duration_days: number;
-  technician_id?: string | null;
-  created_at: string;
-  completed_at?: string | null;
-  // 关联字段 (Refine 中经常需要级联显示)
-  customers?: ICustomer;
-  models?: IDeviceModel;
-  profiles?: IProfile; // 技师
-}
+export type IRepairOrder = Row<"repair_orders"> & {
+  customers?: ICustomer | null;
+  models?: IDeviceModel | null;
+  profiles?: Pick<IProfile, "id" | "full_name" | "email"> | null;
+  repair_order_parts?: IRepairOrderPart[];
+  /** 原单保修：`warranties!repair_orders_warranty_id_fkey` */
+  source_warranty?: IWarrantySummary | null;
+  /** 本单产生的保修：`warranties!warranties_repair_order_id_fkey` */
+  own_warranty?: IWarrantySummary | null;
+};
 
-export interface IRepairOrderPart {
-  id: string;
-  repair_order_id: string;
-  component_id?: string | null;
-  quantity: number;
-  unit_price?: number | null;
-  // 关联字段
-  inventory_components?: IInventoryComponent;
-}
+export type IRepairOrderPart = Row<"repair_order_parts"> & {
+  inventory_components?: IInventoryComponent | null;
+};
 
 // 2.14 零售订单 (sales_orders)
-export interface ISalesOrder {
-  id: string;
-  readable_id: number;
-  customer_id?: string | null;
-  seller_id?: string | null;
-  total_amount: number;
-  payment_method: PaymentMethod;
-  created_at: string;
-  // 关联字段
-  customers?: ICustomer;
-  profiles?: IProfile; // 销售员
-}
+export type ISalesOrder = Row<"sales_orders"> & {
+  customers?: ICustomer | null;
+  profiles?: IProfile | null;
+  sales_order_items?: ISalesOrderItem[];
+};
 
-export interface ISalesOrderItem {
-  id: string;
-  sales_order_id: string;
-  item_id?: string | null;
-  quantity: number;
-  unit_price?: number | null;
-  // 关联字段
-  inventory_items?: IInventoryItem;
-}
+export type ISalesOrderItem = Row<"sales_order_items"> & {
+  inventory_items?: IInventoryItem | null;
+};
 
 // 2.15 财务流水 (transactions)
-export interface ITransaction {
-  id: string;
-  type: TransactionType;
-  amount: number;
-  category?: string | null;
-  payment_method?: PaymentMethod | null;
-  description?: string | null;
-  repair_order_id?: string | null;
-  sales_order_id?: string | null;
-  created_by?: string | null;
-  created_at: string;
-  // 关联字段
-  profiles?: IProfile;
-  repair_orders?: IRepairOrder;
-  sales_orders?: ISalesOrder;
-}
+export type ITransaction = Row<"transactions"> & {
+  profiles?: IProfile | null;
+  /** 关联单据仅取单号，避免把整单嵌入列表（A20） */
+  repair_orders?: Pick<IRepairOrder, "readable_id"> | null;
+  sales_orders?: Pick<ISalesOrder, "readable_id"> | null;
+};
 
 // 2.16 保修单 (warranties)
-export interface IWarranty {
-  id: string;
-  readable_id: number;
-  repair_order_id: string;
-  customer_id: string;
-  start_date: string; // date string (YYYY-MM-DD)
-  duration_days: number;
-  end_date: string; // date string
-  coverage_details?: string | null;
-  status: WarrantyStatus;
-  claim_count: number;
-  last_claim_date?: string | null;
-  created_at: string;
-  // 关联字段
-  repair_orders?: IRepairOrder;
-  customers?: ICustomer;
-}
+export type IWarranty = Row<"warranties"> & {
+  repair_orders?: IRepairOrder | null;
+  customers?: ICustomer | null;
+};
 
-// Partner 库存查询视图
-export interface IPartnerInventoryView {
-  component_id: string;
-  component_name: string;
-  quality: PartQuality;
-  in_stock: boolean;
-  price: number;
-  brand_name: string;
-  model_name: string;
-}
+/** 保修的最小投影（详情/打印/返修按钮共用）。 */
+export type IWarrantySummary = Pick<
+  Row<"warranties">,
+  "id" | "readable_id" | "status" | "end_date"
+>;
 
-// --- View 视图
-export interface IYearlyStats {
-  year: number;
-  /** 该年开单数（不含取消），按开单日归属 */
-  repair_count: number;
-  /** 已确认收入（财务流水口径） */
-  total_revenue: number;
-  total_expense?: number;
-  net_amount?: number;
-  repair_revenue?: number;
-  retail_revenue?: number;
-  manual_revenue?: number;
-  delivered_count?: number;
-  cancelled_count?: number;
-}
+/* ========================================================================== *
+ * 3. 视图（报表与伙伴报价）
+ * ========================================================================== */
 
-export interface ITopModels {
-  model_name: string;
-  repair_count: number;
-}
+/** 伙伴库存报价视图（只含安全字段，不含成本与精确库存）。 */
+export type IPartnerInventoryView = ViewRow<"partner_inventory_view">;
 
-export interface IStatusStats {
-  status: string;
-  count: number;
-}
+export type IYearlyStats = ViewRow<"dashboard_yearly_stats">;
+export type IMonthlyStats = ViewRow<"dashboard_monthly_stats">;
+export type IStatusStats = ViewRow<"dashboard_status_stats">;
+export type ITopModels = ViewRow<"dashboard_top_models">;
+export type IInventorySummary = ViewRow<"dashboard_inventory_summary">;
+export type ICategoryStats = ViewRow<"dashboard_category_stats">;
+export type IFinancialSummary = ViewRow<"dashboard_financial_summary">;
 
-export interface IMonthlyStats {
-  month_str: string;
-  year: number;
-  month: number;
-  repair_count: number;
-  total_revenue: number;
-  total_expense?: number;
-  net_amount?: number;
-  repair_revenue?: number;
-  retail_revenue?: number;
-  manual_revenue?: number;
-  delivered_count?: number;
-  cancelled_count?: number;
-}
+/** 4.3 经营概览（v_business_overview）。 */
+export type IBusinessOverview = ViewRow<"v_business_overview">;
 
-/** 4.3 经营概览（v_business_overview） */
-export interface IBusinessOverview {
-  business_date: string;
-  year_income: number;
-  year_expense: number;
-  year_repair_income: number;
-  year_retail_income: number;
-  year_manual_income: number;
-  month_income: number;
-  year_repair_count: number;
-  year_delivered_count: number;
-  pending_pickup_amount: number;
-  pending_pickup_count: number;
-  inventory_value: number;
-  unknown_cost_parts: number;
-  unknown_cost_sales: number;
-}
+/** 维修毛利（v_repair_order_margins）。 */
+export type IRepairOrderMargin = ViewRow<"v_repair_order_margins">;
+/** 零售毛利（v_retail_order_margins）。 */
+export type IRetailOrderMargin = ViewRow<"v_retail_order_margins">;
 
-export interface IInventorySummary {
-  category: string;
-  sku_count: number;
-  total_quantity: number;
-  total_value: number;
-}
+/* ========================================================================== *
+ * 4. 图表模型（页面派生，不是数据库行）
+ * ========================================================================== */
 
-// --- chart
 export interface IRepairStatusStats {
   name: string;
   value: number;
@@ -386,9 +211,7 @@ export interface IFaultModelBreakdown {
   count: number;
 }
 
-export interface IFaultStats {
-  fault_name: string;
-  repair_count: number;
-  models_breakdown: IFaultModelBreakdown[];
+/** 故障统计视图行 + 页面解析出的机型明细。 */
+export type IFaultStats = ViewRow<"dashboard_fault_stats"> & {
   parsed_breakdown: IFaultModelBreakdown[];
-}
+};

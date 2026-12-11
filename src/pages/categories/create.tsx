@@ -2,20 +2,13 @@ import { Create, useForm } from "@refinedev/antd";
 import { Form, Input, Radio } from "antd";
 import { useTranslate } from "@refinedev/core";
 import { CATEGORY_OPTIONS } from "../../constants";
-import { useMemo } from "react";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 export const CategoryCreate = () => {
   const translate = useTranslate();
   const { formProps, saveButtonProps } = useForm();
 
-  const options = useMemo(
-    () =>
-      CATEGORY_OPTIONS.map((o) => ({
-        ...o,
-        label: translate(o.label as string),
-      })),
-    [CATEGORY_OPTIONS, translate],
-  );
+  const options = useTranslatedOptions(CATEGORY_OPTIONS, translate);
 
   return (
     <Create

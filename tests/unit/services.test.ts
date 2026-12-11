@@ -7,6 +7,7 @@ import {
   stableStringify,
 } from "../../src/services/requestKey";
 import { ServiceError, toServiceError } from "../../src/services/errors";
+import { parseRpcEnvelope } from "../../src/services/client";
 
 describe("功能开关", () => {
   it("默认 legacy，显式 rpc 才切换", () => {
@@ -70,5 +71,59 @@ describe("错误映射", () => {
     expect(toServiceError({ code: "XX999", message: "?" }).translationKey).toBe(
       "errors.unknown",
     );
+  });
+});
+
+describe("RPC 返回校验（5.2）", () => {
+  it("接受带 schema_version/request_key 的响应包", () => {
+    const envelope = parseRpcEnvelope({
+      schema_version: 1,
+      request_key: "8a1b",
+      document: {
+        id: "doc-1",
+        readable_id: "RO-2026-0001",
+        status: "approved",
+        version: 2,
+        total_amount: 120,
+        warranty_id: "w-1",
+      },
+      effects: { parts_subtotal: 40 },
+    });
+
+    expect(envelope.schema_version).toBe(1);
+    expect(envelope.request_key).toBe("8a1b");
+    expect(envelope.document).toMatchObject({
+      id: "doc-1",
+      readable_id: "RO-2026-0001",
+      status: "approved",
+      version: 2,
+    });
+    expect(envelope.effects).toEqual({ parts_subtotal: 40 });
+  });
+
+  it("缺少必需字段时按协议错误拒绝（不把未知形状交给页面）", () => {
+    expect(() => parseRpcEnvelope(null)).toThrow(ServiceError);
+    expect(() => parseRpcEnvelope({ request_key: "k" })).toThrow(ServiceError);
+    expect(() => parseRpcEnvelope({ schema_version: "1" })).toThrow(ServiceError);
+    expect(() => parseRpcEnvelope([1, 2, 3])).toThrow(ServiceError);
+  });
+
+  it("可选字段缺失时不抛错，只置空", () => {
+    const envelope = parseRpcEnvelope({
+      schema_version: 1,
+      request_key: "k",
+      document: { id: "doc-1" },
+    });
+    expect(envelope.document?.readable_id).toBeUndefined();
+    expect(envelope.effects).toBeUndefined();
+  });
+
+  it("非对象 document 被忽略", () => {
+    const envelope = parseRpcEnvelope({
+      schema_version: 1,
+      request_key: "k",
+      document: "oops",
+    });
+    expect(envelope.document).toBeUndefined();
   });
 });

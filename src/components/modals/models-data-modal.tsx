@@ -40,7 +40,7 @@ export const ModelsDataModal = ({
           {
             title: translate("modals.models.columns.repair_count"),
             dataIndex: "repair_count",
-            sorter: (a, b) => a.repair_count - b.repair_count,
+            sorter: (a, b) => (a.repair_count ?? 0) - (b.repair_count ?? 0),
             defaultSortOrder: "descend",
             render: (val) => <Tag color="blue">{val}</Tag>,
           },

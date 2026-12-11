@@ -3,6 +3,7 @@ import { useShow, useTranslate } from "@refinedev/core";
 import { Card, Descriptions, Space, Table, Tag, Typography } from "antd";
 import { MobileOutlined, ToolOutlined } from "@ant-design/icons";
 import { formatCurrency, getRepairStatusTag } from "../../lib/utils";
+import type { IRepairOrder } from "../../interface";
 
 const { Text } = Typography;
 
@@ -72,7 +73,7 @@ export const CustomerShow = () => {
 
           <Table.Column
             title={translate("customers.info.device")}
-            render={(_, item: any) => (
+            render={(_, item: IRepairOrder) => (
               <Space>
                 <MobileOutlined />
                 {/* 注意：这里的数据结构是 item.models.name */}
@@ -119,7 +120,7 @@ export const CustomerShow = () => {
 
           <Table.Column
             title={translate("table.actions")}
-            render={(_, item: any) => (
+            render={(_, item: IRepairOrder) => (
               // 跳转到 RepairOrderShow
               <ShowButton
                 hideText

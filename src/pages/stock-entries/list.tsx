@@ -83,7 +83,7 @@ export const StockEntriesList = () => {
 
         <Table.Column
           title={translate("stock_entries.fields.operator")}
-          render={(_, record: any) => (
+          render={(_, record: IStockEntry) => (
             <Space>
               <UserOutlined />
               <Space direction="vertical">
@@ -103,7 +103,7 @@ export const StockEntriesList = () => {
 
         <Table.Column
           title={translate("table.actions")}
-          render={(_, record: any) => (
+          render={(_, record: IStockEntry) => (
             // ⚠️ 严禁删除，只提供查看功能
             <ShowButton hideText size="small" recordItemId={record.id} />
           )}

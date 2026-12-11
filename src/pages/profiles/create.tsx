@@ -1,18 +1,29 @@
 import { Create, useForm } from "@refinedev/antd";
 import { Button, Form, Input, Select, Space } from "antd";
 import { useNavigation, useNotification, useTranslate } from "@refinedev/core";
+import type { HttpError } from "@refinedev/core";
 import { IProfile, UserRole } from "../../interface";
 import { PROFILE_OPTIONS } from "../../constants";
 import { usePasswordGenerator } from "../../hooks/usePasswordGenerator";
-import { useMemo } from "react";
 import { supabaseClient } from "../../providers/supabase-client";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
+/** 建号表单值：密码只用于调用外部 create-user，不入 profiles 表。 */
+interface ProfileCreateValues {
+  email: string;
+  password: string;
+  role: UserRole;
+  full_name?: string;
+}
+
 export const ProfileCreate = () => {
   const { list } = useNavigation();
   const translate = useTranslate();
   const { open } = useNotification();
   const { generatePassword } = usePasswordGenerator(12);
   const { formProps, saveButtonProps, form, mutation } = useForm<
-    IProfile & { password: string }
+    IProfile,
+    HttpError,
+    ProfileCreateValues
   >({
     warnWhenUnsavedChanges: false,
   });
@@ -25,16 +36,9 @@ export const ProfileCreate = () => {
     }
   };
 
-  const options = useMemo(
-    () =>
-      PROFILE_OPTIONS?.map((o) => ({
-        ...o,
-        label: translate(o.label as string),
-      })),
-    [PROFILE_OPTIONS, translate],
-  );
+  const options = useTranslatedOptions(PROFILE_OPTIONS ?? [], translate);
 
-  const handleOnFinish = async (values: any) => {
+  const handleOnFinish = async (values: ProfileCreateValues) => {
     const formData = {
       email: values.email,
       password: values.password,

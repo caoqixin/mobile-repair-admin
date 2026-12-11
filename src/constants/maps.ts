@@ -39,6 +39,7 @@ export const STOCK_ENTRIES_TYPE: Record<
   return: { color: "orange", label: "stock_entries.options.return" },
   adjust: { color: "green", label: "stock_entries.options.adjust" },
   repair: { color: "skyblue", label: "stock_entries.options.repair" },
+  sale: { color: "cyan", label: "stock_entries.options.sale" },
 };
 
 export const PAYMENT_MAP: Record<

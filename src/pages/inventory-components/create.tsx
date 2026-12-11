@@ -5,7 +5,7 @@ import {
   useTranslate,
 } from "@refinedev/core";
 import { Col, Form, Input, InputNumber, Row, Select } from "antd";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { IInventoryComponent } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
 import { useAuthStore } from "../../stores/authStore";
@@ -13,7 +13,12 @@ import { QUALITY_OPTIONS } from "../../constants";
 import { isRpcEnabled } from "../../services/flags";
 import { componentSave } from "../../services/business";
 import { toServiceError } from "../../services/errors";
-import { buildComponentHeader, normalizeModelIds } from "../../lib/component";
+import {
+  buildComponentHeader,
+  normalizeModelIds,
+  type ComponentFormValues,
+} from "../../lib/component";
+import { useTranslatedGroupedOptions } from "../../hooks/useTranslatedOptions";
 
 export const InventoryComponentsCreate = () => {
   // 改价仅管理员（服务端 app_guard_price_change 同样校验）
@@ -28,7 +33,7 @@ export const InventoryComponentsCreate = () => {
     useForm<IInventoryComponent>({
       resource: "inventory_components",
       onMutationSuccess: (data) => {
-        const componentCompatibilityForm = selectedModels.map((model: any) => ({
+        const componentCompatibilityForm = selectedModels.map((model) => ({
           component_id: data.data.id,
           model_id: model,
         }));
@@ -47,17 +52,7 @@ export const InventoryComponentsCreate = () => {
     },
   });
 
-  const options = useMemo(
-    () =>
-      QUALITY_OPTIONS.map((o) => ({
-        label: translate(o.label),
-        options: o.options.map((op) => ({
-          ...op,
-          label: translate(op.label),
-        })),
-      })),
-    [QUALITY_OPTIONS, translate],
-  );
+  const options = useTranslatedGroupedOptions(QUALITY_OPTIONS, translate);
 
   const {
     categorySelectProps,
@@ -68,7 +63,7 @@ export const InventoryComponentsCreate = () => {
     isModelLoading,
   } = useInventoryOptions();
 
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: ComponentFormValues) => {
     const header = buildComponentHeader(values);
     const modelIds = normalizeModelIds(values.model_id ?? selectedModels);
 
@@ -94,9 +89,15 @@ export const InventoryComponentsCreate = () => {
     onFinish({ ...header });
   };
 
+  // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
+  const saveProps = {
+    ...saveButtonProps,
+    "data-testid": "component-create-save",
+  };
+
   return (
     <Create
-      saveButtonProps={{ ...saveButtonProps, "data-testid": "component-create-save" } as never}
+      saveButtonProps={saveProps}
       title={translate("inventory_components.titles.create")}
     >
       <Form {...formProps} onFinish={handleFinish} layout="vertical">
@@ -195,8 +196,8 @@ export const InventoryComponentsCreate = () => {
                 filterOption={true}
                 optionFilterProp="label"
                 onChange={(val) => {
-                  // 1. 将 onChange 传出的最新值转换为数组
-                  const newBrandIds = (val || []) as unknown as number[];
+                  // 1. onChange 的值归一为 number[]（兼容 labelInValue 形态）
+                  const newBrandIds = normalizeModelIds(val);
 
                   // 2. 更新品牌状态
                   handleBrandChange(newBrandIds);
@@ -236,7 +237,7 @@ export const InventoryComponentsCreate = () => {
                 filterOption={true}
                 optionFilterProp="label"
                 onChange={(val) => {
-                  setSelectedModels(val as unknown as number[]);
+                  setSelectedModels(normalizeModelIds(val));
                 }}
               />
             </Form.Item>

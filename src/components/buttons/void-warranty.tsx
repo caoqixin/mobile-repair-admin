@@ -3,13 +3,13 @@ import { Button, Form, Input, Modal } from "antd";
 import { StopOutlined } from "@ant-design/icons";
 import {
   useCan,
-  useInvalidate,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
 import { warrantyVoid } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { effectiveWarrantyStatus } from "../../lib/warranty";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 
 type Props = {
   record: {
@@ -27,7 +27,7 @@ type Props = {
 export const VoidWarrantyButton = ({ record }: Props) => {
   const translate = useTranslate();
   const { open } = useNotification();
-  const invalidate = useInvalidate();
+  const { afterWarrantyVoid } = useTxInvalidation();
   const { data: canVoid } = useCan({
     resource: "warranties",
     action: "void",
@@ -36,6 +36,11 @@ export const VoidWarrantyButton = ({ record }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form] = Form.useForm<{ reason: string }>();
+  // AntD button 类型不含 data-testid；用变量绕过多余属性检查（无需 any/断言）
+  const voidConfirmProps = {
+    danger: true,
+    "data-testid": "warranty-void-confirm",
+  };
 
   if (!canVoid?.can) return null;
 
@@ -56,11 +61,7 @@ export const VoidWarrantyButton = ({ record }: Props) => {
       });
       setIsOpen(false);
       form.resetFields();
-      await invalidate({
-        resource: "warranties",
-        invalidates: ["list", "detail"],
-        id: record.id as string,
-      });
+      await afterWarrantyVoid(String(record.id));
     } catch (error) {
       open?.({
         type: "error",
@@ -90,7 +91,7 @@ export const VoidWarrantyButton = ({ record }: Props) => {
         okText={translate("warranty.void.button")}
         cancelText={translate("buttons.cancel")}
         confirmLoading={isSubmitting}
-        okButtonProps={{ danger: true, "data-testid": "warranty-void-confirm" } as never}
+        okButtonProps={voidConfirmProps}
         onOk={handleSubmit}
         onCancel={() => {
           setIsOpen(false);

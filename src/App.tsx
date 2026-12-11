@@ -299,8 +299,16 @@ const MfaVerifyPage = React.lazy(() =>
 function App() {
   const { t, i18n } = useTranslation();
 
+  // i18next 的 `t` 重载类型过窄；只在这一次调用处放宽参数类型，
+  // 不在业务代码里引入 any。
+  const translateRaw = t as unknown as (
+    key: string,
+    options?: Record<string, unknown>,
+  ) => unknown;
+
   const i18nProvider: I18nProvider = {
-    translate: (key: string, options?: any) => t(key, options) as string,
+    translate: (key: string, options?: Record<string, unknown>) =>
+      String(translateRaw(key, options)),
     changeLocale: (lang: string) => i18n.changeLanguage(lang),
     getLocale: () => i18n.language,
   };

@@ -15,7 +15,6 @@
         "requiredPassword": "La password è obbligatoria"
       },
       "buttons": {
-        "submit": "Accedi",
         "forgotPassword": "Password dimenticata?",
         "noAccount": "Non hai ancora un account?",
         "rememberMe": "Ricordami"
@@ -35,18 +34,7 @@
       }
     },
     "register": {
-      "title": "Registra account",
-      "fields": {
-        "email": "Email",
-        "password": "Password"
-      },
-      "errors": {
-        "validEmail": "Inserisci un indirizzo email valido",
-        "requiredEmail": "L'email è obbligatoria",
-        "requiredPassword": "La password è obbligatoria"
-      },
       "buttons": {
-        "submit": "Registrati",
         "haveAccount": "Hai già un account?"
       }
     },
@@ -66,8 +54,8 @@
       }
     },
     "error": {
-      "info": "Potresti aver dimenticato di aggiungere il componente {{action}} alla risorsa {{resource}}.",
       "404": "Spiacenti, la pagina che stai visitando non esiste.",
+      "info": "Potresti aver dimenticato di aggiungere il componente {{action}} alla risorsa {{resource}}.",
       "resource404": "Assicurati di aver creato la risorsa {{resource}}.",
       "backHome": "Torna alla Home"
     },
@@ -76,7 +64,6 @@
       "description": "Non hai i permessi per accedere a questa pagina",
       "backHome": "Torna alla Home"
     },
-
     "myProfile": {
       "title": "Profilo Personale",
       "menu": {
@@ -282,8 +269,7 @@
       "buttons": {
         "last_year": "Dati anni passati"
       }
-    }
-  ,
+    },
     "status": {
       "pending": "Da diagnosticare/preventivo",
       "approved": "Approvato",
@@ -302,7 +288,9 @@
       "inventory_value": "Valore magazzino",
       "year_expense": "Uscite (anno)",
       "unknown_cost": "{{parts}} righe riparazione e {{sales}} righe retail senza costo storico: margine non calcolabile"
-    }
+    },
+    "load_error": "Impossibile caricare i dati del report. Riprova più tardi (i valori mostrati non sono reali).",
+    "fault_breakdown_invalid": "Alcuni dettagli per modello non sono leggibili: mostrati solo i totali."
   },
   "table": {
     "actions": "Azioni"
@@ -411,7 +399,6 @@
   },
   "brands": {
     "fields": {
-      "id": "ID",
       "name": "Marca"
     },
     "titles": {
@@ -468,7 +455,6 @@
   },
   "inventory_components": {
     "fields": {
-      "id": "ID",
       "sku": "SKU",
       "name": "Nome Ricambio",
       "category": "Categoria",
@@ -518,8 +504,7 @@
     },
     "text": {
       "sold_out": "Scorta limitata"
-    }
-  ,
+    },
     "compat": {
       "title": "Modelli compatibili",
       "empty": "Nessun modello",
@@ -644,13 +629,7 @@
     "labels": {
       "name": "Nome Ricambio",
       "itemName": "Nome Prodotto",
-      "quantity": "Qtà",
-      "unit_price": "Prezzo Unitario (€)",
-      "type": {
-        "title": "Tipo",
-        "component": "Ricambio",
-        "item": "Prodotto"
-      }
+      "quantity": "Qtà"
     },
     "message": {
       "created": "Ordine salvato",
@@ -745,15 +724,12 @@
         "component": "Scegli ricambio",
         "price": "Prezzo",
         "quantity": "Qtà",
-        "add": "Aggiungi Ricambio"
-      ,
-          "depositMin": "L'acconto non puo essere negativo",
-          "depositMax": "Acconto superiore al prezzo totale"
-        },
+        "add": "Aggiungi Ricambio",
+        "depositMin": "L'acconto non puo essere negativo",
+        "depositMax": "Acconto superiore al prezzo totale"
+      },
       "check": {
-        "unkownComponent": "Ricambio sconosciuto",
         "no": "Nessuno",
-        "unkownModel": "Modello sconosciuto",
         "title": "Verifica Dati Riparazione",
         "customerName": "Nome Cliente",
         "phone": "Telefono",
@@ -836,8 +812,7 @@
       "created": "Riparazione salvata",
       "model": "Modello creato",
       "fault": "Guasto creato"
-    }
-  ,
+    },
     "cancel": {
       "button": "Annulla ordine",
       "title": "Annullare questo ordine di riparazione?",
@@ -882,7 +857,8 @@
         "empty": "Carrello vuoto",
         "user": "Venditore non identificato",
         "success": "Vendita completata!",
-        "error": "Errore nella creazione ordine"
+        "error": "Errore nella creazione ordine",
+        "loadFailed": "Impossibile caricare l'elenco prodotti. Riprova dopo aver verificato rete e permessi."
       }
     },
     "show": {
@@ -906,7 +882,8 @@
       "adjust": "Rettifica Inventario",
       "return": "Reso Cliente",
       "purchase": "Carico Acquisto",
-      "repair": "Ordine Riparazione"
+      "repair": "Ordine Riparazione",
+      "sale": "Scarico vendita"
     },
     "message": {
       "success": "Carico registrato con successo!"
@@ -956,11 +933,7 @@
       "description": "Descrizione",
       "created_at": "Data"
     },
-    "form": {
-      "create": {
-        "title": "Aggiungi Fornitore"
-      }
-    }
+    "form": {}
   },
   "transactions": {
     "titles": {
@@ -978,16 +951,6 @@
       "repair": "Riparazione",
       "sale": "Vendita",
       "associate": "Ordine Coll."
-    },
-    "options": {
-      "income": "Entrata",
-      "expense": "Uscita",
-      "rent": "Affitto",
-      "salary": "Stipendio",
-      "utilities": "Bollette (Luce/Acqua/Web)",
-      "purchase": "Acquisto Merce",
-      "refund": "Rimborso",
-      "other": "Altro"
     },
     "chart": {
       "empty": "Nessun dato",
@@ -1008,8 +971,7 @@
     "placeholder": {
       "category": "Scegli o inserisci...",
       "description": "Dettagli (es: Bolletta Luce Gennaio)"
-    }
-  ,
+    },
     "categories": {
       "repair_service": "Riparazioni",
       "retail_sales": "Vendite Retail",
@@ -1114,17 +1076,17 @@
     }
   },
   "errors": {
-      "version_conflict": "Dati modificati da un altro utente, ricaricare",
-      "invalid_state": "Stato non valido per questa operazione",
-      "insufficient_stock": "Scorte insufficienti",
-      "invalid_input": "Dati non validi",
-      "forbidden": "Permesso negato",
-      "not_found": "Record non trovato",
-      "request_in_progress": "Richiesta in corso, attendere",
-      "immutable": "Record registrato: usare lo storno",
-      "request_conflict": "Chiave richiesta riutilizzata con contenuti diversi",
-      "upgrade_required": "Sistema in aggiornamento, riprovare più tardi",
-      "network": "Errore di rete, riprovare",
-      "unknown": "Operazione fallita, contattare l'amministratore"
+    "version_conflict": "Dati modificati da un altro utente, ricaricare",
+    "invalid_state": "Stato non valido per questa operazione",
+    "insufficient_stock": "Scorte insufficienti",
+    "invalid_input": "Dati non validi",
+    "forbidden": "Permesso negato",
+    "not_found": "Record non trovato",
+    "request_in_progress": "Richiesta in corso, attendere",
+    "immutable": "Record registrato: usare lo storno",
+    "request_conflict": "Chiave richiesta riutilizzata con contenuti diversi",
+    "upgrade_required": "Sistema in aggiornamento, riprovare più tardi",
+    "network": "Errore di rete, riprovare",
+    "unknown": "Operazione fallita, contattare l'amministratore"
   }
 }

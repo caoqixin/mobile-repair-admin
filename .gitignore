@@ -40,3 +40,6 @@ _.ntvs_
 _.njsproj
 _.sln
 \*.sw?
+
+# 构建产物（bundle 分析报告）
+bundle-stats.html

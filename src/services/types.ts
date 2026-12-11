@@ -1,7 +1,7 @@
 import type { PaymentMethod } from "../interface";
 
 /** 所有 RPC 的统一返回包装（新增字段只做加法） */
-export interface RpcEnvelope {
+export type RpcEnvelope = {
   schema_version: number;
   request_key: string;
   document?: {
@@ -13,28 +13,28 @@ export interface RpcEnvelope {
     warranty_id?: string;
   };
   effects?: Record<string, unknown>;
-}
+};
 
-export interface CheckoutLineInput {
+export type CheckoutLineInput = {
   item_id: string;
   quantity: number;
-}
+};
 
-export interface SalesCheckoutInput {
+export type SalesCheckoutInput = {
   paymentMethod: PaymentMethod;
   lines: CheckoutLineInput[];
-}
+};
 
-export interface RepairPartInput {
+export type RepairPartInput = {
   component_id: string;
   quantity: number;
   unit_price: number;
-}
+};
 
-export interface RepairHeaderInput {
-  customer_id?: string;
-  model_id?: number;
-  technician_id?: string;
+export type RepairHeaderInput = {
+  customer_id?: string | null;
+  model_id?: number | null;
+  technician_id?: string | null;
   imei_sn?: string | null;
   problem_description?: string;
   additional_notes?: string | null;
@@ -43,26 +43,33 @@ export interface RepairHeaderInput {
   payment_method?: PaymentMethod;
   warranty_duration_days?: number;
   status?: string;
-}
+};
 
-export interface PurchaseLineInput {
+/** 采购单头（草稿保存 / 下单）：只允许这些列，避免前端传库存等无关字段。 */
+export type PurchaseHeaderInput = {
+  supplier_id?: string | null;
+  status?: string | null;
+  expected_arrival_date?: string | null;
+};
+
+export type PurchaseLineInput = {
   component_id?: string | null;
   item_id?: string | null;
   product_name?: string | null;
   quantity: number;
   unit_cost: number;
-}
+};
 
-export interface StockAdjustLineInput {
+export type StockAdjustLineInput = {
   component_id?: string | null;
   item_id?: string | null;
   direction: "in" | "out";
   quantity: number;
   unit_cost?: number;
   reason: string;
-}
+};
 
-export interface ComponentHeaderInput {
+export type ComponentHeaderInput = {
   sku: string;
   name: string;
   category_id: number | null;
@@ -71,4 +78,4 @@ export interface ComponentHeaderInput {
   cost_price: number;
   suggested_repair_price: number;
   partner_repair_price: number | null;
-}
+};

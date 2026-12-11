@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Create,
   useStepsForm,
@@ -47,12 +47,14 @@ import {
   buildRepairOrderCreatePayload,
   buildRepairOrderPartsPayload,
   normalizePartsInput,
+  partsSubtotal,
   type RepairOrderFormValues,
   type RepairOrderPartInput,
 } from "../../lib/repair-order";
 import { isRpcEnabled } from "../../services/flags";
 import { repairCreate } from "../../services/business";
 import { toServiceError } from "../../services/errors";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 export const RepairOrderCreate = () => {
   const translate = useTranslate();
@@ -87,7 +89,7 @@ export const RepairOrderCreate = () => {
     resource: "repair_orders",
     redirect: "list",
     submit: async (values) => {
-      const formValues = values as unknown as RepairOrderFormValues;
+      const formValues = values as RepairOrderFormValues;
       // 载荷集中构造，避免漏字段（A13: additional_notes）。
       const finalData = buildRepairOrderCreatePayload(
         formValues,
@@ -99,7 +101,7 @@ export const RepairOrderCreate = () => {
       if (isRpcEnabled("repair")) {
         try {
           await repairCreate({
-            header: finalData as never,
+            header: finalData,
             parts: partsRef.current.map((part) => ({
               component_id: part.component_id as string,
               quantity: part.quantity as number,
@@ -145,19 +147,17 @@ export const RepairOrderCreate = () => {
   const formInstance = formProps.form;
 
   // 🔥 监听配件列表的变化
-  const parts = Form.useWatch("parts", formInstance);
+  const parts = Form.useWatch("parts", formInstance) as
+    | RepairOrderPartInput[]
+    | undefined;
 
   // 🔥 自动计算逻辑：当配件变化时，更新 total_price
   useEffect(() => {
     if (isRpcEnabled("repair")) return; // 走 RPC 时保留人工确认的总价
     if (!parts) return;
 
-    // 计算配件总额
-    const partsSum = parts.reduce((sum: number, part: any) => {
-      const price = Number(part?.unit_price) || 0;
-      const qty = Number(part?.quantity) || 1;
-      return sum + price * qty;
-    }, 0);
+    // 计算配件总额（纯函数，见 lib/repair-order.ts）
+    const partsSum = partsSubtotal(parts);
 
     // 策略：我们将 Total Price 设置为 配件总额
     // 注意：这意味着如果用户手动加了人工费，再添加新配件，人工费会被重置。
@@ -300,13 +300,9 @@ export const RepairOrderCreate = () => {
     },
   });
 
-  const status_options = useMemo(
-    () =>
-      CREATE_REPAIR_STATUS_OPTIONS.map((status) => ({
-        ...status,
-        label: translate(status.label),
-      })),
-    [CREATE_REPAIR_STATUS_OPTIONS, translate],
+  const status_options = useTranslatedOptions(
+    CREATE_REPAIR_STATUS_OPTIONS,
+    translate,
   );
 
   const CustomerForm = () => {
@@ -654,7 +650,7 @@ export const RepairOrderCreate = () => {
     // 处理故障显示
     const faultLabels = (values.problem_description || [])
       .map(
-        (problem: any) =>
+        (problem: { value?: number | string }) =>
           faultSelectProps.options?.find((o) => o.value === problem.value)
             ?.label,
       )
@@ -714,7 +710,7 @@ export const RepairOrderCreate = () => {
               translate("repair_orders.form.check.no")
             ) : (
               <ul style={{ paddingLeft: 20, margin: 0 }}>
-                {values.parts.map((p: any, idx: number) => {
+                {values.parts.map((p: RepairOrderPartInput, idx: number) => {
                   if (!p?.component_id) {
                     return translate("repair_orders.form.check.no");
                   }

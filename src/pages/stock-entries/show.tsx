@@ -16,6 +16,7 @@ import {
   FileTextOutlined,
 } from "@ant-design/icons";
 import { formatCurrency } from "../../lib/utils";
+import type { IStockEntryItem } from "../../interface";
 
 const { Text } = Typography;
 
@@ -78,7 +79,7 @@ export const StockEntriesShow = () => {
         >
           <Table.Column
             title={translate("stock_entries.fields.type")}
-            render={(_, item: any) =>
+            render={(_, item: IStockEntryItem) =>
               item.component_id ? (
                 <Tag icon={<ToolOutlined />}>
                   {translate("stock_entries.detail.buttons.tool")}
@@ -92,13 +93,13 @@ export const StockEntriesShow = () => {
           />
           <Table.Column
             title="SKU"
-            render={(_, item: any) =>
+            render={(_, item: IStockEntryItem) =>
               item.inventory_components?.sku || item.inventory_items?.sku || "-"
             }
           />
           <Table.Column
             title={translate("stock_entries.detail.fields.name")}
-            render={(_, item: any) => (
+            render={(_, item: IStockEntryItem) => (
               <b>
                 {item.inventory_components?.name ||
                   item.inventory_items?.name ||

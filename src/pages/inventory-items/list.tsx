@@ -177,7 +177,7 @@ export const InventoryItemsList = () => {
         <Table.Column
           title={translate("table.actions")}
           dataIndex="actions"
-          render={(_, record: any) => (
+          render={(_, record: IInventoryItem) => (
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />

@@ -19,6 +19,7 @@
 | — | 配置隔离 | 已加固并验证 | `.env*` 不入库/不入镜像；集成测试强制本机 |
 | 3.0 | 核心业务事务架构设计 | 完成 | `docs/design/` 三份文档 |
 | 3.1–3.4 | P0 事务基座 → P1 零售 → P2 维修 → P3 采购/库存 → P4 收口 | **已实现并在本地 Supabase / 纯 PostgreSQL 验证**；未推送、未上生产 | 9 个新迁移、12 个 api_* RPC、`src/services/*`、页面开关、pgTAP/集成/Playwright/Harness 测试 |
+| 5.0–5.7 | 代码质量与架构优化（A19/A22/A23） | **已实现并在本地完整回归验证**；未推送、未上生产、无新增迁移 | 生成数据库类型、类型分层、Service 类型与返回校验、逻辑下沉 `lib/`、采购弹窗复用、统一缓存失效、依赖清理；lint 0/0，单元 124，Playwright 23/23 |
 
 ## 验证环境（全部为隔离环境）
 
@@ -476,3 +477,78 @@ net start winnat
 - `supabase db reset`、`supabase test db`、容器（Docker 构建）验收：需要用户授予 Docker/root 权限。
 - A01（外部 `create-user`）、账号停用语义、MFA 服务端强制、收费返修/退款/保修期重算/IVA：未确认，未实施。
 - 生产迁移、Cloudflare 开关切换、CI 首次运行、线上取证：未执行。
+
+## 第五阶段 · 代码质量与架构优化（5.0–5.7）
+
+基线 `3566eb0`。行为保持型重构：不改技术栈、业务规则、事务语义、权限，**无新增迁移**，
+未连接/修改生产环境，未推送 GitHub。计划、复核数据与逐项实施记录见
+[第五阶段计划与复核](design/PHASE5_PLAN.md)。
+
+### 交付摘要
+
+| 子阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| 5.0 | 复核目录/依赖/类型/重复实现，登记 15 项问题并定优先级 | 完成 |
+| 5.1 | 生成数据库类型 + 实体/表单/载荷/展示四层分离；取消手写漂移类型 | 完成 |
+| 5.2 | RPC 参数与返回类型化 + 运行时返回校验；统一 uuid 空值边界 | 完成 |
+| 5.3 | 购物车/采购/库存/仪表盘/故障统计逻辑下沉 `lib/`，修 updater 副作用 | 完成 |
+| 5.4 | 采购“快速建档”弹窗与翻译选项复用小；颜色模式 context 拆分 | 完成 |
+| 5.5 | 统一缓存失效（`useTxInvalidation`）；Dashboard/收银/故障统计区分错误与空数据 | 完成 |
+| 5.6 | 删除未接入注册页、2 个无用依赖（含 292 个传递依赖）、`bundle-stats.html`、死语言键 | 完成 |
+| 5.7 | 完整本地回归（check/build/db reset/pgTAP/集成/纯 PG/E2E/容器） | 完成 |
+
+### 新增/调整的主要文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/types/database.generated.ts` | `supabase gen types` 生成（禁止手改） |
+| `src/types/db.ts` | `Row/Insert/Update/ViewRow/Enum/RpcArgs` 别名 |
+| `src/interface/index.d.ts` | 重写：枚举/实体/视图全部由生成类型派生 |
+| `src/services/{client,business,types}.ts` | RPC 参数类型、`parseRpcEnvelope`、`nullableUuid`、`PurchaseHeaderInput` |
+| `src/lib/{dashboard,stats,sales-cart,purchase-order,stock-entry}.ts` | 纯函数业务逻辑（有单测） |
+| `src/hooks/{useTranslatedOptions,useTxInvalidation}.ts` | 选项翻译、事务后缓存失效 |
+| `src/components/purchase-orders/{quick-component-modal,quick-item-modal}.tsx` | 采购页快速建档（替代两处重复实现） |
+| `scripts/gen-db-types.sh` + `npm run db:types` | 可重复生成数据库类型（只允许本机连接串） |
+| `vite.config.ts` | 去掉 `vendor-editor` 分块；`npm run build:analyze` 按需生成报告 |
+
+### 关键修复（由 E2E 回归发现，非纯重构）
+
+1. **RPC `p_id` 传空字符串导致 400**：类型收紧时曾用 `input.id ?? ""`，Postgres 无法把 `""` 解析成 uuid。
+   改为 `nullableUuid()`（新建语义传 `NULL`），配件档案与采购保存恢复可用。
+2. **快速建档弹窗与主表单字段 id 冲突**：弹窗常驻挂载会让 `supplier_id`/`brand_id`/`model_id` 重复，
+   表单 label 关联与选择器都命中错误元素。改为关闭时不渲染（与重构前一致）。
+3. **`Form.useWatch` 派生合计会破坏后续客户端跳转**：采购/库存保存后的 `list()`/`go()` 静默失效。
+   合计回退为 `onValuesChange` + `useState`（计算仍在 `lib`），并在代码注释中标注原因。
+
+### 验证结果（本机隔离环境，WSL + Docker + 本地 Supabase）
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 通过 |
+| `npm run lint` | **0 错误 / 0 警告**（基线 0/106） |
+| 显式 `any` / `as never` | 94 / 11 → **0 / 0** |
+| 单元测试 | **13 文件 / 124 用例**（基线 9 / 82） |
+| `npm run build` | 通过（产物中不再有 `vendor-editor`） |
+| `supabase db reset` | 通过（15 个迁移） |
+| `supabase test db` | 通过（13 文件 / **184 断言**） |
+| 集成测试 | 通过（4 文件 / **14 用例**） |
+| 纯 PostgreSQL runner | **109 PASS / 0 FAIL** |
+| Playwright E2E | **23/23 通过** |
+| `npm run container:verify` | 通过（首页/2 深链/静态资源/无 `.env`） |
+| `npm run db:types` 重复生成 | 内容一致（同一库两次生成） |
+
+### 环境说明（本次）
+
+- 本机 Supabase 运行在 553xx 端口（Windows Hyper-V 保留了 54321–54323）。为执行
+  `supabase db reset` / `supabase test db`，临时把 `supabase/config.jsonc` 的本地端口 +1000，
+  完成后已 `git checkout` 恢复，文件无改动。
+- 纯 PG runner 通过 Supabase 的 PostgreSQL 容器执行（`PGHOST=127.0.0.1 PGPORT=55322 PGUSER=postgres`），
+  使用独立库名 `mr_p5`，不影响 `postgres` 库；WSL 用户无 passwordless sudo，原生 PG16 无法以 `postgres` 角色连接。
+- Playwright 使用 `E2E_PORT=5188`（5173 被占用）。
+
+### 仍未完成（与第四阶段一致，未变）
+
+- A01（外部 `create-user` 行为）、Supabase 注册开关人工确认、账号停用语义、服务端 MFA 强制、
+  收费返修/退款/保修期重算/IVA：未确认，未实施。
+- 生产迁移、Cloudflare 开关切换、CI 首次运行、线上取证：未执行。
+- Realtime：本地 `supabase_realtime` 发布为空，生产是否启用待核；本阶段未删除 `liveProvider`。

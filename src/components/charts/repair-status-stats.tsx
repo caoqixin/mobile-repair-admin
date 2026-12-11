@@ -1,3 +1,4 @@
+import type React from "react";
 import { Pie, PieChart, ResponsiveContainer, Sector, Tooltip } from "recharts";
 import { IRepairStatusStats } from "../../interface";
 
@@ -5,20 +6,19 @@ interface RepairStatusStatsProps {
   chartData: IRepairStatusStats[];
 }
 
-const CustomPieShape = (props: any) => {
-  // 从 props 中解构出原始数据 payload，里面包含我们在 pieChartData 里定义的 color
-  const { payload, ...rest } = props;
-
-  return (
-    <Sector
-      {...rest}
-      fill={payload.color} // 使用数据项中的颜色
-      // 可以在这里添加 hover 效果或其他 SVG 属性
-      stroke="#fff"
-      strokeWidth={2}
-    />
-  );
+type PieShapeProps = React.ComponentProps<typeof Sector> & {
+  /** recharts 会把原始数据挂在 payload 上（含我们在 chartData 里定义的 color） */
+  payload?: IRepairStatusStats;
 };
+
+const CustomPieShape = ({ payload, ...rest }: PieShapeProps) => (
+  <Sector
+    {...rest}
+    fill={payload?.color ?? "#8884d8"}
+    stroke="#fff"
+    strokeWidth={2}
+  />
+);
 
 export const RepairStatusStats = ({ chartData }: RepairStatusStatsProps) => {
   return (

@@ -30,6 +30,13 @@ import {
 import { IInventoryComponent } from "../../interface";
 import { STOCK_ENTRY_OPTIONS } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
+import {
+  stockEntryTotalCost,
+  toStockAdjustEntries,
+  toStockEntryItemRows,
+  type StockEntryFormValues,
+} from "../../lib/stock-entry";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { isRpcEnabled } from "../../services/flags";
 import { stockAdjust } from "../../services/business";
 import { toServiceError } from "../../services/errors";
@@ -39,8 +46,8 @@ export const StockEntriesCreate = () => {
   const { open } = useNotification();
   const { data: user } = useGetIdentity();
   const { list } = useNavigation();
-  const [totalCost, setTotalCost] = useState(0);
-  const itemsRef = useRef([]);
+  const itemsRef = useRef<Array<Record<string, unknown>>>([]);
+  const { afterStockAdjust } = useTxInvalidation();
 
   // 用于批量创建子项
   const { mutate: createItems } = useCreateMany();
@@ -70,7 +77,7 @@ export const StockEntriesCreate = () => {
       const entryId = data.data.id;
 
       // 2. 准备子表数据 (stock_entry_items)
-      const finalData = itemsRef.current.map((item: any) => ({
+      const finalData = itemsRef.current.map((item) => ({
         ...item,
         entry_id: entryId,
       }));
@@ -94,25 +101,19 @@ export const StockEntriesCreate = () => {
   });
 
   // 自定义提交：处理数据结构
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: StockEntryFormValues) => {
     if (isRpcEnabled("stock")) {
-      const entries = ((values.items || []) as Array<{
-        type?: string;
-        product_id?: { value?: string };
-        quantity?: number;
-        cost_price?: number;
-      }>).map((item) => ({
-        component_id:
-          item.type === "component" ? item.product_id?.value : null,
-        item_id: item.type === "item" ? item.product_id?.value : null,
-        direction: values.direction === "out" ? "out" : "in",
-        quantity: Number(item.quantity),
-        unit_cost: Number(item.cost_price) || 0,
-        reason: values.reason,
-      }));
+      const entries = toStockAdjustEntries(values);
       try {
-        await stockAdjust({ entries: entries as never, reason: values.reason });
-        open?.({ type: "success", message: translate("stock_entries.message.success") });
+        await stockAdjust({
+          entries,
+          reason: values.reason?.trim() ?? "",
+        });
+        await afterStockAdjust();
+        open?.({
+          type: "success",
+          message: translate("stock_entries.message.success"),
+        });
         list("stock_entries");
       } catch (error) {
         open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
@@ -127,24 +128,21 @@ export const StockEntriesCreate = () => {
       created_by: user?.id,
     };
 
-    itemsRef.current = values.items.map((item: any) => ({
-      // 根据类型判断是 component_id 还是 item_id
-      [item.type === "component" ? "component_id" : "item_id"]:
-        item.product_id.value,
-      quantity: item.quantity,
-      cost_price: item.cost_price || 0,
-    }));
+    itemsRef.current = toStockEntryItemRows(values);
 
     onFinish({ ...entryData });
   };
 
-  // 实时计算总成本
-  const handleValuesChange = (_: any, allValues: any) => {
-    const items = allValues.items || [];
-    const total = items.reduce((sum: number, item: any) => {
-      return sum + (item?.quantity || 0) * (item?.cost_price || 0);
-    }, 0);
-    setTotalCost(total);
+  /**
+   * 实时计算总成本：`onValuesChange` + state（计算逻辑在 lib/stock-entry.ts）。
+   * 不用 `Form.useWatch` 派生：实测会让随后的客户端路由跳转静默失效。
+   */
+  const [totalCost, setTotalCost] = useState(0);
+  const handleValuesChange = (
+    _changed: unknown,
+    allValues: StockEntryFormValues,
+  ) => {
+    setTotalCost(stockEntryTotalCost(allValues.items));
   };
 
   return (

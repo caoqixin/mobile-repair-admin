@@ -3,7 +3,6 @@ import { Button, Form, Input, Modal, Popconfirm } from "antd";
 import { CloseCircleOutlined, RollbackOutlined } from "@ant-design/icons";
 import {
   useCan,
-  useInvalidate,
   useNotification,
   useTranslate,
   useUpdate,
@@ -12,6 +11,7 @@ import { isRpcEnabled } from "../../services/flags";
 import { documentVoid, repairTransition } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { canCancelRepair, canVoidRepair } from "../../lib/repair-status";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 
 type RepairRecord = {
   id?: string | number;
@@ -23,7 +23,7 @@ type RepairRecord = {
 export const CancelRepairButton = ({ record }: { record: RepairRecord }) => {
   const translate = useTranslate();
   const { open } = useNotification();
-  const invalidate = useInvalidate();
+  const { afterRepairWrite } = useTxInvalidation();
   const { mutate, mutation } = useUpdate();
   const [loading, setLoading] = useState(false);
 
@@ -43,11 +43,7 @@ export const CancelRepairButton = ({ record }: { record: RepairRecord }) => {
           type: "success",
           message: translate("repair_orders.cancel.success"),
         });
-        await invalidate({
-          resource: "repair_orders",
-          invalidates: ["list", "detail"],
-          id: record.id as string,
-        });
+        await afterRepairWrite(record.id ? String(record.id) : null);
       } catch (error) {
         open?.({
           type: "error",
@@ -96,7 +92,7 @@ export const CancelRepairButton = ({ record }: { record: RepairRecord }) => {
 export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
   const translate = useTranslate();
   const { open } = useNotification();
-  const invalidate = useInvalidate();
+  const { afterRepairVoid } = useTxInvalidation();
   const { data: canVoid } = useCan({
     resource: "repair_orders",
     action: "void",
@@ -104,6 +100,11 @@ export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<{ reason: string }>();
+  // AntD button 类型不含 data-testid；用变量绕过多余属性检查（无需 any/断言）
+  const voidConfirmProps = {
+    danger: true,
+    "data-testid": "repair-void-confirm",
+  };
 
   if (!canVoid?.can || !canVoidRepair(record.status) || !isRpcEnabled("repair")) {
     return null;
@@ -124,11 +125,7 @@ export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
       });
       setIsOpen(false);
       form.resetFields();
-      await invalidate({
-        resource: "repair_orders",
-        invalidates: ["list", "detail"],
-        id: record.id as string,
-      });
+      await afterRepairVoid(record.id ? String(record.id) : null);
     } catch (error) {
       open?.({
         type: "error",
@@ -155,7 +152,7 @@ export const VoidRepairButton = ({ record }: { record: RepairRecord }) => {
         title={translate("repair_orders.void.title")}
         okText={translate("repair_orders.void.button")}
         cancelText={translate("buttons.cancel")}
-        okButtonProps={{ danger: true, "data-testid": "repair-void-confirm" } as never}
+        okButtonProps={voidConfirmProps}
         confirmLoading={submitting}
         onOk={handleSubmit}
         onCancel={() => {

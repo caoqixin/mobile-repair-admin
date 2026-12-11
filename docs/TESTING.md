@@ -7,6 +7,7 @@
 | 层 | 命令 | 依赖 | 默认执行 |
 | --- | --- | --- | --- |
 | 类型检查 | `npm run typecheck` | 无 | 是（`check` 包含） |
+| 数据库类型生成 | `npm run db:types`（需本地 Supabase） | 本机 Supabase/libpq | 结构变更后手动 |
 | Lint | `npm run lint` | 无 | 是（`check` 包含） |
 | 单元 | `npm test`（`test:watch` 监听） | 无 | 是（`check` 包含） |
 | 生产构建 | `npm run build` | 无 | CI 执行 |
@@ -16,6 +17,9 @@
 | 容器验收 | `npm run container:verify` | Docker | CI 执行 / 手动 |
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
+
+**第五阶段结果**：lint **0 错误 / 0 警告**、单元 **13 文件 / 124 用例**、pgTAP 13 文件 / 184 断言、
+集成 14、纯 PG runner 109、Playwright **23/23**、容器验收通过；数据库类型可重复生成（同库两次生成一致）。
 
 **第四阶段收尾环境**：WSL 已加入 `docker` 组，本地 Supabase（PG 17.12）与 Docker 均可用，因此
 `supabase db reset`（15 迁移）、`supabase test db`（13 文件/184 断言）、集成测试（14）、
@@ -28,6 +32,11 @@ Playwright 全量（23）与容器验收**均已实际执行**。
 - Windows 的 Hyper-V 动态端口保留区间可能覆盖 54321–54323（`netsh int ipv4 show excludedportrange protocol=tcp` 可查）。
   临时办法是把 `supabase/config.jsonc` 的本地端口整体 +1000（完成后恢复）；永久办法是管理员执行 `net stop winnat && net start winnat`。
 - `5173` 可能被系统占用，Playwright 使用 `E2E_PORT=5188`。
+- 第五阶段实测：`supabase db reset` / `test db` 需要配置端口与运行端口一致——临时把
+  `supabase/config.jsonc` 的本地端口 +1000，跑完 `git checkout -- supabase/config.jsonc` 恢复。
+- 纯 PG runner 在 WSL 中若无 passwordless sudo（无法以 `postgres` 角色连原生 PG16），
+  可用 Supabase 的 PostgreSQL 容器跑：
+  `PGHOST=127.0.0.1 PGPORT=<db 端口> PGUSER=postgres PGPASSWORD=postgres DB_BASE=mr_p5 bash supabase/harness/run-plain-postgres.sh`。
 
 ## 第四阶段测试（4.1–4.5）
 
@@ -56,6 +65,11 @@ Playwright 全量（23）与容器验收**均已实际执行**。
 | `env.test.ts` | 客户端必需环境变量、错误信息不回显配置值、URL 形状 |
 | `access-control.test.ts` | CASL 角色矩阵：admin/technician/front_desk/partner/未知角色 |
 | `constants-i18n.test.ts` | 维修状态映射完整、建单选项是全集子集、中/意语言键集合一致、新增展示键存在、工具函数兜底 |
+| `sales-cart.test.ts`（第五阶段新增，8） | 购物车：重复加入只加数量、超库存拒绝、减到 0 移除、合计、结算载荷只含 id/数量、空行归一 |
+| `purchase-order.test.ts`（第五阶段新增，11） | 采购明细：配件/商品外键互斥、空行丢弃、回显 labelInValue、可比较行、日期格式化、RPC 状态机选项 |
+| `stock-entry.test.ts`（第五阶段新增，6） | 手工库存变动：方向映射、目标互斥、原因回退、合计 |
+| `dashboard.test.ts`（第五阶段新增，13） | Dashboard 派生（可空列归一、缺失=0）与报表行解析（数组/字符串 JSON、解析失败标记 `invalid`） |
+| `services.test.ts`（第五阶段扩展，12） | 原有开关/请求键/错误映射 + `parseRpcEnvelope`（合法包、缺字段、可选字段缺失、非对象 document） |
 
 ## pgTAP（`supabase/tests`）
 
@@ -81,6 +95,19 @@ Playwright 全量（23）与容器验收**均已实际执行**。
 - `access-control.test.ts`：匿名、员工、伙伴三种会话的读写边界。
 
 这些断言记录的是**当前已部署规则**。修复 A03/A04/A05/A06 等的原子性时，要同步更新断言，让改动先在本地暴露差异。
+
+### 数据库类型生成（第五阶段）
+
+```sh
+npm run db:start
+npm run db:types        # supabase gen types typescript --local --schema public
+# 端口不是默认值时（例如被 Hyper-V 保留区间占用后 +1000）：
+SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:55322/postgres npm run db:types
+```
+
+- 生成物 `src/types/database.generated.ts` **不要手工修改**，结构变更后重新生成；
+- 脚本只接受本机连接串（`localhost`/`127.0.0.1`/`::1`），会过滤 CLI 写到 stdout 的连接提示；
+- 有 `node` + `prettier` 时自动格式化，否则保留 CLI 原始输出（仍是合法 TS）并给出提示。
 
 ### 准备本地环境
 

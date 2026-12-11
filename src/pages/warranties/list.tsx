@@ -25,6 +25,7 @@ import {
   effectiveWarrantyStatus,
   warrantyProgress,
 } from "../../lib/warranty";
+import type { IWarranty } from "../../interface";
 
 const { Text } = Typography;
 
@@ -54,7 +55,7 @@ export const WarrantyList = () => {
         },
       ],
     },
-    onSearch: (params: any) => {
+    onSearch: (params: { q?: string }) => {
       const { q } = params;
 
       return [
@@ -112,7 +113,7 @@ export const WarrantyList = () => {
 
         <Table.Column
           title={translate("warranty.fields.associate")}
-          render={(_, record: any) => (
+          render={(_, record: IWarranty) => (
             <Tag icon={<ToolOutlined />}>
               {record.repair_orders?.readable_id || "---"}
             </Tag>
@@ -121,7 +122,7 @@ export const WarrantyList = () => {
 
         <Table.Column
           title={translate("warranty.fields.customer")}
-          render={(_, record: any) => (
+          render={(_, record: IWarranty) => (
             <Space>
               <UserOutlined />
               <Space direction="vertical">
@@ -135,13 +136,13 @@ export const WarrantyList = () => {
         <Table.Column
           dataIndex="status"
           title={translate("warranty.fields.status")}
-          render={(_, record: any) => getStatusTag(record)}
+          render={(_, record: IWarranty) => getStatusTag(record)}
         />
 
         <Table.Column
           title={translate("warranty.fields.duration")}
           width={200}
-          render={(_, record: any) => {
+          render={(_, record: IWarranty) => {
             const percent = warrantyProgress(
               record.start_date,
               record.end_date,
@@ -212,7 +213,7 @@ export const WarrantyList = () => {
 
         <Table.Column
           title={translate("table.actions")}
-          render={(_, record: any) => (
+          render={(_, record: IWarranty) => (
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <CreateReturnButton record={record} />

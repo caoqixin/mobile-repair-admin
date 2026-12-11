@@ -3,21 +3,14 @@ import { Form, Input, Radio } from "antd";
 import { useTranslate } from "@refinedev/core";
 import { CATEGORY_OPTIONS } from "../../constants";
 import { ICategory } from "../../interface";
-import { useMemo } from "react";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 export const CategoryEdit = () => {
   const translate = useTranslate();
   const { formProps, saveButtonProps, formLoading, query } =
     useForm<ICategory>();
 
-  const options = useMemo(
-    () =>
-      CATEGORY_OPTIONS.map((o) => ({
-        ...o,
-        label: translate(o.label as string),
-      })),
-    [CATEGORY_OPTIONS, translate],
-  );
+  const options = useTranslatedOptions(CATEGORY_OPTIONS, translate);
   return (
     <Edit
       isLoading={formLoading}

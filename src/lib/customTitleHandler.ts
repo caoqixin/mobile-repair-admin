@@ -64,8 +64,6 @@ export const customTitleHandler = ({
     const path = window.location.pathname;
     if (path.includes("/login")) {
       title = t("pages.login.title");
-    } else if (path.includes("/register")) {
-      title = t("pages.register.title");
     } else if (path.includes("/forgot-password")) {
       title = t("pages.forgotPassword.title");
     } else if (path.includes("/my")) {

@@ -10,8 +10,9 @@ import { Space, Table } from "antd";
 import { formatCurrency, getStatusColor } from "../../lib/utils";
 import { useTranslate } from "@refinedev/core";
 import { ListLoader } from "../../components/loadings";
-import { useMemo } from "react";
 import { PURCHASE_STATUS_OPTIONS } from "../../constants";
+import type { IPurchaseOrder } from "../../interface";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 export const PurchaseOrderList = () => {
   const translate = useTranslate();
@@ -35,13 +36,9 @@ export const PurchaseOrderList = () => {
     },
   });
 
-  const statusOptions = useMemo(
-    () =>
-      PURCHASE_STATUS_OPTIONS.map((o) => ({
-        ...o,
-        label: translate(o.label),
-      })),
-    [PURCHASE_STATUS_OPTIONS, translate],
+  const statusOptions = useTranslatedOptions(
+    PURCHASE_STATUS_OPTIONS,
+    translate,
   );
 
   if (isLoading) {
@@ -82,7 +79,7 @@ export const PurchaseOrderList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
-          render={(_, record: any) => (
+          render={(_, record: IPurchaseOrder) => (
             <Space>
               {record.status !== "received" &&
                 record.status !== "cancelled" && (

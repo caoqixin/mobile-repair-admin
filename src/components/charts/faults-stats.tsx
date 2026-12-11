@@ -1,15 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useList, useTranslate } from "@refinedev/core";
-import {
-  Card,
-  Space,
-  Skeleton,
-  Button,
-  Modal,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
+import { Alert, Card, Space, Skeleton, Button, Modal, Table, Tag, Typography } from "antd";
 import { WarningOutlined, RightOutlined } from "@ant-design/icons";
 import {
   PieChart,
@@ -19,9 +10,13 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-import { IFaultModelBreakdown, IFaultStats } from "../../interface";
-import { getRankColor } from "../../lib/utils"; // 确保路径正确
+import { getRankColor } from "../../lib/utils";
 import { FAULT_COLORS } from "../../constants";
+import {
+  toFaultStatsRows,
+  type FaultStatsRow,
+  type FaultStatsViewRow,
+} from "../../lib/stats";
 
 export const FaultStats = () => {
   const translate = useTranslate();
@@ -30,39 +25,22 @@ export const FaultStats = () => {
   // 获取数据
   const {
     query: { data: faultData, isLoading: faultLoading },
-  } = useList<IFaultStats>({
+  } = useList<FaultStatsViewRow>({
     resource: "dashboard_fault_stats",
     pagination: { mode: "off" },
   });
 
-  // 提前解析并排好序，避免渲染时卡顿
-  const allFaults = useMemo(() => {
-    const rawData = faultData?.data || [];
-    return rawData.map((item) => {
-      let breakdown: IFaultModelBreakdown[] = [];
+  // 解析 + 排序在纯函数里完成（tests/unit/stats.test.ts）
+  const allFaults = useMemo(
+    () => toFaultStatsRows(faultData?.data),
+    [faultData],
+  );
 
-      // 1. 安全解析 JSON
-      if (Array.isArray(item.models_breakdown)) {
-        breakdown = [...item.models_breakdown];
-      } else if (typeof item.models_breakdown === "string") {
-        try {
-          const parsed: unknown = JSON.parse(item.models_breakdown);
-          if (Array.isArray(parsed)) {
-            breakdown = parsed as IFaultModelBreakdown[];
-          }
-        } catch {
-          // 解析失败时保留空明细（该故障仍计入总数），避免整块图表崩溃。
-          breakdown = [];
-        }
-      }
-
-      // 2. 提前做好排序 (降序)
-      breakdown.sort((a, b) => b.count - a.count);
-
-      // 将处理好的数组挂载到一个新属性上
-      return { ...item, parsed_breakdown: breakdown };
-    });
-  }, [faultData]);
+  // 存在无法解析的机型明细时提示，而不是显示成“该故障没有机型明细”
+  const hasInvalidBreakdown = useMemo(
+    () => allFaults.some((item) => item.breakdownInvalid),
+    [allFaults],
+  );
 
   // 饼图数据聚合 (Top 5 + 其他)
   const pieData = useMemo(() => {
@@ -73,8 +51,13 @@ export const FaultStats = () => {
     // 取剩下的所有
     const others = allFaults.slice(5);
 
-    const result = top5.map((item, index) => ({
-      ...item,
+    const result: Array<{
+      fault_name: string;
+      repair_count: number;
+      fill: string;
+    }> = top5.map((item, index) => ({
+      fault_name: item.fault_name,
+      repair_count: item.repair_count,
       fill: FAULT_COLORS[index % FAULT_COLORS.length],
     }));
 
@@ -88,8 +71,7 @@ export const FaultStats = () => {
         fault_name: translate("dashboard.others"),
         repair_count: othersCount,
         fill: "#d9d9d9", // 灰色表示其他
-        models_breakdown: [],
-      } as any);
+      });
     }
 
     return result;
@@ -111,6 +93,14 @@ export const FaultStats = () => {
         }}
       >
         <Skeleton loading={faultLoading} active>
+          {hasInvalidBreakdown && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={translate("dashboard.fault_breakdown_invalid")}
+            />
+          )}
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
@@ -122,13 +112,13 @@ export const FaultStats = () => {
                 paddingAngle={4}
                 dataKey="repair_count"
                 nameKey="fault_name"
-                label={(props: any) =>
-                  `${props.name} ${((props.percent || 0) * 100).toFixed(0)}%`
+                label={(props: { name?: string; percent?: number }) =>
+                  `${props.name ?? ""} ${((props.percent || 0) * 100).toFixed(0)}%`
                 }
               ></Pie>
               <RechartsTooltip
-                formatter={(value: any) => [
-                  `${value || 0} ${translate("dashboard.count")}`,
+                formatter={(value) => [
+                  `${String(value ?? 0)} ${translate("dashboard.count")}`,
                   translate("dashboard.repair_count"),
                 ]}
               />
@@ -152,7 +142,7 @@ export const FaultStats = () => {
         footer={null}
         width={750}
       >
-        <Table<IFaultStats>
+        <Table<FaultStatsRow>
           dataSource={allFaults} // 列表中依然展示所有数据，不受 Top 5 限制
           rowKey="fault_name"
           pagination={{ pageSize: 10 }}

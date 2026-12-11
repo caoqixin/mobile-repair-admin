@@ -5,22 +5,7 @@ import { PieChart, Pie, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { COLORS_EXPENSE, COLORS_INCOME } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
 import { financeCategoryLabel } from "../../lib/finance";
-
-interface IFinancialSummary {
-  month_income: number;
-  month_expense: number;
-  year_income: number;
-  year_expense: number;
-}
-
-interface ICategoryStat {
-  type: "income" | "expense";
-  // 4.3 起统计视图返回稳定分类键；保留 category 兼容旧数据
-  category_key?: string;
-  category?: string;
-  total_amount: number;
-  entry_count?: number;
-}
+import type { ICategoryStats, IFinancialSummary } from "../../interface";
 
 export const FinancialStats = () => {
   const translate = useTranslate();
@@ -35,7 +20,7 @@ export const FinancialStats = () => {
   // 2. 获取分类数据
   const {
     query: { data: categoryData, isLoading: isLoadingCategory },
-  } = useList<ICategoryStat>({
+  } = useList<ICategoryStats>({
     resource: "dashboard_category_stats",
     pagination: { mode: "off" },
   });
@@ -51,7 +36,7 @@ export const FinancialStats = () => {
   }
 
   // 渲染饼图的辅助函数
-  const renderPieChart = (data: ICategoryStat[], colors: string[]) => {
+  const renderPieChart = (data: ICategoryStats[], colors: string[]) => {
     if (!data || data.length === 0)
       return (
         <Empty
@@ -96,7 +81,7 @@ export const FinancialStats = () => {
           <Card variant="borderless">
             <Statistic
               title={translate("transactions.chart.month_income")}
-              value={stats?.month_income}
+              value={stats?.month_income ?? undefined}
               precision={2}
               valueStyle={{ color: "#3f8600" }}
               prefix={<ArrowUpOutlined />}
@@ -108,7 +93,7 @@ export const FinancialStats = () => {
           <Card variant="borderless">
             <Statistic
               title={translate("transactions.chart.month_expense")}
-              value={stats?.month_expense}
+              value={stats?.month_expense ?? undefined}
               precision={2}
               valueStyle={{ color: "#cf1322" }}
               prefix={<ArrowDownOutlined />}
@@ -120,7 +105,7 @@ export const FinancialStats = () => {
           <Card variant="borderless">
             <Statistic
               title={translate("transactions.chart.year_income")}
-              value={stats?.year_income}
+              value={stats?.year_income ?? undefined}
               precision={2}
               valueStyle={{ color: "#3f8600" }}
               prefix={<ArrowUpOutlined />}
@@ -132,7 +117,7 @@ export const FinancialStats = () => {
           <Card variant="borderless">
             <Statistic
               title={translate("transactions.chart.year_expense")}
-              value={stats?.year_expense}
+              value={stats?.year_expense ?? undefined}
               precision={2}
               valueStyle={{ color: "#cf1322" }}
               prefix={<ArrowDownOutlined />}

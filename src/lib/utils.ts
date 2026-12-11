@@ -52,7 +52,7 @@ export const getQualityColor = (quality: PartQuality) => {
  * 原生实现的深度比较函数 (类似 _.isEqual)
  * 支持：基础类型, 对象(忽略Key顺序), 数组, Date, RegExp, NaN
  */
-export function deepEqual(obj1: any, obj2: any): boolean {
+export function deepEqual(obj1: unknown, obj2: unknown): boolean {
   // 1. 全等检查 (处理基础类型 string, number, boolean, undefined, null)
   if (obj1 === obj2) return true;
 
@@ -90,8 +90,10 @@ export function deepEqual(obj1: any, obj2: any): boolean {
   // 如果一方是数组一方是对象，返回 false
   if (Array.isArray(obj1) || Array.isArray(obj2)) return false;
 
-  const keys1 = Object.keys(obj1);
-  const keys2 = Object.keys(obj2);
+  const left = obj1 as Record<string, unknown>;
+  const right = obj2 as Record<string, unknown>;
+  const keys1 = Object.keys(left);
+  const keys2 = Object.keys(right);
 
   // 属性数量不同，肯定不相等
   if (keys1.length !== keys2.length) return false;
@@ -99,10 +101,10 @@ export function deepEqual(obj1: any, obj2: any): boolean {
   // 遍历 obj1 的所有 key
   for (const key of keys1) {
     // 检查 obj2 是否有这个 key
-    if (!Object.prototype.hasOwnProperty.call(obj2, key)) return false;
+    if (!Object.prototype.hasOwnProperty.call(right, key)) return false;
 
     // 递归比较值
-    if (!deepEqual(obj1[key], obj2[key])) return false;
+    if (!deepEqual(left[key], right[key])) return false;
   }
 
   return true;

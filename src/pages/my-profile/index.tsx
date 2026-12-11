@@ -91,7 +91,7 @@ export const MyProfile: React.FC = () => {
   };
 
   // 验证 MFA (第二步：输入验证码确认绑定)
-  const handleVerifyMfa = async (values: any) => {
+  const handleVerifyMfa = async (values: { code: string }) => {
     if (!enrolledFactorId) return;
     setVerifyLoading(true);
 
@@ -153,7 +153,10 @@ export const MyProfile: React.FC = () => {
   };
 
   // 处理修改密码逻辑
-  const handleUpdatePassword = async (values: any) => {
+  const handleUpdatePassword = async (values: {
+    newPassword: string;
+    confirmPassword?: string;
+  }) => {
     setLoading(true);
     const { error } = await supabaseClient.auth.updateUser({
       password: values.newPassword,

@@ -1,7 +1,6 @@
 import React from "react";
 import {
   LoginPage,
-  RegisterPage,
   ForgotPasswordPage,
   UpdatePasswordPage,
 } from "./components";
@@ -25,8 +24,7 @@ export const AuthPage: React.FC<AuthProps> = (props) => {
   const { type } = props;
   const renderView = () => {
     switch (type) {
-      case "register":
-        return <RegisterPage {...props} />;
+      // 「注册」不再提供：账号由管理员通过受控流程创建（A01/A23）
       case "forgotPassword":
         return <ForgotPasswordPage {...props} />;
       case "updatePassword":

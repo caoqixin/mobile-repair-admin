@@ -24,6 +24,7 @@ import { useState } from "react";
 import { IInventoryComponent } from "../../interface";
 import { ListLoader } from "../../components/loadings";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
+import { normalizeModelIds } from "../../lib/component";
 import { isRpcEnabled } from "../../services/flags";
 import { ComponentDeleteButton } from "../../components/buttons";
 
@@ -168,8 +169,8 @@ export const InventoryComponentsList = () => {
                   filterOption={true}
                   optionFilterProp="label"
                   onChange={(val) => {
-                    // 1. 将 onChange 传出的最新值转换为数组
-                    const newBrandIds = (val || []) as unknown as number;
+                    // 单选品牌：归一成 number（空值表示清除）
+                    const [newBrandIds] = normalizeModelIds(val);
 
                     // 2. 更新品牌状态
                     handleBrandChange([newBrandIds]);
@@ -242,7 +243,10 @@ export const InventoryComponentsList = () => {
           dataIndex="quality"
           title={translate("inventory_components.fields.quality")}
           render={(val) => {
-            const colors: any = { original: "gold", compatible: "blue" };
+            const colors: Record<string, string> = {
+              original: "gold",
+              compatible: "blue",
+            };
             return <Tag color={colors[val] || "default"}>{val}</Tag>;
           }}
         />
@@ -309,7 +313,7 @@ export const InventoryComponentsList = () => {
         <Table.Column
           title={translate("table.actions")}
           dataIndex="actions"
-          render={(_, record: any) => (
+          render={(_, record: IInventoryComponent) => (
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />

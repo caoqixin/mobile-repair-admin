@@ -77,9 +77,11 @@ export const MfaVerifyPage: React.FC = () => {
           });
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       message.error(
-        error.message || t("pages.myProfile.message.verify_code_error"),
+        error instanceof Error && error.message
+          ? error.message
+          : t("pages.myProfile.message.verify_code_error"),
       );
     } finally {
       setLoading(false);

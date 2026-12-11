@@ -70,7 +70,7 @@ export const CategoryList = () => {
         <Table.Column
           dataIndex={["created_at"]}
           title={translate("categories.fields.created_at")}
-          render={(value: any) => <DateField value={value} />}
+          render={(value: string) => <DateField value={value} />}
         />
         <Table.Column
           title={translate("table.actions")}

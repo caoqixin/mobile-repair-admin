@@ -1,8 +1,9 @@
 import type { PaymentMethod } from "../interface";
-import { callRpc } from "./client";
+import { callRpc, nullableUuid } from "./client";
 import type {
   CheckoutLineInput,
   ComponentHeaderInput,
+  PurchaseHeaderInput,
   PurchaseLineInput,
   RepairHeaderInput,
   RepairPartInput,
@@ -10,6 +11,17 @@ import type {
   SalesCheckoutInput,
   StockAdjustLineInput,
 } from "./types";
+
+/**
+ * 业务写入口（第三阶段建立，第五阶段 5.2 收紧类型）。
+ *
+ * 约定：
+ * - 只调用 `public.api_*`（`SECURITY DEFINER` + 请求键幂等 + 状态机）；
+ * - 参数类型来自 `src/types/database.generated.ts` 的 `Functions`，
+ *   与数据库签名不一致时编译期就会失败；
+ * - 返回统一 `RpcEnvelope`，页面不要假设具体字段一定存在；
+ * - 这里**不做** legacy 回退：结果不确定时由用户重试同一请求键。
+ */
 
 // --- 零售 -------------------------------------------------------------------
 export const salesCheckout = async (
@@ -20,7 +32,7 @@ export const salesCheckout = async (
     quantity: line.quantity,
   }));
 
-  return callRpc<RpcEnvelope>("api_sales_checkout", {
+  return callRpc("api_sales_checkout", {
     p_payment_method: input.paymentMethod,
     p_lines: lines,
   });
@@ -31,7 +43,7 @@ export const repairCreate = async (input: {
   header: RepairHeaderInput;
   parts: RepairPartInput[];
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_repair_create", {
+  callRpc("api_repair_create", {
     p_header: input.header,
     p_parts: input.parts,
   });
@@ -43,12 +55,12 @@ export const repairSave = async (input: {
   parts: RepairPartInput[] | null;
   toStatus?: string | null;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_repair_save", {
+  callRpc("api_repair_save", {
     p_id: input.id,
     p_expected_version: input.expectedVersion,
     p_header: input.header,
-    p_parts: input.parts,
-    p_to_status: input.toStatus ?? null,
+    p_parts: input.parts as RepairPartInput[] | null,
+    p_to_status: input.toStatus ?? undefined,
   });
 
 export const repairTransition = async (input: {
@@ -57,20 +69,20 @@ export const repairTransition = async (input: {
   toStatus: string;
   reason?: string;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_repair_transition", {
+  callRpc("api_repair_transition", {
     p_id: input.id,
     p_expected_version: input.expectedVersion,
     p_to_status: input.toStatus,
-    p_reason: input.reason ?? null,
+    p_reason: input.reason,
   });
 
 export const repairCreateReturn = async (input: {
   warrantyId: string;
   problemDescription?: string;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_repair_create_return", {
+  callRpc("api_repair_create_return", {
     p_warranty_id: input.warrantyId,
-    p_problem_description: input.problemDescription ?? null,
+    p_problem_description: input.problemDescription,
   });
 
 export const documentVoid = async (input: {
@@ -78,7 +90,7 @@ export const documentVoid = async (input: {
   id: string;
   reason: string;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_document_void", {
+  callRpc("api_document_void", {
     p_entity: input.entity,
     p_id: input.id,
     p_reason: input.reason,
@@ -89,7 +101,7 @@ export const warrantyVoid = async (input: {
   id: string;
   reason: string;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_warranty_void", {
+  callRpc("api_warranty_void", {
     p_id: input.id,
     p_reason: input.reason,
   });
@@ -98,12 +110,12 @@ export const warrantyVoid = async (input: {
 export const purchaseSave = async (input: {
   id: string | null;
   expectedVersion: number | null;
-  header: Record<string, unknown>;
+  header: PurchaseHeaderInput;
   lines: PurchaseLineInput[];
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_purchase_save", {
-    p_id: input.id,
-    p_expected_version: input.expectedVersion,
+  callRpc("api_purchase_save", {
+    p_id: nullableUuid(input.id),
+    p_expected_version: input.expectedVersion ?? 0,
     p_header: input.header,
     p_lines: input.lines,
   });
@@ -112,7 +124,7 @@ export const purchaseOrder = async (input: {
   id: string;
   expectedVersion: number;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_purchase_order", {
+  callRpc("api_purchase_order", {
     p_id: input.id,
     p_expected_version: input.expectedVersion,
   });
@@ -121,7 +133,7 @@ export const purchaseReceive = async (input: {
   id: string;
   expectedVersion: number;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_purchase_receive", {
+  callRpc("api_purchase_receive", {
     p_id: input.id,
     p_expected_version: input.expectedVersion,
   });
@@ -139,7 +151,7 @@ export const stockAdjust = async (input: {
     reason: entry.reason || input.reason,
   }));
 
-  return callRpc<RpcEnvelope>("api_stock_adjust", { p_entries: entries });
+  return callRpc("api_stock_adjust", { p_entries: entries });
 };
 
 export const transactionCreate = async (input: {
@@ -149,18 +161,18 @@ export const transactionCreate = async (input: {
   paymentMethod: PaymentMethod;
   description?: string | null;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_transaction_create", {
+  callRpc("api_transaction_create", {
     p_type: input.type,
     p_category: input.category,
     p_amount: input.amount,
     p_payment_method: input.paymentMethod,
-    p_description: input.description ?? null,
+    p_description: input.description ?? undefined,
   });
 
 export const openingBalanceRegister = async (
   entries: Array<{ kind: "component" | "item"; id: string }>,
 ): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_opening_balance_register", {
+  callRpc("api_opening_balance_register", {
     p_entries: entries,
   });
 
@@ -170,8 +182,8 @@ export const componentSave = async (input: {
   header: ComponentHeaderInput;
   modelIds: number[];
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_component_save", {
-    p_id: input.id,
+  callRpc("api_component_save", {
+    p_id: nullableUuid(input.id),
     p_header: input.header,
     p_model_ids: input.modelIds,
   });
@@ -179,6 +191,6 @@ export const componentSave = async (input: {
 export const componentDelete = async (input: {
   id: string;
 }): Promise<RpcEnvelope> =>
-  callRpc<RpcEnvelope>("api_component_delete", {
+  callRpc("api_component_delete", {
     p_id: input.id,
   });

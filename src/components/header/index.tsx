@@ -13,7 +13,7 @@ import {
 } from "antd";
 import { DownOutlined, LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import React, { useContext } from "react";
-import { ColorModeContext } from "../../contexts/color-mode";
+import { ColorModeContext } from "../../contexts/color-mode/context";
 import { useTranslation as usei18nextTranslation } from "react-i18next";
 import { IProfile } from "../../interface";
 import { Link } from "react-router";

@@ -1,6 +1,7 @@
 import React, { Suspense, useCallback, useMemo, useState } from "react";
 import { useList, useNavigation, useTranslate } from "@refinedev/core";
 import {
+  Alert,
   Row,
   Col,
   Card,
@@ -48,6 +49,15 @@ import {
   REPAIR_STATUS_GROUPS,
   groupRepairStatusCounts,
 } from "../../lib/finance";
+import {
+  hasUnknownCost,
+  pickInventoryStats,
+  pickMonthStats,
+  pickYearStats,
+  toOverview,
+  toStatusCounts,
+  toTopModels,
+} from "../../lib/dashboard";
 
 const QuickActionsWidget = React.lazy(() =>
   import("../../components/actions").then((module) => ({
@@ -105,10 +115,15 @@ export const Dashboard = () => {
   const openModelsModal = useCallback(() => setIsModelsModalOpen(true), []);
 
   // --- 从 SQL View 获取数据 ---
+  // 每个查询都取 isError：查询失败必须显示错误，不能退化成 0（A22）。
 
   // 年度数据
   const {
-    query: { data: yearlyData, isLoading: yearlyLoading },
+    query: {
+      data: yearlyData,
+      isLoading: yearlyLoading,
+      isError: yearlyError,
+    },
   } = useList<IYearlyStats>({
     resource: "dashboard_yearly_stats",
     pagination: { mode: "off" },
@@ -117,7 +132,11 @@ export const Dashboard = () => {
 
   // 月度数据
   const {
-    query: { data: monthlyData, isLoading: monthlyLoading },
+    query: {
+      data: monthlyData,
+      isLoading: monthlyLoading,
+      isError: monthlyError,
+    },
   } = useList<IMonthlyStats>({
     resource: "dashboard_monthly_stats",
     pagination: { mode: "off" },
@@ -129,7 +148,11 @@ export const Dashboard = () => {
 
   // 库存汇总
   const {
-    query: { data: inventoryData, isLoading: inventoryLoading },
+    query: {
+      data: inventoryData,
+      isLoading: inventoryLoading,
+      isError: inventoryError,
+    },
   } = useList<IInventorySummary>({
     resource: "dashboard_inventory_summary",
     pagination: { mode: "off" },
@@ -137,7 +160,11 @@ export const Dashboard = () => {
 
   // 状态分布
   const {
-    query: { data: statusData, isLoading: statusLoading },
+    query: {
+      data: statusData,
+      isLoading: statusLoading,
+      isError: statusError,
+    },
   } = useList<IStatusStats>({
     resource: "dashboard_status_stats",
     pagination: { mode: "off" },
@@ -145,7 +172,11 @@ export const Dashboard = () => {
 
   // 热门机型
   const {
-    query: { data: topModelsData, isLoading: modelsLoading },
+    query: {
+      data: topModelsData,
+      isLoading: modelsLoading,
+      isError: modelsError,
+    },
   } = useList<ITopModels>({
     resource: "dashboard_top_models",
     pagination: { mode: "off" },
@@ -153,66 +184,53 @@ export const Dashboard = () => {
 
   // 经营概览（4.3）：已确认收入拆分、待取机订单额、库存估值、成本缺失提示
   const {
-    query: { data: overviewData, isLoading: overviewLoading },
+    query: {
+      data: overviewData,
+      isLoading: overviewLoading,
+      isError: overviewError,
+    },
   } = useList<IBusinessOverview>({
     resource: "v_business_overview",
     pagination: { mode: "off" },
   });
-  const overview = overviewData?.data?.[0];
+  const overview = toOverview(overviewData?.data?.[0]);
 
-  // ---  数据处理 ---
+  /** 任一报表查询失败 → 顶部提示，而不是把失败显示成 0 元。 */
+  const hasQueryError =
+    yearlyError ||
+    monthlyError ||
+    inventoryError ||
+    statusError ||
+    modelsError ||
+    overviewError;
+
+  // ---  数据处理（纯函数，见 lib/dashboard.ts） ---
 
   const currentYearStats = useMemo(
-    () =>
-      yearlyData?.data?.find(
-        (d: IYearlyStats) => d.year === dayjs().year(),
-      ) || {
-        repair_count: 0,
-        total_revenue: 0,
-      },
+    () => pickYearStats(yearlyData?.data, dayjs().year()),
     [yearlyData],
   );
 
   // 本月数据
   const currentMonthStats = useMemo(
-    () =>
-      monthlyData?.data?.find(
-        (d: IMonthlyStats) => d.month === dayjs().month() + 1,
-      ) || {
-        repair_count: 0,
-        total_revenue: 0,
-      },
+    () => pickMonthStats(monthlyData?.data, dayjs().month() + 1),
     [monthlyData],
   );
 
   // 库存细分数据
   const componentsStats = useMemo(
-    () =>
-      inventoryData?.data?.find(
-        (d: IInventorySummary) => d.category === "components",
-      ) || {
-        total_value: 0,
-        total_quantity: 0,
-      },
+    () => pickInventoryStats(inventoryData?.data, "components"),
     [inventoryData],
   );
   const itemsStats = useMemo(
-    () =>
-      inventoryData?.data?.find(
-        (d: IInventorySummary) => d.category === "items",
-      ) || {
-        total_value: 0,
-        total_quantity: 0,
-      },
+    () => pickInventoryStats(inventoryData?.data, "items"),
     [inventoryData],
   );
 
-  const statusCounts = useMemo(() => {
-    const raw = statusData?.data || [];
-    const map: Record<string, number> = {};
-    raw.forEach((r: IStatusStats) => (map[r.status] = Number(r.count)));
-    return map;
-  }, [statusData]);
+  const statusCounts = useMemo(
+    () => toStatusCounts(statusData?.data),
+    [statusData],
+  );
 
   // 状态分组集中维护（lib/finance）：覆盖全部 8 个状态，包含 approved
   const pieChartData = useMemo(() => {
@@ -238,12 +256,24 @@ export const Dashboard = () => {
     [statusCounts],
   );
 
-  const allModels = useMemo(() => topModelsData?.data || [], [topModelsData]);
+  const allModels = useMemo(
+    () => toTopModels(topModelsData?.data),
+    [topModelsData],
+  );
   const top5Models = allModels.slice(0, 5);
   const maxModelCount = allModels[0]?.repair_count || 1;
 
   return (
     <div style={{ padding: 0 }}>
+      {hasQueryError && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          data-testid="dashboard-query-error"
+          message={translate("dashboard.load_error")}
+        />
+      )}
       {/* 左侧悬浮操作窗 */}
       <Suspense
         fallback={
@@ -263,7 +293,7 @@ export const Dashboard = () => {
             title={translate("dashboard.yearly_income", {
               year: dayjs().year(),
             })}
-            value={currentYearStats.total_revenue}
+            value={currentYearStats.revenue}
             prefix="€"
             color={COLORS_BASE.success}
             icon={<DollarCircleOutlined />}
@@ -281,7 +311,7 @@ export const Dashboard = () => {
             title={translate("dashboard.yearly_repair", {
               year: dayjs().year(),
             })}
-            value={currentYearStats.repair_count}
+            value={currentYearStats.repairCount}
             suffix={translate("dashboard.count")}
             color={COLORS_BASE.primary}
             icon={<BarChartOutlined />}
@@ -301,10 +331,10 @@ export const Dashboard = () => {
             title={translate("dashboard.monthly", {
               month: dayjs().month() + 1,
             })}
-            value={currentMonthStats.total_revenue}
+            value={currentMonthStats.revenue}
             prefix="€"
             suffix={translate("dashboard.monthly_suffix", {
-              count: currentMonthStats.repair_count,
+              count: currentMonthStats.repairCount,
             })}
             color={COLORS_BASE.cyan}
             icon={<CalendarOutlined />}
@@ -339,10 +369,10 @@ export const Dashboard = () => {
           <KpiCard
             loading={inventoryLoading}
             title={translate("dashboard.kpi.title.parts")}
-            value={componentsStats.total_value}
+            value={componentsStats.value}
             prefix="€"
             suffix={translate("dashboard.kpi.suffix.parts", {
-              count: componentsStats.total_quantity,
+              count: componentsStats.quantity,
             })}
             color={COLORS_BASE.purple}
             icon={<ToolOutlined />}
@@ -355,10 +385,10 @@ export const Dashboard = () => {
           <KpiCard
             loading={inventoryLoading}
             title={translate("dashboard.kpi.title.retail")}
-            value={itemsStats.total_value}
+            value={itemsStats.value}
             prefix="€"
             suffix={translate("dashboard.kpi.suffix.retail", {
-              count: itemsStats.total_quantity,
+              count: itemsStats.quantity,
             })}
             color={COLORS_BASE.pink}
             icon={<ShopOutlined />}
@@ -377,8 +407,7 @@ export const Dashboard = () => {
             title={translate("dashboard.overview.title")}
             loading={overviewLoading}
             extra={
-              (overview?.unknown_cost_parts ?? 0) > 0 ||
-              (overview?.unknown_cost_sales ?? 0) > 0 ? (
+              hasUnknownCost(overview) ? (
                 <Tag color="warning">
                   {translate("dashboard.overview.unknown_cost", {
                     parts: overview?.unknown_cost_parts ?? 0,
@@ -392,7 +421,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.repair_income")}
-                  value={overview?.year_repair_income}
+                  value={overview?.year_repair_income ?? undefined}
                   precision={2}
                   prefix="€"
                   valueStyle={{ color: COLORS_BASE.success }}
@@ -401,7 +430,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.retail_income")}
-                  value={overview?.year_retail_income}
+                  value={overview?.year_retail_income ?? undefined}
                   precision={2}
                   prefix="€"
                   valueStyle={{ color: COLORS_BASE.cyan }}
@@ -410,7 +439,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.manual_income")}
-                  value={overview?.year_manual_income}
+                  value={overview?.year_manual_income ?? undefined}
                   precision={2}
                   prefix="€"
                   valueStyle={{ color: COLORS_BASE.primary }}
@@ -419,7 +448,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.pending_pickup")}
-                  value={overview?.pending_pickup_amount}
+                  value={overview?.pending_pickup_amount ?? undefined}
                   precision={2}
                   prefix="€"
                   suffix={translate("dashboard.overview.pending_pickup_suffix", {
@@ -431,7 +460,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.inventory_value")}
-                  value={overview?.inventory_value}
+                  value={overview?.inventory_value ?? undefined}
                   precision={2}
                   prefix="€"
                   valueStyle={{ color: COLORS_BASE.purple }}
@@ -440,7 +469,7 @@ export const Dashboard = () => {
               <Col xs={12} md={8} lg={4}>
                 <Statistic
                   title={translate("dashboard.overview.year_expense")}
-                  value={overview?.year_expense}
+                  value={overview?.year_expense ?? undefined}
                   precision={2}
                   prefix="€"
                   valueStyle={{ color: COLORS_BASE.pink }}
@@ -549,7 +578,7 @@ export const Dashboard = () => {
               <List
                 itemLayout="horizontal"
                 dataSource={top5Models}
-                renderItem={(item: ITopModels, index: number) => {
+                renderItem={(item: { model_name: string; repair_count: number }, index: number) => {
                   const percent = (item.repair_count / maxModelCount) * 100;
                   const rankColor = getRankColor(index);
                   return (

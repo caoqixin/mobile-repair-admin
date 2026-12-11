@@ -62,7 +62,7 @@ export const ProfileList = () => {
         <Table.Column
           dataIndex={["created_at"]}
           title={translate("profiles.fields.created_at")}
-          render={(value: any) => <DateField value={value} />}
+          render={(value: string) => <DateField value={value} />}
         />
 
         <Table.Column

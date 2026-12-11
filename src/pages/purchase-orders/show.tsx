@@ -1,4 +1,9 @@
-import { useShow, useTranslate, useUpdate, useNotification, useInvalidate } from "@refinedev/core";
+import {
+  useNotification,
+  useShow,
+  useTranslate,
+  useUpdate,
+} from "@refinedev/core";
 import { Show, DateField } from "@refinedev/antd";
 import {
   Typography,
@@ -29,7 +34,9 @@ import {
 import { formatCurrency } from "../../lib/utils";
 import { isRpcEnabled } from "../../services/flags";
 import { purchaseReceive } from "../../services/business";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { toServiceError } from "../../services/errors";
+import type { IPurchaseOrderItem } from "../../interface";
 
 const { Title, Text } = Typography;
 
@@ -47,7 +54,7 @@ export const PurchaseOrderShow = () => {
 
   const { mutate: updateStatus, mutation } = useUpdate();
   const { open } = useNotification();
-  const invalidate = useInvalidate();
+  const { afterPurchaseReceive } = useTxInvalidation();
 
   const { data, isLoading } = query;
   const record = data?.data;
@@ -60,9 +67,11 @@ export const PurchaseOrderShow = () => {
           id: String(record.id),
           expectedVersion: Number(record.version ?? 0),
         });
-        open?.({ type: "success", message: translate("purchase_orders.message.success") });
-        invalidate({ resource: "purchase_orders", invalidates: ["all"] });
-        invalidate({ resource: "inventory_components", invalidates: ["all"] });
+        open?.({
+          type: "success",
+          message: translate("purchase_orders.message.success"),
+        });
+        await afterPurchaseReceive(String(record.id));
       } catch (error) {
         open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
       }
@@ -225,7 +234,7 @@ export const PurchaseOrderShow = () => {
                 title={translate("purchase_orders.text.type.title")}
                 key="type"
                 width={100}
-                render={(_, item: any) =>
+                render={(_, item: IPurchaseOrderItem) =>
                   item.component_id ? (
                     <Tag icon={<ToolOutlined />} color="blue">
                       {translate("purchase_orders.text.type.component")}
@@ -239,7 +248,7 @@ export const PurchaseOrderShow = () => {
               />
               <Table.Column
                 title="SKU"
-                render={(_, item: any) => (
+                render={(_, item: IPurchaseOrderItem) => (
                   <Text type="secondary" style={{ fontSize: 12 }}>
                     {item.inventory_components?.sku ||
                       item.inventory_items?.sku ||
@@ -249,7 +258,7 @@ export const PurchaseOrderShow = () => {
               />
               <Table.Column
                 title={translate("purchase_orders.text.name")}
-                render={(_, item: any) => (
+                render={(_, item: IPurchaseOrderItem) => (
                   <Space direction="vertical" size={0}>
                     <Text strong>
                       {item.inventory_components?.name ||
@@ -284,9 +293,11 @@ export const PurchaseOrderShow = () => {
                 title={translate("purchase_orders.text.cost")}
                 align="right"
                 width={120}
-                render={(_, item: any) => (
+                render={(_, item: IPurchaseOrderItem) => (
                   <Text strong>
-                    {formatCurrency(item.quantity * item.unit_cost)}
+                    {formatCurrency(
+                      (item.quantity ?? 0) * (item.unit_cost ?? 0),
+                    )}
                   </Text>
                 )}
               />

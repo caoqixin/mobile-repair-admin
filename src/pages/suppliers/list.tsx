@@ -36,7 +36,7 @@ export const SupplierList = () => {
         <Table.Column
           dataIndex={["website"]}
           title={translate("suppliers.fields.website")}
-          render={(value: any) => <UrlField value={value} />}
+          render={(value: string) => <UrlField value={value} />}
         />
         <Table.Column
           dataIndex="description"
@@ -48,7 +48,7 @@ export const SupplierList = () => {
         <Table.Column
           dataIndex={["created_at"]}
           title={translate("suppliers.fields.created_at")}
-          render={(value: any) => <DateField value={value} />}
+          render={(value: string) => <DateField value={value} />}
         />
         <Table.Column
           title={translate("table.actions")}

@@ -4,6 +4,7 @@ import { PAYMENT_MAP, PAYMENT_OPTIONS } from "../../constants";
 import { PaymentMethod } from "../../interface";
 import { useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
+import type { ISalesOrder } from "../../interface";
 
 const { Text } = Typography;
 
@@ -65,7 +66,7 @@ export const SalesOrderList = () => {
 
         <Table.Column
           title={translate("sales_orders.fields.profile")}
-          render={(_, record: any) =>
+          render={(_, record: ISalesOrder) =>
             record.profiles?.full_name ?? record.profiles?.email
           }
         />
@@ -78,7 +79,7 @@ export const SalesOrderList = () => {
 
         <Table.Column
           title={translate("table.actions")}
-          render={(_, record: any) => (
+          render={(_, record: ISalesOrder) => (
             <ShowButton hideText size="small" recordItemId={record.id} />
           )}
         />

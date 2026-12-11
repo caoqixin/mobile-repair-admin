@@ -4,6 +4,9 @@
 
 > **第三阶段更新**：关键写操作新增受控 RPC 层（`public.api_*` + `src/services/*`），默认通过 `VITE_TX_*` 开关切换，旧表写路径保留到 P4 收口。详见 `docs/design/TRANSACTION_ARCHITECTURE.md` 与 `docs/PROGRESS.md`。
 
+> **第五阶段更新**：契约由数据库生成类型驱动，前端分四层（数据库行 → 业务实体 → 表单模型 → 写入载荷），
+> 详见下方「类型与代码分层」。RPC 参数/返回值不再手写，见 `docs/design/PHASE5_PLAN.md`。
+
 ## 运行时边界
 
 ```mermaid
@@ -28,8 +31,42 @@ flowchart TD
 - 挂载与异常边界。`src/index.tsx:9–16` 使用 StrictMode、Suspense 和全屏加载页。`src/App.tsx:317–353` 注入数据、鉴权、国际化、路由、通知和实时 provider，主区使用 `Authenticated` 与 `CanAccess`。懒加载提供拆包入口，Suspense 处理加载。错误提示由具体查询、表单及通知处理。
 - 资源不一定等于表名。`src/resources.tsx:81–149,160–213` 的 `inventory`、`settings` 用来分组。`device_models` 是 UI 资源，列表读 `brands`，详情读该品牌下的 `models`。`quote` 和 `dashboard` 各自组合查询。修改菜单、权限、路由或表名时应同时检查这四处映射。
 - 认证有两份状态。Supabase 持久化会话，Zustand 另存 `IProfile`。`src/providers/auth.ts:207–285` 根据会话和 MFA 级别检查登录，并在本地用户为空时读取档案。CASL 取缓存角色控制导航。Supabase 是否允许真正的读写取决于数据库对象权限、RLS、函数执行身份和已部署配置。
-- Realtime 用 `liveMode: "auto"`。本地脚本没有提供可核对的生产发布清单；订阅是否覆盖所用表、视图刷新是否及时，需要联调。前端还在结账成功后显式使库存查询失效（`src/pages/sales-orders/create.tsx:200–209`）。
+- Realtime 用 `liveMode: "auto"`。**本地 `supabase_realtime` 发布为空**（`pg_publication_tables` 无行），因此本地订阅不会收到事件；
+  生产是否启用未知，第五阶段**未删除** `liveProvider`（删除属于行为变更）。缓存失效改由 `src/hooks/useTxInvalidation.ts`
+  集中声明（每个业务动作 → 实际被写入的资源）。
 - `src/i18n.ts:27–41` 按需请求语言 JSON。`src/components/layout/` 管理外壳、断点、侧栏和标题；业务表格、收银台布局、打印内容仍由具体页面负责。
+
+## 类型与代码分层（第五阶段）
+
+```mermaid
+flowchart TD
+  DB["PostgreSQL（15 个迁移）"] -->|"npm run db:types"| Gen["src/types/database.generated.ts"]
+  Gen --> Alias["src/types/db.ts（Row/Insert/ViewRow/Enum/RpcArgs）"]
+  Alias --> Entity["src/interface/index.d.ts（业务实体 + 视图）"]
+  Entity --> Forms["lib/* 表单模型与构造函数"]
+  Forms --> Payload["src/services/types.ts 写入载荷"]
+  Payload --> RPC["src/services/business.ts → callRpc"]
+  RPC -->|"parseRpcEnvelope"| Envelope["RpcEnvelope（运行时校验）"]
+  Entity --> View["lib/{finance,dashboard,stats}.ts 展示模型"]
+  View --> Pages["页面 / 组件"]
+```
+
+| 层 | 位置 | 约束 |
+| --- | --- | --- |
+| 数据库模型 | `src/types/database.generated.ts` | 由 `supabase gen types` 生成，**不手工修改**；`npm run db:types` 可重复生成 |
+| 别名层 | `src/types/db.ts` | 只做 `Tables/Views/Functions/Enums` 的短路径，避免生成格式变化扩散 |
+| 业务实体 | `src/interface/index.d.ts` | 数据库行 + 页面关联（`customers`/`models`/`profiles`/`*_items`）；可空列保持 `null` |
+| 表单模型 | `src/lib/*`、页面局部 interface | 允许不完整、`labelInValue`、`dayjs` 等表单形态 |
+| 写入载荷 | `src/services/types.ts` | 白名单字段（如 `PurchaseHeaderInput` 不允许传库存），与 RPC `Json` 参数相容 |
+| 展示模型 | `src/lib/{finance,dashboard,stats}.ts` | 归一可空列、分组、状态文案键、解析报表 JSON |
+
+写入路径的职责边界（行为与第三/四阶段一致，只是类型收紧）：
+
+1. 页面收集表单值 → 2. `lib/*` 构造载荷（纯函数、有单测）→ 3. `hooks/useTxInvalidation` 声明事务后要失效的资源
+→ 4. `services/business.ts` 调用 `api_*`（幂等请求键）→ 5. 数据库事务 → 6. 成功后失效缓存/导航。
+
+`Form.useWatch` 不可用于“保存后立即客户端跳转”的场景（实测会让 `list()`/`go()` 静默失效），
+合计类派生状态保留 `onValuesChange` + `useState`，计算逻辑仍在 `lib`。
 
 ## 数据模型
 

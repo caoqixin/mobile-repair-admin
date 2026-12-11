@@ -13,7 +13,7 @@ import {
   ThunderboltOutlined,
   HistoryOutlined,
 } from "@ant-design/icons";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { REPAIR_STATUS_OPTIONS } from "../../constants";
 import { ListLoader } from "../../components/loadings";
 import { useTranslate } from "@refinedev/core";
@@ -22,6 +22,8 @@ import {
   CancelRepairButton,
   VoidRepairButton,
 } from "../../components/buttons";
+import type { IRepairOrder } from "../../interface";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 
 const { Text } = Typography;
 
@@ -71,7 +73,7 @@ export const RepairOrderList = () => {
         },
       ],
     },
-    onSearch: (params: any) => {
+    onSearch: (params: { q?: string }) => {
       const { q } = params;
 
       return [
@@ -84,14 +86,7 @@ export const RepairOrderList = () => {
     },
   });
 
-  const status_options = useMemo(
-    () =>
-      REPAIR_STATUS_OPTIONS.map((status) => ({
-        ...status,
-        label: translate(status.label),
-      })),
-    [REPAIR_STATUS_OPTIONS, translate],
-  );
+  const status_options = useTranslatedOptions(REPAIR_STATUS_OPTIONS, translate);
 
   const getStatusConfig = (status: string) => {
     return (
@@ -172,7 +167,7 @@ export const RepairOrderList = () => {
 
         <Table.Column
           title={translate("repair_orders.fields.device")}
-          render={(_, record: any) => (
+          render={(_, record: IRepairOrder) => (
             <Space direction="vertical" size={0}>
               <Text strong>
                 <MobileOutlined /> {record.models?.name || "Unknown"}
@@ -189,7 +184,7 @@ export const RepairOrderList = () => {
 
         <Table.Column
           title={translate("repair_orders.fields.customer")}
-          render={(_, record: any) => (
+          render={(_, record: IRepairOrder) => (
             <Space direction="vertical">
               <Text strong>
                 <UserOutlined /> {record.customers?.full_name}
@@ -236,7 +231,7 @@ export const RepairOrderList = () => {
 
         <Table.Column
           title={translate("table.actions")}
-          render={(_, record: any) => (
+          render={(_, record: IRepairOrder) => (
             <Space wrap>
               {/* 已完成仍需进入编辑页确认交付；已交付/已取消不再可编辑 */}
               {record.status !== "delivered" &&

@@ -5,11 +5,11 @@ import {
   useCreateMany,
   useGetIdentity,
   useNavigation,
-  useInvalidate,
   useTranslate,
   useNotification,
 } from "@refinedev/core";
 import {
+  Alert,
   Row,
   Col,
   Card,
@@ -34,13 +34,21 @@ import {
   PayCircleOutlined,
   BackwardOutlined,
 } from "@ant-design/icons";
-// 假设你有这个接口定义，如果没有可以用 any
-import { IInventoryItem } from "../../interface";
+import type { IInventoryItem, PaymentMethod } from "../../interface";
 import { formatCurrency } from "../../lib/utils";
 import { PAYMENT_OPTIONS } from "../../constants";
 import { isRpcEnabled } from "../../services/flags";
 import { salesCheckout } from "../../services/business";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { toServiceError } from "../../services/errors";
+import {
+  addToCart,
+  cartTotal,
+  changeQuantity,
+  removeFromCart,
+  toCheckoutLines,
+  type CartLine,
+} from "../../lib/sales-cart";
 
 const { Text, Title } = Typography;
 
@@ -49,7 +57,7 @@ export const SalesOrderCreate = () => {
   const { open } = useNotification();
   const { list } = useNavigation();
   const { data: user } = useGetIdentity();
-  const invalidate = useInvalidate();
+  const { afterSalesCheckout } = useTxInvalidation();
 
   // 1. 创建订单主表 Hook
   const {
@@ -63,13 +71,17 @@ export const SalesOrderCreate = () => {
   } = useCreateMany();
 
   // --- 状态管理 ---
-  const [cart, setCart] = useState<any[]>([]); // 购物车
+  const [cart, setCart] = useState<CartLine[]>([]); // 购物车
   const [searchTerm, setSearchTerm] = useState(""); // 搜索词
-  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
 
   // --- 数据获取 (商品库) ---
   const {
-    query: { data: itemsDataResult, isLoading: itemsLoading },
+    query: {
+      data: itemsDataResult,
+      isLoading: itemsLoading,
+      isError: itemsError,
+    },
   } = useList<IInventoryItem>({
     resource: "inventory_items",
     pagination: {
@@ -93,65 +105,36 @@ export const SalesOrderCreate = () => {
 
   const items = itemsDataResult?.data || [];
 
-  // --- 购物车逻辑 ---
+  // --- 购物车逻辑（纯函数，见 lib/sales-cart.ts） ---
 
-  const addToCart = (item: IInventoryItem) => {
-    setCart((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
-      if (existing) {
-        if (existing.quantity >= item.stock_quantity) {
-          open?.({
-            type: "error",
-            message: translate("sales_orders.create.message.noStock"),
-          });
-          return prev;
-        }
-        return prev.map((i) =>
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i,
-        );
-      }
-      return [...prev, { ...item, quantity: 1 }];
-    });
+  const handleAddToCart = (item: IInventoryItem) => {
+    const result = addToCart(cart, item);
+    setCart(result.cart);
+    if (result.failure === "out_of_stock") {
+      open?.({
+        type: "error",
+        message: translate("sales_orders.create.message.noStock"),
+      });
+    }
   };
 
-  const updateQuantity = (id: string, diff: number) => {
-    setCart((prev) => {
-      return prev
-        .map((item) => {
-          if (item.id === id) {
-            const newQty = item.quantity + diff;
-            // 如果数量 <= 0，过滤逻辑在下面处理，这里先不处理删除，防止误触
-            if (newQty <= 0) return null;
-
-            // 检查最大库存
-            // 注意：这里需要去原始 items 列表中找最大库存，或者 trusting cart item snapshop
-            // 为了简单，假设 cart item 里的 stock_quantity 是准确的（实际建议从 itemsData 对比）
-            if (newQty > item.stock_quantity) {
-              open?.({
-                type: "error",
-                message: translate("sales_orders.create.message.stockLimit"),
-              });
-              return item;
-            }
-            return { ...item, quantity: newQty };
-          }
-          return item;
-        })
-        .filter(Boolean); // 移除 null (即数量为0的)
-    });
+  const handleQuantityChange = (id: string, diff: number) => {
+    const result = changeQuantity(cart, id, diff);
+    setCart(result.cart);
+    if (result.failure === "stock_limit") {
+      open?.({
+        type: "error",
+        message: translate("sales_orders.create.message.stockLimit"),
+      });
+    }
   };
 
-  const removeFromCart = (id: string) => {
-    setCart((prev) => prev.filter((item) => item.id !== id));
+  const handleRemoveLine = (id: string) => {
+    setCart(removeFromCart(cart, id));
   };
 
   // 计算总价
-  const totalAmount = useMemo(() => {
-    return cart.reduce(
-      (sum, item) => sum + Number(item.retail_price) * item.quantity,
-      0,
-    );
-  }, [cart]);
+  const totalAmount = useMemo(() => cartTotal(cart), [cart]);
 
   // --- 核心提交逻辑 ---
   const handleCheckout = async () => {
@@ -174,11 +157,8 @@ export const SalesOrderCreate = () => {
     try {
       if (isRpcEnabled("sales")) {
         await salesCheckout({
-          paymentMethod: paymentMethod as never,
-          lines: cart.map((item) => ({
-            item_id: item.id,
-            quantity: item.quantity,
-          })),
+          paymentMethod,
+          lines: toCheckoutLines(cart),
         });
       } else {
       // 1. 创建 Sales Order 主表
@@ -216,12 +196,8 @@ export const SalesOrderCreate = () => {
         message: translate("sales_orders.create.message.success"),
       });
       setCart([]); // 清空购物车
-      invalidate({
-        resource: "inventory_items",
-        invalidates: ["all"],
-      });
+      await afterSalesCheckout();
     } catch (error) {
-      console.error(error);
       const mapped = toServiceError(error);
       open?.({
         type: "error",
@@ -271,7 +247,15 @@ export const SalesOrderCreate = () => {
 
             {/* 商品列表 */}
             <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden" }}>
-              {itemsLoading ? (
+              {itemsError ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  data-testid="sales-items-error"
+                  message={translate("sales_orders.create.message.loadFailed")}
+                  style={{ marginTop: 24 }}
+                />
+              ) : itemsLoading ? (
                 <Flex
                   justify="center"
                   align="center"
@@ -295,14 +279,14 @@ export const SalesOrderCreate = () => {
                     <List.Item>
                       <Badge.Ribbon
                         text={`${translate("sales_orders.create.stock")}: ${
-                          item.stock_quantity
+                          item.stock_quantity ?? 0
                         }`}
-                        color={item.stock_quantity < 5 ? "red" : "green"}
+                        color={(item.stock_quantity ?? 0) < 5 ? "red" : "green"}
                       >
                         <Card
                           hoverable
                           data-testid={`product-${item.sku}`}
-                          onClick={() => addToCart(item)}
+                          onClick={() => handleAddToCart(item)}
                           size="small"
                           style={{ cursor: "pointer", overflow: "hidden" }}
                           styles={{ body: { padding: 12 } }}
@@ -326,7 +310,7 @@ export const SalesOrderCreate = () => {
                               strong
                               style={{ color: "#fa541c", fontSize: 16 }}
                             >
-                              {formatCurrency(item.retail_price)}
+                              {formatCurrency(item.retail_price ?? 0)}
                             </Text>
                             <Button
                               type="primary"
@@ -341,7 +325,7 @@ export const SalesOrderCreate = () => {
                   )}
                 />
               )}
-              {!itemsLoading && items.length === 0 && (
+              {!itemsError && !itemsLoading && items.length === 0 && (
                 <Empty
                   description={translate("sales_orders.create.empty")}
                   style={{ marginTop: 50 }}
@@ -404,7 +388,7 @@ export const SalesOrderCreate = () => {
                           type="text"
                           danger
                           icon={<DeleteOutlined />}
-                          onClick={() => removeFromCart(item.id)}
+                          onClick={() => handleRemoveLine(item.id)}
                         />,
                       ]}
                     >
@@ -413,7 +397,7 @@ export const SalesOrderCreate = () => {
                         description={
                           <Flex align="center" justify="space-between">
                             <Text type="secondary">
-                              {formatCurrency(item.retail_price)}
+                              {formatCurrency(item.retail_price ?? 0)}
                             </Text>
                           </Flex>
                         }
@@ -422,7 +406,7 @@ export const SalesOrderCreate = () => {
                         <Button
                           size="small"
                           icon={<MinusOutlined />}
-                          onClick={() => updateQuantity(item.id, -1)}
+                          onClick={() => handleQuantityChange(item.id, -1)}
                         />
                         <Text
                           strong
@@ -433,7 +417,7 @@ export const SalesOrderCreate = () => {
                         <Button
                           size="small"
                           icon={<PlusOutlined />}
-                          onClick={() => updateQuantity(item.id, 1)}
+                          onClick={() => handleQuantityChange(item.id, 1)}
                         />
                         <Text strong style={{ width: 60, textAlign: "right" }}>
                           {formatCurrency(item.retail_price * item.quantity)}

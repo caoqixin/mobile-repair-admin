@@ -24,6 +24,7 @@ import {
   VoidRepairButton,
 } from "../../components/buttons";
 import { WARRANTY_STATUS_META, effectiveWarrantyStatus } from "../../lib/warranty";
+import type { IRepairOrderPart } from "../../interface";
 
 const { Title, Text } = Typography;
 
@@ -144,7 +145,7 @@ export const RepairOrderShow = () => {
             >
               <Table.Column
                 title={translate("repair_orders.info.component.name")}
-                render={(_, r: any) => r.inventory_components?.name}
+                render={(_, r: IRepairOrderPart) => r.inventory_components?.name}
               />
               <Table.Column
                 title={translate("repair_orders.info.component.unit_price")}
@@ -157,8 +158,8 @@ export const RepairOrderShow = () => {
               />
               <Table.Column
                 title={translate("repair_orders.info.component.price")}
-                render={(_, r: any) =>
-                  formatCurrency(r.unit_price * r.quantity)
+                render={(_, r: IRepairOrderPart) =>
+                  formatCurrency((r.unit_price ?? 0) * (r.quantity ?? 0))
                 }
               />
             </Table>

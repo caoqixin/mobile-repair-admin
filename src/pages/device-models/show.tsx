@@ -204,7 +204,7 @@ export const DeviceModelShow = () => {
         <Table.Column
           title={translate("table.actions")}
           dataIndex="actions"
-          render={(_, record: any) => (
+          render={(_, record: IDeviceModel) => (
             <Space>
               {/* 点击编辑按钮，触发 Edit Modal */}
               {canEdit?.can && (

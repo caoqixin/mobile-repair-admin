@@ -1,7 +1,22 @@
-import { AuthProvider } from "@refinedev/core";
+import { AuthProvider, type HttpError } from "@refinedev/core";
 import { supabaseClient } from "./supabase-client";
 import { useAuthStore } from "../stores/authStore";
-import { IProfile } from "../interface";
+import type { IProfile } from "../interface";
+
+/**
+ * 未知异常 → Refine 的 HttpError 形状。
+ * 不把原始对象直接丢给 UI（可能带堆栈/敏感字段），只保留 message。
+ */
+const toAuthError = (error: unknown, name: string): HttpError => ({
+  name,
+  statusCode: 400,
+  message:
+    error instanceof Error && error.message
+      ? error.message
+      : typeof error === "string" && error
+        ? error
+        : name,
+});
 
 const authProvider: AuthProvider = {
   login: async ({ email, password }) => {
@@ -79,11 +94,8 @@ const authProvider: AuthProvider = {
           redirectTo: redirectTo,
         };
       }
-    } catch (error: any) {
-      return {
-        success: false,
-        error,
-      };
+    } catch (error: unknown) {
+      return { success: false, error: toAuthError(error, "login_failed") };
     }
 
     return {
@@ -94,48 +106,7 @@ const authProvider: AuthProvider = {
       },
     };
   },
-  register: async ({ email, password, full_name, redirectPath }) => {
-    try {
-      // 不传 role：角色必须由服务端/管理员流程决定，不能让客户端元数据提权（A01）。
-      // 服务端当前仍会从元数据取值，收紧动作见 supabase/proposals 里的 A01 提案。
-      const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name,
-          },
-        },
-      });
-
-      if (error) {
-        return {
-          success: false,
-          error,
-        };
-      }
-
-      if (data) {
-        return {
-          success: true,
-          redirectTo: redirectPath,
-        };
-      }
-    } catch (error: any) {
-      return {
-        success: false,
-        error,
-      };
-    }
-
-    return {
-      success: false,
-      error: {
-        message: "Register failed",
-        name: "Invalid email or password",
-      },
-    };
-  },
+  // 不提供 register：公开注册已关闭，账号只能由管理员通过受控流程创建（A01/A23）。
   forgotPassword: async ({ email }) => {
     try {
       const { data, error } = await supabaseClient.auth.resetPasswordForEmail(
@@ -157,10 +128,10 @@ const authProvider: AuthProvider = {
           success: true,
         };
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         success: false,
-        error,
+        error: toAuthError(error, "forgot_password_failed"),
       };
     }
 
@@ -191,10 +162,10 @@ const authProvider: AuthProvider = {
           redirectTo: "/",
         };
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         success: false,
-        error,
+        error: toAuthError(error, "update_password_failed"),
       };
     }
     return {
@@ -298,14 +269,11 @@ const authProvider: AuthProvider = {
       ) {
         useAuthStore.getState().setAuth(profile);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       useAuthStore.getState().clearAuth();
       return {
         authenticated: false,
-        error: error || {
-          message: "Check failed",
-          name: "Not authenticated",
-        },
+        error: toAuthError(error, "Not authenticated"),
         logout: true,
         redirectTo: "/login",
       };

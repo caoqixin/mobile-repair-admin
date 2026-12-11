@@ -18,6 +18,7 @@ import {
   buildComponentHeader,
   diffCompatibility,
   normalizeModelIds,
+  type ComponentFormValues,
 } from "../../lib/component";
 
 export const InventoryComponentsEdit = () => {
@@ -126,7 +127,7 @@ export const InventoryComponentsEdit = () => {
     }
   }, [Data, form, handleBrandChange, isInitialized]);
 
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: ComponentFormValues) => {
     const header = buildComponentHeader(values);
     const modelIds = normalizeModelIds(values.model_id ?? selectedModels);
 
@@ -149,9 +150,11 @@ export const InventoryComponentsEdit = () => {
 
     onFinish({ ...header });
   };
+  // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
+  const saveProps = { ...saveButtonProps, "data-testid": "component-edit-save" };
   return (
     <Edit
-      saveButtonProps={{ ...saveButtonProps, "data-testid": "component-edit-save" } as never}
+      saveButtonProps={saveProps}
       title={translate("inventory_components.titles.edit", {
         name: Data?.name,
         interpolation: { escapeValue: false },
@@ -244,8 +247,8 @@ export const InventoryComponentsEdit = () => {
                   "inventory_components.search.placeholder.brand",
                 )}
                 onChange={(val) => {
-                  // 1. 将 onChange 传出的最新值转换为数组
-                  const newBrandIds = (val || []) as unknown as number[];
+                  // 1. onChange 的值归一为 number[]（兼容 labelInValue 形态）
+                  const newBrandIds = normalizeModelIds(val);
 
                   // 2. 更新品牌状态
                   handleBrandChange(newBrandIds);
@@ -282,7 +285,7 @@ export const InventoryComponentsEdit = () => {
                 }
                 disabled={selectedBrand?.length === 0}
                 onChange={(val) => {
-                  setSelectedModels(val as unknown as number[]);
+                  setSelectedModels(normalizeModelIds(val));
                 }}
               />
             </Form.Item>

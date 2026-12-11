@@ -21,14 +21,33 @@ import {
   Radio,
 } from "antd";
 import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
-import { IInventoryComponent } from "../../interface";
+import type {
+  IInventoryComponent,
+  IRepairOrder,
+  PaymentMethod,
+} from "../../interface";
 // 假设您的常量定义在这里，如果不一样请调整引用
 import { PAYMENT_OPTIONS, REPAIR_STATUS_OPTIONS } from "../../constants";
 import { deepEqual } from "../../lib/utils";
+import {
+  buildRepairOrderPartsPayload,
+  normalizePartsInput,
+  partsSubtotal,
+  toRepairPartsFormValues,
+  type RepairOrderFormValues,
+  type RepairOrderPartInput,
+} from "../../lib/repair-order";
 import { allowedRepairStatuses } from "../../lib/repair-status";
 import { isRpcEnabled } from "../../services/flags";
 import { repairSave, repairTransition } from "../../services/business";
 import { toServiceError } from "../../services/errors";
+import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
+
+/** 编辑页表单值：故障描述是文本、可改付款方式（与建单页的 labelInValue 不同）。 */
+interface RepairOrderEditFormValues extends RepairOrderFormValues {
+  problem_description?: string;
+  payment_method?: PaymentMethod | null;
+}
 
 export const RepairOrderEdit = () => {
   const translate = useTranslate();
@@ -45,25 +64,27 @@ export const RepairOrderEdit = () => {
       },
     });
 
-  const record = query?.data?.data;
+  const record = query?.data?.data as IRepairOrder | undefined;
 
   // 只展示“当前状态 + 合法迁移目标”，避免提交必然被服务端拒绝的迁移。
   // 单据尚未加载完成时保留全部选项，否则下拉为空，选择会被静默丢弃。
+  const allStatusOptions = useTranslatedOptions(
+    REPAIR_STATUS_OPTIONS,
+    translate,
+  );
   const status_options = useMemo(() => {
-    const all = REPAIR_STATUS_OPTIONS.map((status) => ({
-      ...status,
-      label: translate(status.label),
-    }));
-    if (!record?.status) return all;
+    if (!record?.status) return allStatusOptions;
 
     const allowed = allowedRepairStatuses(record.status);
-    return all.filter((status) => allowed.includes(status.value as string));
-  }, [REPAIR_STATUS_OPTIONS, translate, record?.status]);
+    return allStatusOptions.filter((status) =>
+      allowed.includes(status.value as string),
+    );
+  }, [allStatusOptions, record?.status]);
 
   // 手机型号
   const { selectProps: modelSelectProps } = useSelect({
     resource: "models",
-    defaultValue: [record?.model_id],
+    defaultValue: record?.model_id ? [record.model_id] : undefined,
     optionLabel: "name",
     optionValue: "id",
     onSearch: (value) => [{ field: "name", operator: "contains", value }],
@@ -72,7 +93,9 @@ export const RepairOrderEdit = () => {
 
   // 获取 Form 实例用于监听
   // 🔥 监听配件变化，实现自动计算总价
-  const parts = Form.useWatch("parts", form);
+  const parts = Form.useWatch("parts", form) as
+    | RepairOrderPartInput[]
+    | undefined;
 
   // 2. Select 数据 (配件)
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
@@ -101,14 +124,7 @@ export const RepairOrderEdit = () => {
   useEffect(() => {
     if (record) {
       // 将 ID 转换为 { value, label } 格式，解决显示 UUID 问题
-      const formattedParts = record.repair_order_parts?.map((p: any) => ({
-        component_id: {
-          value: p.component_id,
-          label: `${p.inventory_components?.sku} --- ${p.inventory_components?.name}`, // 回显名称
-        },
-        quantity: p.quantity,
-        unit_price: p.unit_price,
-      }));
+      const formattedParts = toRepairPartsFormValues(record.repair_order_parts);
 
       form.setFieldsValue({
         ...record,
@@ -131,31 +147,16 @@ export const RepairOrderEdit = () => {
     // 这里我们做一个简单判断：如果 parts 列表被修改过，则触发计算
     if (!parts) return;
 
-    // 计算配件总额
-    const partsSum = parts.reduce((sum: number, part: any) => {
-      const price = Number(part?.unit_price) || 0;
-      const qty = Number(part?.quantity) || 1;
-      return sum + price * qty;
-    }, 0);
+    // 计算配件总额（纯函数，见 lib/repair-order.ts）
+    const partsSum = partsSubtotal(parts);
 
     form?.setFieldValue("total_price", partsSum);
   }, [parts, form]);
 
   // 5. 自定义提交
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: RepairOrderEditFormValues) => {
     if (isRpcEnabled("repair") && record?.id) {
-      const parts = ((values.parts || []) as Array<{
-        component_id?: string | { value?: string };
-        quantity?: number;
-        unit_price?: number;
-      }>).map((part) => ({
-        component_id:
-          typeof part.component_id === "string"
-            ? part.component_id
-            : part.component_id?.value ?? "",
-        quantity: Number(part.quantity),
-        unit_price: Number(part.unit_price) || 0,
-      }));
+      const parts = normalizePartsInput(values.parts);
 
       try {
         if (record.status === "completed" && values.status === "delivered") {
@@ -175,12 +176,12 @@ export const RepairOrderEdit = () => {
           id: String(record.id),
           expectedVersion: Number(record.version ?? 0),
           header: {
-            model_id: values.model_id,
+            model_id: values.model_id ?? undefined,
             imei_sn: values.imei_sn,
             problem_description: values.problem_description,
             total_price: Number(values.total_price) || 0,
             deposit: Number(values.deposit) || 0,
-            payment_method: values.payment_method,
+            payment_method: values.payment_method ?? undefined,
           },
           parts,
           toStatus:
@@ -214,28 +215,22 @@ export const RepairOrderEdit = () => {
 
     // B. 处理配件 (全删全加策略)
     if (record?.id) {
-      const newParts =
-        values.parts?.map((p: any) => ({
-          repair_order_id: record.id,
-          // 🔥 关键：因为使用了 labelInValue，这里需要提取 .value
-          component_id: p.component_id?.value || p.component_id,
-          quantity: p.quantity,
-          unit_price: p.unit_price,
-        })) || [];
+      const newParts = buildRepairOrderPartsPayload(record.id, values.parts);
 
-      const oldParts =
-        record.repair_order_parts?.map((p: any) => ({
-          repair_order_id: p.repair_order_id,
-          component_id: p.component_id?.value || p.component_id,
-          quantity: p.quantity,
-          unit_price: p.unit_price,
-        })) || [];
+      const oldParts = (record.repair_order_parts ?? []).map((part) => ({
+        repair_order_id: part.repair_order_id,
+        component_id: part.component_id,
+        quantity: part.quantity,
+        unit_price: part.unit_price,
+      }));
 
       // 如果新老配件一致不需要任何操作
       if (!deepEqual(oldParts, newParts)) {
         // 如果不一致
         //1. 删除老的所有配件
-        const oldIds = record.repair_order_parts?.map((p: any) => p.id) || [];
+        const oldIds = (record.repair_order_parts ?? [])
+          .map((part) => part.id)
+          .filter((id): id is string => typeof id === "string");
         if (oldIds.length > 0) {
           await deleteParts({ resource: "repair_order_parts", ids: oldIds });
         }
@@ -251,13 +246,19 @@ export const RepairOrderEdit = () => {
     }
   };
 
+  // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
+  const saveProps = {
+    ...saveButtonProps,
+    onClick: form.submit,
+    "data-testid": "repair-save",
+  };
   return (
     <Edit
       title={translate("repair_orders.titles.edit", {
         id: record?.readable_id,
       })}
       isLoading={formLoading}
-      saveButtonProps={{ ...saveButtonProps, onClick: form.submit, "data-testid": "repair-save" } as never}
+      saveButtonProps={saveProps}
     >
       <Form {...formProps} layout="vertical" onFinish={handleFinish}>
         {/* 自动化/人工都以此为“单据已加载、可安全编辑”的信号 */}

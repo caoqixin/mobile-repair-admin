@@ -15,7 +15,6 @@
         "requiredPassword": "密码是必填项"
       },
       "buttons": {
-        "submit": "登录",
         "forgotPassword": "忘记密码？",
         "noAccount": "还没有账号？",
         "rememberMe": "记住我"
@@ -35,18 +34,7 @@
       }
     },
     "register": {
-      "title": "注册账户",
-      "fields": {
-        "email": "电子邮箱",
-        "password": "密码"
-      },
-      "errors": {
-        "validEmail": "请输入有效的电子邮箱地址",
-        "requiredEmail": "电子邮箱是必填项",
-        "requiredPassword": "密码是必填项"
-      },
       "buttons": {
-        "submit": "注册",
         "haveAccount": "已有账号？"
       }
     },
@@ -66,8 +54,8 @@
       }
     },
     "error": {
-      "info": "您可能忘记将 {{action}} 组件添加到 {{resource}} 资源中。",
       "404": "抱歉，您访问的页面不存在。",
+      "info": "您可能忘记将 {{action}} 组件添加到 {{resource}} 资源中。",
       "resource404": "请确定您已创建了 {{resource}} 资源。",
       "backHome": "返回首页"
     },
@@ -238,7 +226,6 @@
       "purchase": "进货入库"
     }
   },
-
   "dashboard": {
     "yearly_income": "{{year}} 已确认收入",
     "last_year": "点击查看往年",
@@ -282,8 +269,7 @@
       "buttons": {
         "last_year": "查看往年数据"
       }
-    }
-  ,
+    },
     "status": {
       "pending": "待检测/待报价",
       "approved": "已批准待维修",
@@ -302,7 +288,9 @@
       "inventory_value": "库存估值",
       "year_expense": "本年支出",
       "unknown_cost": "{{parts}} 条维修明细、{{sales}} 条零售明细缺少成本快照，毛利无法计算"
-    }
+    },
+    "load_error": "报表数据加载失败，请稍后重试（当前显示的不是真实数据）。",
+    "fault_breakdown_invalid": "部分故障的机型明细无法解析，已按汇总数展示。"
   },
   "table": {
     "actions": "操作"
@@ -359,8 +347,7 @@
     "repair_orders": {
       "placeholder": "搜索单号 / IMEI / 客户名...",
       "submitButton": "查询"
-    
-  },
+    },
     "stock_entries": {
       "placeholder": "搜索单号 (如 PO-2026...)",
       "submitButton": "查询"
@@ -370,7 +357,6 @@
       "submitButton": "查询"
     }
   },
-
   "categories": {
     "fields": {
       "id": "ID",
@@ -411,10 +397,8 @@
       "warranty": "保修/免费"
     }
   },
-
   "brands": {
     "fields": {
-      "id": "ID",
       "name": "品牌"
     },
     "titles": {
@@ -463,7 +447,6 @@
       "description": "故障描述",
       "created_at": "添加时间"
     },
-
     "titles": {
       "list": "维修故障列表",
       "create": "添加维修故障",
@@ -472,7 +455,6 @@
   },
   "inventory_components": {
     "fields": {
-      "id": "ID",
       "sku": "SKU",
       "name": "配件名称",
       "category": "分类",
@@ -522,8 +504,7 @@
     },
     "text": {
       "sold_out": "库存紧张"
-    }
-  ,
+    },
     "compat": {
       "title": "兼容机型",
       "empty": "未关联机型",
@@ -648,16 +629,9 @@
     "labels": {
       "name": "配件名称",
       "itemName": "商品名称",
-      "quantity": "数量",
-      "unit_price": "单价 (€)",
-      "type": {
-        "title": "类型",
-        "component": "维修配件",
-        "item": "商品"
-      }
+      "quantity": "数量"
     },
     "message": {
-      "created": "工单已保存",
       "created": "工单已保存",
       "success": "入库成功",
       "successDescription": "库存已增加，最新进价已更新，订单已锁定。",
@@ -750,15 +724,12 @@
         "component": "选择配件",
         "price": "单价",
         "quantity": "数量",
-        "add": "添加配件"
-      ,
-          "depositMin": "定金不能为负数",
-          "depositMax": "定金不能高于总价"
-        },
+        "add": "添加配件",
+        "depositMin": "定金不能为负数",
+        "depositMax": "定金不能高于总价"
+      },
       "check": {
-        "unkownComponent": "未知配件",
         "no": "无",
-        "unkownModel": "未知型号",
         "title": "核对维修单信息",
         "customerName": "客户姓名",
         "phone": "联系号码",
@@ -841,8 +812,7 @@
       "customer": "客户创建成功并已选中",
       "model": "型号创建成功",
       "fault": "故障类型创建成功"
-    }
-  ,
+    },
     "cancel": {
       "button": "取消工单",
       "title": "确认取消该维修工单？",
@@ -887,7 +857,8 @@
         "empty": "购物车是空的",
         "user": "无法获取销售员信息",
         "success": "收款成功！",
-        "error": "创建订单失败，请重试"
+        "error": "创建订单失败，请重试",
+        "loadFailed": "商品列表加载失败，请检查网络或权限后重试。"
       }
     },
     "show": {
@@ -911,7 +882,8 @@
       "adjust": "库存盘盈",
       "return": "客户退货",
       "purchase": "采购入库",
-      "repair": "维修订单"
+      "repair": "维修订单",
+      "sale": "零售出库"
     },
     "message": {
       "success": "入库单及明细创建成功！"
@@ -961,13 +933,8 @@
       "description": "描述",
       "created_at": "添加时间"
     },
-    "form": {
-      "create": {
-        "title": "添加供应商"
-      }
-    }
+    "form": {}
   },
-
   "transactions": {
     "titles": {
       "list": "财务明细报表",
@@ -984,16 +951,6 @@
       "repair": "维修单",
       "sale": "销售单",
       "associate": "关联订单"
-    },
-    "options": {
-      "income": "收入",
-      "expense": "支出",
-      "rent": "房租",
-      "salary": "员工工资",
-      "utilities": "水电网费",
-      "purchase": "采购",
-      "refund": "退款",
-      "other": "其他"
     },
     "chart": {
       "empty": "暂无数据",
@@ -1014,8 +971,7 @@
     "placeholder": {
       "category": "选择或输入类别",
       "description": "备注详, 例如: 1月份电费"
-    }
-  ,
+    },
     "categories": {
       "repair_service": "维修服务收入",
       "retail_sales": "零售销售收入",
@@ -1120,17 +1076,17 @@
     }
   },
   "errors": {
-      "version_conflict": "数据已被他人修改，请刷新后重试",
-      "invalid_state": "当前状态不允许该操作",
-      "insufficient_stock": "库存不足",
-      "invalid_input": "输入不合法",
-      "forbidden": "没有权限执行该操作",
-      "not_found": "记录不存在或已被删除",
-      "request_in_progress": "请求正在处理中，请稍候",
-      "immutable": "该记录已过账，不能直接修改；请使用冲销",
-      "request_conflict": "请求键冲突：相同请求键提交了不同内容",
-      "upgrade_required": "系统正在升级，请稍后重试",
-      "network": "网络异常，请重试",
-      "unknown": "操作失败，请联系管理员"
+    "version_conflict": "数据已被他人修改，请刷新后重试",
+    "invalid_state": "当前状态不允许该操作",
+    "insufficient_stock": "库存不足",
+    "invalid_input": "输入不合法",
+    "forbidden": "没有权限执行该操作",
+    "not_found": "记录不存在或已被删除",
+    "request_in_progress": "请求正在处理中，请稍候",
+    "immutable": "该记录已过账，不能直接修改；请使用冲销",
+    "request_conflict": "请求键冲突：相同请求键提交了不同内容",
+    "upgrade_required": "系统正在升级，请稍后重试",
+    "network": "网络异常，请重试",
+    "unknown": "操作失败，请联系管理员"
   }
 }

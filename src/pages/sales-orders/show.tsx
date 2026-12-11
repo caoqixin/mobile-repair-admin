@@ -21,6 +21,7 @@ import {
 import { useReactToPrint } from "react-to-print";
 import dayjs from "dayjs";
 import { formatCurrency } from "../../lib/utils";
+import type { ISalesOrderItem } from "../../interface";
 
 const { Title, Text } = Typography;
 
@@ -170,7 +171,7 @@ export const SalesOrderShow = () => {
           >
             <Table.Column
               title={renderBilingual("Prodotto", "商品", true)}
-              render={(_, item: any) => (
+              render={(_, item: ISalesOrderItem) => (
                 <div>
                   <Text strong style={{ fontSize: 14 }}>
                     {item.inventory_items?.name || "Prodotto Sconosciuto"}
@@ -197,7 +198,7 @@ export const SalesOrderShow = () => {
             <Table.Column
               title={renderBilingual("Subtotale", "小计", true)}
               align="right"
-              render={(_, item: any) => (
+              render={(_, item: ISalesOrderItem) => (
                 <Text strong>
                   {formatCurrency(
                     (item.quantity || 0) * (item.unit_price || 0),

@@ -98,7 +98,7 @@ export const Quote = () => {
   const {
     tableProps,
     tableQuery: { isLoading },
-  } = useTable({
+  } = useTable<QuoteRow>({
     resource: isPartner ? "partner_inventory_view" : "component_compatibility",
     syncWithLocation: false,
     pagination: { mode: "off" }, // 报价列表不分页
@@ -185,7 +185,7 @@ export const Quote = () => {
             style={{ width: "100%" }}
             filterOption={false}
             suffixIcon={<SearchOutlined />}
-            onChange={(val) => setSelectedModel(val as unknown as number)}
+            onChange={(val) => setSelectedModel(Number(val) || null)}
             notFoundContent={null}
             autoFocus
           />
@@ -201,10 +201,9 @@ export const Quote = () => {
         ) : (
           <Table
             {...tableProps}
-            rowKey={(record) => {
-              const row = record as unknown as QuoteRow;
-              return isPartner ? String(row.component_id) : String(row.id);
-            }}
+            rowKey={(record) =>
+              isPartner ? String(record.component_id) : String(record.id)
+            }
             pagination={false}
             size="middle"
             loading={isLoading}

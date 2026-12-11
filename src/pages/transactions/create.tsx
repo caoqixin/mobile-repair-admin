@@ -11,48 +11,69 @@ import {
 } from "antd";
 import { useNavigation, useNotification, useTranslate } from "@refinedev/core";
 import { EuroCircleOutlined } from "@ant-design/icons";
-import { ITransaction } from "../../interface";
+import type {
+  ITransaction,
+  PaymentMethod,
+  TransactionType,
+} from "../../interface";
 import { PAYMENT_OPTIONS } from "../../constants";
 import { isRpcEnabled } from "../../services/flags";
 import { transactionCreate } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { MANUAL_CATEGORY_KEYS } from "../../lib/finance";
+import { useTxInvalidation } from "../../hooks/useTxInvalidation";
+
+/** 手工收支表单值（category 是 tags 选择器，可能以数组形式回传）。 */
+interface TransactionFormValues {
+  type?: TransactionType;
+  category?: string | string[];
+  amount?: number;
+  payment_method?: PaymentMethod;
+  description?: string;
+}
 
 export const TransactionsCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { list } = useNavigation();
+  const { afterManualTransaction } = useTxInvalidation();
   const { formProps, saveButtonProps } = useForm<ITransaction>({
     redirect: "list",
   });
 
-  const handleFinish = async (values: Record<string, unknown>) => {
+  const handleFinish = async (values: TransactionFormValues) => {
     if (isRpcEnabled("transaction")) {
       try {
         const category = Array.isArray(values.category)
           ? values.category[0]
           : values.category;
         await transactionCreate({
-          type: values.type as never,
+          type: values.type ?? "expense",
           category: String(category ?? ""),
           amount: Number(values.amount),
-          paymentMethod: values.payment_method as never,
-          description: (values.description as string | undefined) ?? null,
+          paymentMethod: values.payment_method ?? "cash",
+          description: values.description ?? null,
         });
-        open?.({ type: "success", message: translate("transactions.message.success") });
+        await afterManualTransaction();
+        open?.({
+          type: "success",
+          message: translate("transactions.message.success"),
+        });
         list("transactions");
       } catch (error) {
         open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
       }
       return;
     }
-    await formProps.onFinish?.(values);
+    await formProps.onFinish?.(values as Record<string, unknown>);
   };
 
+  // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
+  const saveProps = { ...saveButtonProps, "data-testid": "transaction-save" };
   return (
     <Create
       title={translate("transactions.titles.create")}
-      saveButtonProps={{ ...saveButtonProps, "data-testid": "transaction-save" } as never}
+      saveButtonProps={saveProps}
     >
       <Form
         {...formProps}

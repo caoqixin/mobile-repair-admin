@@ -1,4 +1,5 @@
-import type { OrderStatus } from "../interface";
+import type { IRepairOrderPart, OrderStatus } from "../interface";
+import type { RepairPartInput } from "../services/types";
 
 /**
  * 维修建单表单值 -> 数据库载荷
@@ -7,7 +8,8 @@ import type { OrderStatus } from "../interface";
  * 纯函数，便于用单元测试锁定“表单有值就必须写入”的回归。
  */
 export interface RepairOrderPartInput {
-  component_id?: string | { value?: string } | null;
+  /** 兼容纯字符串与 AntD labelInValue。 */
+  component_id?: string | { value?: string; label?: string } | null;
   quantity?: number | null;
   unit_price?: number | null;
 }
@@ -66,34 +68,71 @@ export const normalizeOptionalText = (value: unknown): string | null => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
-/** 过滤掉未选配件的空行，并给出安全的默认数量/单价。 */
+/**
+ * 过滤掉未选配件的空行，并给出安全的默认数量/单价。
+ * 输出只保留 `component_id/quantity/unit_price`（不带表单里的其他字段）。
+ */
 export const normalizePartsInput = (
   parts: RepairOrderPartInput[] | null | undefined,
-): RepairOrderPartInput[] => {
+): RepairPartInput[] => {
   if (!Array.isArray(parts)) return [];
 
   return parts
-    .map((part) => {
+    .map((part): RepairPartInput | null => {
+      const raw = part?.component_id;
       const componentId =
-        typeof part?.component_id === "string"
-          ? part.component_id
-          : part?.component_id?.value;
-      return { ...part, component_id: componentId };
-    })
-    .filter(
-      (part) =>
-        part && typeof part.component_id === "string" && part.component_id !== "",
-    )
-    .map((part) => {
+        typeof raw === "string" ? raw : (raw?.value ?? undefined);
+      if (!componentId) return null;
+
       const quantity = Number(part.quantity);
       const unitPrice = Number(part.unit_price);
       return {
-        component_id: part.component_id as string,
+        component_id: componentId,
         quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
         unit_price: Number.isFinite(unitPrice) ? unitPrice : 0,
       };
-    });
+    })
+    .filter((part): part is RepairPartInput => part !== null);
 };
+
+/** 配件小计（数量 × 单价）；数量缺省按 1，与表单默认值一致。 */
+export const partsSubtotal = (
+  parts: RepairOrderPartInput[] | null | undefined,
+): number =>
+  (parts ?? []).reduce((sum, part) => {
+    const price = Number(part?.unit_price) || 0;
+    const quantity = Number(part?.quantity) || 1;
+    return sum + price * quantity;
+  }, 0);
+
+/** 数据库配件行 → 表单回显值（labelInValue + 名称快照）。 */
+export const toRepairPartsFormValues = (
+  parts: IRepairOrderPart[] | null | undefined,
+): RepairOrderPartInput[] =>
+  (parts ?? []).map((part) => {
+    const component = part.inventory_components;
+    return {
+      component_id: {
+        value: part.component_id ?? undefined,
+        // 用快照名称回显：库存为 0 的配件不会出现在下拉选项里，避免显示 UUID
+        label: component ? `${component.sku} --- ${component.name}` : undefined,
+      },
+      quantity: part.quantity ?? 0,
+      unit_price: part.unit_price ?? 0,
+    };
+  });
+
+/** 表单配件 → `repair_order_parts` 写入行（legacy 全删全加）。 */
+export const buildRepairOrderPartsPayload = (
+  repairOrderId: string,
+  parts: RepairOrderPartInput[] | null | undefined,
+): RepairOrderPartPayload[] =>
+  normalizePartsInput(parts).map((part) => ({
+    repair_order_id: repairOrderId,
+    component_id: part.component_id,
+    quantity: part.quantity,
+    unit_price: part.unit_price,
+  }));
 
 export const buildRepairOrderCreatePayload = (
   values: RepairOrderFormValues,
@@ -114,14 +153,3 @@ export const buildRepairOrderCreatePayload = (
     technician_id: technicianId ?? null,
   };
 };
-
-export const buildRepairOrderPartsPayload = (
-  repairOrderId: string,
-  parts: RepairOrderPartInput[] | null | undefined,
-): RepairOrderPartPayload[] =>
-  normalizePartsInput(parts).map((part) => ({
-    repair_order_id: repairOrderId,
-    component_id: part.component_id as string,
-    quantity: part.quantity as number,
-    unit_price: part.unit_price as number,
-  }));

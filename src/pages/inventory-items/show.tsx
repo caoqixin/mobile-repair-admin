@@ -129,7 +129,7 @@ export const InventoryItemsShow = () => {
             <div style={{ textAlign: "center", marginBottom: 24 }}>
               <Statistic
                 title={translate("inventory_items.fields.stock")}
-                value={record?.stock_quantity}
+                value={record?.stock_quantity ?? undefined}
                 prefix={<InboxOutlined />}
                 valueStyle={{
                   color:
