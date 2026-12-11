@@ -1,7 +1,6 @@
 import { Create, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
-  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -21,7 +20,6 @@ export const InventoryComponentsCreate = () => {
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const translate = useTranslate();
   const { open } = useNotification();
-  const { list } = useNavigation();
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
   const { mutate } = useCreateMany({
     resource: "component_compatibility",
@@ -82,7 +80,8 @@ export const InventoryComponentsCreate = () => {
           type: "success",
           message: translate("inventory_components.message.saved"),
         });
-        list("inventory_components");
+        // Refine 的 list() 在异步保存后不一定触发跳转，显式导航更可靠
+        window.location.assign("/inventory_components");
       } catch (error) {
         open?.({
           type: "error",

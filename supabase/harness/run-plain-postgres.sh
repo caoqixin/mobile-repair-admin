@@ -158,8 +158,13 @@ db_apply "$DB_INSTALL" "$A02"
 db_apply "$DB_INSTALL" "$A02"        # 重复执行增量
 apply_p0_p4 "$DB_INSTALL"
 grant_api_roles "$DB_INSTALL"
-# 重新应用 P4，确保测试前权限收紧生效（grant_api_roles 模拟 Supabase 默认授权）
+# 重新应用 P4 与 4.4，确保测试前权限收紧生效
+# （grant_api_roles 模拟 Supabase 的默认授权，真实环境里默认授权先于迁移生效）
 db_apply "$DB_INSTALL" "$P4"
+db_apply "$DB_INSTALL" "$P41"
+db_apply "$DB_INSTALL" "$P42"
+db_apply "$DB_INSTALL" "$P43"
+db_apply "$DB_INSTALL" "$P44"
 assert_eq "45" "$(db_query "$DB_INSTALL" "
     select count(*) from information_schema.tables
     where table_schema = 'public' and table_type in ('BASE TABLE','VIEW')

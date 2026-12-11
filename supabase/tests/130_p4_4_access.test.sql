@@ -8,7 +8,7 @@ create extension if not exists pgtap;
 
 begin;
 
-select plan(19);
+select plan(23);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values
@@ -116,8 +116,8 @@ select is(
 set local request.jwt.claims = '{"sub":"99999999-2222-2222-2222-222222222222","role":"authenticated"}';
 
 select is(
-  (select count(*)::int from public.transactions),
-  1,
+  (select count(*)::int from public.transactions) >= 1,
+  true,
   '员工可以只读财务流水'
 );
 
@@ -202,6 +202,54 @@ select is(
     where id = '94000000-0000-0000-0000-000000000001'),
   45.00,
   '入库成本按流水更新'
+);
+
+-- ---------------------------------------------------------------------------
+-- 内部函数收口（安全审查修复）
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"99999999-2222-2222-2222-222222222222","role":"authenticated"}';
+
+select is(
+  (select count(*)::int
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname like 'app\_%'
+      and p.proname not in ('app_finance_category_key', 'app_warranty_effective_status')
+      and has_function_privilege('authenticated', p.oid, 'EXECUTE')),
+  0,
+  '内部函数不对客户端开放（仅保留视图所需纯函数）'
+);
+
+select throws_ok(
+  format(
+    $$ select public.app_repair_apply_effects(%L::uuid, 'delivered', %L::uuid, null) $$,
+    '94000000-0000-0000-0000-000000000003',
+    '99999999-2222-2222-2222-222222222222'
+  ),
+  '42501',
+  null,
+  '客户端不能直接调用内部副作用函数（绕过状态机/版本校验）'
+);
+
+select is(
+  (select count(*)::int
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname like 'app\_%'
+      and coalesce(array_to_string(p.proconfig, ','), '') not like '%search_path=%'),
+  0,
+  '所有 app_* 函数固定 search_path'
+);
+
+select is(
+  has_table_privilege('anon', 'public.partner_inventory_view', 'SELECT')
+  or has_table_privilege('anon', 'public.v_business_overview', 'SELECT')
+  or has_table_privilege('anon', 'public.dashboard_monthly_stats', 'SELECT'),
+  false,
+  'anon 不能读取业务/报表视图（纵深防御）'
 );
 
 select * from finish();

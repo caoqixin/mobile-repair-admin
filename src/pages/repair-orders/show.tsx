@@ -27,6 +27,13 @@ import { WARRANTY_STATUS_META, effectiveWarrantyStatus } from "../../lib/warrant
 
 const { Title, Text } = Typography;
 
+type WarrantyRef = {
+  id: string;
+  readable_id?: string | null;
+  status?: string | null;
+  end_date?: string | null;
+};
+
 export const RepairOrderShow = () => {
   const translate = useTranslate();
   const { show } = useNavigation();
@@ -39,7 +46,7 @@ export const RepairOrderShow = () => {
   const { data, isLoading } = query;
   const record = data?.data;
 
-  const renderWarrantyLink = (warranty: any) => {
+  const renderWarrantyLink = (warranty?: WarrantyRef | null) => {
     if (!warranty) return null;
     const state = effectiveWarrantyStatus(warranty);
     const meta = WARRANTY_STATUS_META[state];

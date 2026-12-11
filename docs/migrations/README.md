@@ -30,8 +30,15 @@
 | `20260303000000_p4_3_reporting.sql` | `transactions.category_key`（含映射与回填）、`sales_order_items.cost_price` 快照、业务日统计/毛利/概览视图、重建 `dashboard_*` | P0–P4 |
 | `20260304000000_p4_4_access.sql` | 合作商机型/品牌读取、`partner_inventory_view`（definer + 最小字段）、员工财务只读、客户不可删除、改价守卫、`api_transaction_create` 仅管理员 | P4、4.1–4.3 |
 
-均为**加法 + 收紧**迁移，可重复执行（`create or replace` / `if not exists` / 幂等回填）。4.3 会重建
-`dashboard_category_stats`（列结构变化），其余统计视图保留列顺序并追加新列。
+均为**加法 + 收紧**迁移，可重复执行（`create or replace` / `if not exists` / `drop policy if exists` / 幂等回填）。
+统计视图保留原列顺序并追加新列（`dashboard_category_stats` 亦保留旧列 `category`），未升级的前端不会因缺列空白。
+
+4.4 额外做安全收口：除 `app_finance_category_key`、`app_warranty_effective_status`（供 security_invoker 视图使用）外，
+所有 `app_*` 内部函数收回 `PUBLIC/anon/authenticated` 的 EXECUTE；固定相关函数 `search_path`；
+`anon` 收回全部业务/报表视图的 SELECT。
+
+**升级验证（本机 Supabase PostgreSQL 17.12）**：第三阶段库（11 个迁移）按序应用 4.1 → 4.2 → 4.3 → 4.4 成功，
+随后 13 个 pgTAP 文件 184 断言通过；纯 PostgreSQL 16 runner 109 PASS（含安装/重放/回滚/并发/权限）。
 
 ## 执行顺序
 

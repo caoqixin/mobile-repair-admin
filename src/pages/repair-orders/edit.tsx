@@ -47,15 +47,17 @@ export const RepairOrderEdit = () => {
 
   const record = query?.data?.data;
 
-  // 只展示“当前状态 + 合法迁移目标”，避免提交必然被服务端拒绝的迁移
+  // 只展示“当前状态 + 合法迁移目标”，避免提交必然被服务端拒绝的迁移。
+  // 单据尚未加载完成时保留全部选项，否则下拉为空，选择会被静默丢弃。
   const status_options = useMemo(() => {
-    const allowed = allowedRepairStatuses(record?.status);
-    return REPAIR_STATUS_OPTIONS.filter((status) =>
-      allowed.includes(status.value as string),
-    ).map((status) => ({
+    const all = REPAIR_STATUS_OPTIONS.map((status) => ({
       ...status,
       label: translate(status.label),
     }));
+    if (!record?.status) return all;
+
+    const allowed = allowedRepairStatuses(record.status);
+    return all.filter((status) => allowed.includes(status.value as string));
   }, [REPAIR_STATUS_OPTIONS, translate, record?.status]);
 
   // 手机型号
@@ -258,6 +260,10 @@ export const RepairOrderEdit = () => {
       saveButtonProps={{ ...saveButtonProps, onClick: form.submit, "data-testid": "repair-save" } as never}
     >
       <Form {...formProps} layout="vertical" onFinish={handleFinish}>
+        {/* 自动化/人工都以此为“单据已加载、可安全编辑”的信号 */}
+        {record?.status ? (
+          <span data-testid="repair-edit-ready" style={{ display: "none" }} />
+        ) : null}
         <Row gutter={24}>
           <Col span={16}>
             <Card
@@ -292,6 +298,7 @@ export const RepairOrderEdit = () => {
                     <Select
                       data-testid="repair-status"
                       options={status_options}
+                      disabled={!record?.status}
                       placeholder={translate(
                         "repair_orders.form.price.statusPlaceholder",
                       )}

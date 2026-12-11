@@ -40,7 +40,8 @@ export const PurchaseOrderShow = () => {
     meta: {
       // 联表查询：供应商名称，以及 items 下的配件详情
       select:
-        "*, suppliers(name), profiles(full_name), purchase_order_items(*, inventory_components(sku, name), inventory_items(sku, name))",
+        /* P0 给 purchase_orders 增加了 received_by → profiles，必须显式指定外键，否则 PostgREST 返回 300 */
+        "*, suppliers(name), creator:profiles!purchase_orders_created_by_fkey(full_name), purchase_order_items(*, inventory_components(sku, name), inventory_items(sku, name))",
     },
   });
 
@@ -188,7 +189,7 @@ export const PurchaseOrderShow = () => {
               <Descriptions.Item
                 label={translate("purchase_orders.fields.operator")}
               >
-                {record?.profiles?.full_name}
+                {record?.creator?.full_name}
               </Descriptions.Item>
               <Descriptions.Item
                 label={translate(

@@ -17,19 +17,28 @@
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
 
-**第四阶段环境限制**：本轮开发机没有 Docker（WSL `dockerd` 未运行、`sudo` 需密码），因此
-`supabase start/reset`、`supabase test db`、集成测试、Playwright 与容器验收**未执行**。
-可执行并通过的是：typecheck、lint、Vitest、build、pgTAP（`pg_prove` 直连独立 PostgreSQL 16）与纯 PG runner。
+**第四阶段收尾环境**：WSL 已加入 `docker` 组，本地 Supabase（PG 17.12）与 Docker 均可用，因此
+`supabase db reset`（15 迁移）、`supabase test db`（13 文件/184 断言）、集成测试（14）、
+Playwright 全量（23）与容器验收**均已实际执行**。
+
+本机注意事项：
+
+- WSL VM 空闲约 1 分钟会被回收，导致 Docker/Supabase 重启、测试出现 `ECONNREFUSED`；
+  跑长测试时保持一个 `wsl -d Ubuntu-24.04 -- sleep 3600` 会话。
+- Windows 的 Hyper-V 动态端口保留区间可能覆盖 54321–54323（`netsh int ipv4 show excludedportrange protocol=tcp` 可查）。
+  临时办法是把 `supabase/config.jsonc` 的本地端口整体 +1000（完成后恢复）；永久办法是管理员执行 `net stop winnat && net start winnat`。
+- `5173` 可能被系统占用，Playwright 使用 `E2E_PORT=5188`。
 
 ## 第四阶段测试（4.1–4.5）
 
 | 层 | 内容 | 状态 |
 | --- | --- | --- |
 | 单元 | `warranty.test.ts`（15）、`component.test.ts`（9）、`finance.test.ts`（14）、`repair-status.test.ts`（10）、`access-control.test.ts`（8，已按新矩阵更新） | 通过：9 文件 / 82 用例 |
-| pgTAP | `100_p4_1_warranty.test.sql`（27）、`110_p4_2_component.test.sql`（18）、`120_p4_3_reporting.test.sql`（31）、`130_p4_4_access.test.sql`（19） | 通过（pg_prove，独立 PG 16） |
-| 纯 PG runner | 12 个迁移的安装/重放/升级/回滚/并发/原子性/P4 权限 | **105 PASS / 0 FAIL** |
-| 浏览器 | `tests/e2e/phase4.spec.ts`（取消、冲销、返修、作废、配件表单、合作商隔离、密码恢复、403 路由） | **已编写，未执行** |
-| 本地 Supabase / 集成 / 容器 | — | **未执行（无 Docker）** |
+| pgTAP | `100`（27）、`110`（18）、`120`（34）、`130`（23）；合计 13 文件 **184 断言** | 通过：本地 Supabase **PG 17.12** 与纯 PG 16 runner |
+| 纯 PG runner | 15 个迁移的安装/重放/升级/回滚/并发/原子性/P4+4.4 权限 | **109 PASS / 0 FAIL** |
+| 集成 | 4 文件 / 14 用例（含 4.4 合作商视图与财务只读） | 通过（本机 Supabase） |
+| 浏览器 | `phase4.spec.ts`（8）+ `regression.spec.ts`（5：采购全流程、双会话并发、Dashboard 核对、双语+`VITE_TX_CATALOG`、P4+legacy） | **23/23 通过** |
+| 容器 | `npm run container:verify` | 通过（首页/2 个深链/静态资源/镜像无 `.env`）；另有 `docker build --no-cache` 全量构建通过 |
 
 ## 第三阶段测试（P0–P4）
 
@@ -109,6 +118,20 @@ VITE_TX_TRANSACTION=rpc
 VITE_TX_CATALOG=rpc   # 第四阶段：配件档案 + 兼容机型原子保存
 ```
 
+无 Docker 时可直接用运行中的本地 Supabase 跑 pgTAP / 集成 / E2E（只连 127.0.0.1）：
+
+```sh
+# pgTAP（容器内的 psql 换成直连 54322）
+PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGPASSWORD=postgres   pg_prove -d postgres supabase/tests/*.test.sql
+
+# 集成 + E2E（使用本地栈的标准 anon/service_role 开发密钥）
+export TEST_SUPABASE_URL=http://127.0.0.1:54321
+export TEST_SUPABASE_ANON_KEY=<本地 anon key>
+export TEST_SUPABASE_SERVICE_ROLE_KEY=<本地 service_role key>
+npm run test:integration
+E2E_PORT=5188 npm run test:e2e    # 5173 在本机可能被占用
+```
+
 重新启动 `npm run dev`。默认（未设置）为 legacy，适用于尚未应用 P4 的生产环境。
 
 ## P4 迁移前检查（合成脏数据）
@@ -153,7 +176,7 @@ Runner 会创建多个一次性数据库，依次验证：
 
 `supabase/harness/00_supabase_shim.sql` 模拟 Supabase 的角色、`auth.users`、`auth.uid()` 和表级授权。它**不模拟** PostgREST/GoTrue，所以不能替代集成测试。
 
-已验证结果（第四阶段）：**105 PASS / 0 FAIL**（PostgreSQL 16.16 + pgTAP 1.3.2，13 个 pgTAP 文件全部通过）。Runner 会保留 `mr_verify_*` 数据库便于排查，重复运行会自动重建；确认无用后可手动 `dropdb`。
+已验证结果（第四阶段收尾）：**109 PASS / 0 FAIL**（PostgreSQL 16.16 + pgTAP 1.3.2；13 个 pgTAP 文件 184 断言全部通过）。Runner 会保留 `mr_verify_*` 数据库便于排查，重复运行会自动重建；确认无用后可手动 `dropdb`。
 
 ## 容器验收（`scripts/verify-container.sh`）
 

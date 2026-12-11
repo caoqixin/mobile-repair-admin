@@ -2,7 +2,6 @@ import { Edit, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
-  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
@@ -27,7 +26,6 @@ export const InventoryComponentsEdit = () => {
   const [isInitialized, setIsInitialized] = useState(false);
   const translate = useTranslate();
   const { open } = useNotification();
-  const { list } = useNavigation();
 
   // 用于联动：选了品牌后，机型下拉框只显示该品牌的机型
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
@@ -139,7 +137,7 @@ export const InventoryComponentsEdit = () => {
           type: "success",
           message: translate("inventory_components.message.saved"),
         });
-        list("inventory_components");
+        window.location.assign("/inventory_components");
       } catch (error) {
         open?.({
           type: "error",

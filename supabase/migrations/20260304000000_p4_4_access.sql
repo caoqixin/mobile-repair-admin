@@ -11,6 +11,7 @@
 
 -- 1) 合作商：机型/品牌只读（报价依赖）
 drop policy if exists "Partner read models" on public.models;
+drop policy if exists "Partner read models" on public.models;
 create policy "Partner read models" on public.models
 for select using (public.get_my_role() = 'partner');
 
@@ -46,15 +47,18 @@ drop policy if exists "Partner read category" on public.categories;
 
 -- 3) 档案最小可见：合作商只能读自己；员工/管理员保持原有策略（A01 提案另议）
 drop policy if exists "Staff read profiles" on public.profiles;
+drop policy if exists "Staff read profiles" on public.profiles;
 create policy "Staff read profiles" on public.profiles
 for select using (public.get_my_role() in ('technician', 'front_desk'));
 
+drop policy if exists "Users read own profile" on public.profiles;
 drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile" on public.profiles
 for select using (id = auth.uid());
 
 -- 4) 财务对前台/技师只读（写入已由 P4 撤销表级权限，只保留 RPC）
 drop policy if exists "Staff manage transactions" on public.transactions;
+drop policy if exists "Staff read transactions" on public.transactions;
 create policy "Staff read transactions" on public.transactions
 for select using (public.get_my_role() in ('technician', 'front_desk'));
 
@@ -64,10 +68,13 @@ drop policy if exists "Staff read customers" on public.customers;
 drop policy if exists "Staff insert customers" on public.customers;
 drop policy if exists "Staff update customers" on public.customers;
 
+drop policy if exists "Staff read customers" on public.customers;
 create policy "Staff read customers" on public.customers
 for select using (public.get_my_role() in ('technician', 'front_desk'));
+drop policy if exists "Staff insert customers" on public.customers;
 create policy "Staff insert customers" on public.customers
 for insert with check (public.get_my_role() in ('technician', 'front_desk'));
+drop policy if exists "Staff update customers" on public.customers;
 create policy "Staff update customers" on public.customers
 for update using (public.get_my_role() in ('technician', 'front_desk'))
 with check (public.get_my_role() in ('technician', 'front_desk'));
@@ -163,6 +170,81 @@ begin
   return NEW;
 end;
 $fn$;
+
+-- 8) 内部函数收口（安全审查发现）
+--    P1–P3 新增的 app_* 内部函数默认带 PUBLIC EXECUTE，
+--    客户端可直接 RPC 调用（例如 app_repair_apply_effects 可跳过状态机/版本校验）。
+--    除“供 security_invoker 视图调用的纯函数”外，一律只保留 postgres/service_role。
+do $app_privileges$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as signature
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname like 'app\_%'
+      and p.proname not in (
+        -- 纯函数：被 security_invoker 视图按调用者权限执行，必须保留 authenticated
+        'app_finance_category_key',
+        'app_warranty_effective_status'
+      )
+  loop
+    execute format(
+      'revoke all on function %s from public, anon, authenticated', r.signature);
+    execute format(
+      'grant execute on function %s to postgres, service_role', r.signature);
+  end loop;
+end;
+$app_privileges$;
+
+-- 内部函数的 search_path 统一固定（纯函数同样适用）
+alter function public.app_business_date() set search_path = '';
+alter function public.app_repair_transition_allowed(text, text) set search_path = '';
+alter function public.app_finance_category_key(text) set search_path = '';
+alter function public.get_my_role() set search_path = '';
+
+-- anon 不需要任何报表/业务视图（RLS 已过滤，此处为纵深防御）
+do $anon_views$
+declare
+  v text;
+begin
+  foreach v in array array[
+    'partner_inventory_view',
+    'v_warranty_claim_chain',
+    'v_finance_ledger',
+    'v_repair_bookings',
+    'v_finance_monthly',
+    'v_finance_yearly',
+    'v_repair_monthly_bookings',
+    'v_repair_yearly_bookings',
+    'v_business_overview',
+    'v_repair_order_margins',
+    'v_retail_order_margins',
+    'v_stock_ledger_balance',
+    'v_document_ledger',
+    'v_document_income',
+    'v_reconciliation_issues',
+    'dashboard_monthly_stats',
+    'dashboard_yearly_stats',
+    'dashboard_inventory_summary',
+    'dashboard_status_stats',
+    'dashboard_top_models',
+    'dashboard_fault_stats',
+    'dashboard_financial_summary',
+    'dashboard_category_stats'
+  ]
+  loop
+    if exists (
+      select 1 from information_schema.views
+      where table_schema = 'public' and table_name = v
+    ) then
+      execute format('revoke all on public.%I from anon', v);
+    end if;
+  end loop;
+end;
+$anon_views$;
 
 -- 8) 手工收支仅管理员（记账属于敏感动作）
 create or replace function public.api_transaction_create(

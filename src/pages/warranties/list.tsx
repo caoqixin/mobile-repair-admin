@@ -28,6 +28,11 @@ import {
 
 const { Text } = Typography;
 
+type WarrantyRow = {
+  status?: string | null;
+  end_date?: string | null;
+};
+
 export const WarrantyList = () => {
   const translate = useTranslate();
   const {
@@ -63,7 +68,7 @@ export const WarrantyList = () => {
   });
 
   // 状态颜色映射：统一走 lib/warranty（与服务端 app_warranty_effective_status 同口径）
-  const getStatusTag = (record: any) => {
+  const getStatusTag = (record: WarrantyRow) => {
     const state = effectiveWarrantyStatus(record);
     const conf = WARRANTY_STATUS_META[state] ?? {
       color: "default",

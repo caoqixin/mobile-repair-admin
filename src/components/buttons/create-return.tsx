@@ -15,8 +15,21 @@ import {
   isWarrantyClaimable,
 } from "../../lib/warranty";
 
+type WarrantyReturnRecord = {
+  id: string | number;
+  status?: string | null;
+  end_date?: string | null;
+  claim_count?: number | null;
+  customer_id?: string | null;
+  repair_orders?: {
+    readable_id?: string | null;
+    model_id?: number | null;
+    imei_sn?: string | null;
+  } | null;
+};
+
 type Props = {
-  record: any; // 传入当前的保修单记录
+  record: WarrantyReturnRecord;
 };
 
 export const CreateReturnButton = ({ record }: Props) => {

@@ -210,7 +210,8 @@ select public.api_transaction_create(
 ) as tx2 \gset
 
 select is(
-  (select count(*)::int from public.transactions where source_kind = 'manual'),
+  (select count(*)::int from public.transactions
+    where event_key = 'manual:50000000-0000-0000-0000-000000000009'),
   1,
   '手工收支同键只记一次'
 );

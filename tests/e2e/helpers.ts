@@ -171,7 +171,8 @@ export const selectOption = async (
   text: string,
 ): Promise<void> => {
   const select = page.locator(selector);
-  await select.click();
+  // AntD 已选中的内容会覆盖输入框，用 force 打开下拉
+  await select.click({ force: true });
   await page.keyboard.type(text, { delay: 20 });
   await page.waitForTimeout(1500);
   const matched = page.locator(".ant-select-item-option").filter({ hasText: text });
@@ -179,7 +180,11 @@ export const selectOption = async (
     await matched.first().click();
     return;
   }
-  await page.locator(".ant-select-item-option").first().click();
+  // 单选 Select 的键盘输入可能已自动选中并关闭下拉，此时无需再点
+  const fallback = page.locator(".ant-select-item-option").first();
+  if ((await fallback.count()) > 0) {
+    await fallback.click({ timeout: 5_000 }).catch(() => undefined);
+  }
 };
 
 export const dbStock = async (

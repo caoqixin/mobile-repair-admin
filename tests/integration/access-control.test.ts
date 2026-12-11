@@ -106,17 +106,48 @@ describeIfLocal("角色与 RLS", () => {
     expect(brandError).not.toBeNull();
   });
 
-  it("伙伴只能读配件相关数据", async () => {
+  it("伙伴只能通过伙伴视图读取报价，不能直接读配件表", async () => {
     const partner = await createUserWithRole("partner", fixtures.suffix);
     const client = await signIn(partner.email, partner.password);
 
+    // 4.4：配件表对 partner 关闭（成本/精确库存不下发）
     const { data: components, error: componentError } = await client
       .from("inventory_components")
-      .select("id, sku, partner_repair_price")
+      .select("id, sku, cost_price, stock_quantity")
       .eq("sku", `IT-P-${fixtures.suffix}`);
 
     expect(componentError).toBeNull();
-    expect(components).toHaveLength(1);
+    expect(components).toEqual([]);
+
+    // 伙伴视图：只有安全字段，且不含成本/精确库存列
+    const { data: view, error: viewError } = await client
+      .from("partner_inventory_view")
+      .select("*")
+      .eq("component_id", fixtures.componentId);
+
+    expect(viewError).toBeNull();
+    expect(view).toHaveLength(1);
+    expect(Object.keys(view?.[0] ?? {})).not.toContain("cost_price");
+    expect(Object.keys(view?.[0] ?? {})).not.toContain("stock_quantity");
+    expect(view?.[0]?.in_stock).toBe(true);
+    // 种子数据的伙伴价为 18
+    expect(Number(view?.[0]?.price)).toBe(18);
+
+    // 机型与品牌可读（报价需要）
+    const { data: models, error: modelError } = await client
+      .from("models")
+      .select("id")
+      .eq("id", fixtures.modelId);
+    expect(modelError).toBeNull();
+    expect(models).toHaveLength(1);
+
+    // 财务/客户/其他员工档案不可见
+    const { data: transactions, error: txError } = await client
+      .from("transactions")
+      .select("id")
+      .limit(1);
+    expect(txError).toBeNull();
+    expect(transactions).toEqual([]);
 
     const { data: repairs, error: repairError } = await client
       .from("repair_orders")
@@ -132,6 +163,13 @@ describeIfLocal("角色与 RLS", () => {
     expect(customerError).toBeNull();
     expect(customers).toEqual([]);
 
+    const { data: profiles, error: profileError } = await client
+      .from("profiles")
+      .select("id");
+    expect(profileError).toBeNull();
+    expect(profiles?.length).toBe(1);
+
+    // 价格列不可直接改（无 UPDATE 权限 → 返回空，不报错）
     const { data: updated, error: writeError } = await client
       .from("inventory_components")
       .update({ partner_repair_price: 1 })

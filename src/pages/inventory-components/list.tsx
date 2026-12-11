@@ -27,6 +27,10 @@ import { useInventoryOptions } from "../../hooks/useInventoryOptions";
 import { isRpcEnabled } from "../../services/flags";
 import { ComponentDeleteButton } from "../../components/buttons";
 
+type ComponentRow = IInventoryComponent & {
+  component_compatibility?: Array<{ model_id?: number }> | null;
+};
+
 export const InventoryComponentsList = () => {
   const translate = useTranslate();
   // 只有按品牌/机型筛选时才用 !inner（PostgREST 只有 inner 才会过滤主表行）；
@@ -244,7 +248,7 @@ export const InventoryComponentsList = () => {
         />
         <Table.Column
           title={translate("inventory_components.compat.title")}
-          render={(_, record: any) => {
+          render={(_, record: ComponentRow) => {
             const count = record?.component_compatibility?.length ?? 0;
             return count > 0 ? (
               <Tag color="geekblue">

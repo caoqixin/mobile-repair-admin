@@ -412,3 +412,67 @@ P4 撤销的是 `authenticated` 的表级写权限；旧触发器仍保留给 se
 3. 生产迁移（A02、P0–P4、4.1–4.4）与 Cloudflare 开关切换：未执行。
 4. CI 首次运行、Cloudflare 深链：未验证。
 5. Playwright 新增场景（采购、取消/冲销、返修、作废、合作商隔离、密码恢复、403 路由）已编写但未执行。
+
+## 第四阶段收尾 · 完整回归（本机独立环境）
+
+### 环境恢复情况（重启后补测）
+
+| 组件 | 状态 |
+| --- | --- |
+| WSL `Ubuntu-24.04` | 运行中；仓库挂载在 `/mnt/d/...`。**VM 空闲约 1 分钟会被 WSL 回收**，测试期间用 `wsl -- sleep 14400` 保持会话 |
+| Docker 29.1.3 | **可用**（用户已加入 `docker` 组，无需 sudo） |
+| 本地 Supabase（PG 17.12） | 运行中；`supabase db reset` / `supabase test db` / 容器验收**均已执行** |
+| 端口 | 重启后 Windows 的 Hyper-V 动态端口保留区间（本次为 54234–54333）占用了 54321–54323，容器无法绑定；临时把 `supabase/config.jsonc` 的本地端口整体 +1000 到 553xx 后启动，测试完成后已把该文件恢复为默认值 |
+| Playwright | Chromium 1255；`5173` 被系统占用，使用 `E2E_PORT=5188` |
+| 本地服务密钥 | Supabase 本地栈的标准 anon/service_role 开发密钥（仅指向 `127.0.0.1`） |
+
+环境问题的处理记录：
+
+- **WSL 空闲回收**：连续命令间隔 >60s 时 WSL 会关闭整个 VM，Docker/Supabase 随之重启，表现为测试中途 `ECONNREFUSED`。测试期间保持一个 `wsl -d Ubuntu-24.04 -- sleep` 会话即可。
+- **Windows 端口保留**：`netsh int ipv4 show excludedportrange protocol=tcp` 可确认被保留的区间。永久恢复默认端口（需要管理员）：
+
+```powershell
+net stop winnat
+net start winnat
+```
+
+- 本地 `.env` 当前指向 `http://127.0.0.1:55321`（本次为绕开端口保留而临时改的端口，文件不入库）；`supabase/config.jsonc` 已恢复默认 54321/54322，下次 `supabase start` 前先执行上面的 winnat 重启即可回到默认端口。
+
+### 本轮执行结果
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 通过 |
+| `npm run lint` | **0 错误 / 106 警告**（较基线 115 减少 9，未新增） |
+| 单元测试 | 9 文件 / **82 用例** 通过 |
+| `npm run build` | 通过 |
+| pgTAP（本地 Supabase **PostgreSQL 17.12**，`pg_prove`） | 13 文件 / **184 断言** 全部通过（含已有业务数据的环境） |
+| 纯 PostgreSQL runner（PG 16.16） | **109 PASS / 0 FAIL** |
+| 集成测试（supabase-js → 本机 Supabase） | 4 文件 / **14 用例** 通过 |
+| Playwright E2E（Chromium，`VITE_TX_*=rpc`） | **23/23 通过**：auth 5、business 5、phase4 8、regression 5 |
+| 增量升级：第三阶段库（11 迁移）→ 第四阶段（15 迁移） | 在本机 Supabase PG17 上按序 `psql -f` 应用 4 个新迁移成功 |
+| `supabase db reset`（本机 Supabase） | **通过**：15 个迁移按序应用成功 |
+| `supabase test db`（CLI，容器内 pg_prove） | **通过**：13 文件 / 184 断言 |
+| 容器验收 `scripts/verify-container.sh` | **通过**：首页/两个深链/静态资源/无 `.env`；另做过一次 `docker build --no-cache` 全量构建（10 分 21 秒）成功 |
+
+### 本轮发现并修复的真实问题
+
+1. **采购列表/详情打不开（P0 起的历史回归）**：`purchase_orders` 在 P0 增加了 `received_by → profiles`，页面内的 `profiles(full_name)` 嵌入变成歧义关系，PostgREST 返回 **300**，列表与详情空白。修复：`creator:profiles!purchase_orders_created_by_fkey(full_name)`（列表与详情）。由新增的采购 E2E 发现。
+2. **内部函数对客户端开放（权限提升风险）**：P1–P3 新增的 `app_*` 函数默认带 `PUBLIC EXECUTE`，登录用户可直接 RPC 调用 `app_repair_apply_effects` / `app_repair_transition_legacy` / `app_warranty_claim` / `app_purchase_receive_effects`，绕过状态机、版本校验与角色检查。修复（4.4）：除供 `security_invoker` 视图使用的纯函数外，全部收回为 `postgres/service_role`；同时固定 `app_business_date`、`app_repair_transition_allowed`、`app_finance_category_key`、`get_my_role` 的 `search_path`，并对 `anon` 收回全部业务/报表视图的 SELECT。pgTAP 130 新增 4 条断言锁定。
+3. **维修编辑页状态下拉在加载期为空**：4.5 的状态机过滤在 `record` 未加载时返回空选项，用户/自动化选择被静默丢弃（保存后状态不变）。修复：加载完成前保留全量选项并禁用下拉，新增 `repair-edit-ready` 就绪标记供测试等待。
+4. **配件档案保存后不跳转**：Refine `list()` 在异步 RPC 成功后未触发导航（与第三阶段同类问题）。修复：成功后显式 `window.location.assign("/inventory_components")`。
+5. **分类统计视图兼容性**：4.3 原先重建 `dashboard_category_stats` 会丢失旧列 `category`，未升级的前端会显示空白。改为保留原列顺序、追加 `category_key`/`entry_count`，并补 pgTAP 断言。
+6. **4.4 迁移不可重复执行**：策略 `create policy` 缺 `drop policy if exists`。已补齐，迁移可重放。
+
+### 测试基建完善
+
+- 新增 `tests/e2e/regression.spec.ts`：采购全流程（创建/编辑/下单/收货/已收货锁定）、双会话并发编辑（版本冲突）、Dashboard 与流水核对、双语与 `VITE_TX_CATALOG` 原子保存、P4 库 + legacy 写入被拒（第二个 dev server，全 legacy 开关）。
+- `tests/e2e/helpers.ts`：`selectOption` 兼容“已选中项遮挡输入框”和“键盘输入已自动选中”的情况。
+- pgTAP 汇总类断言改为**基线差分/按单据过滤**，可在有业务数据的本地 Supabase 上运行（不再要求空库）。
+- 集成测试中合作商用例按 4.4 的新规则更新（伙伴视图 + 机型只读 + 财务/客户不可见 + 档案仅自己）。
+
+### 仍未完成（阻塞/待确认，保持原状）
+
+- `supabase db reset`、`supabase test db`、容器（Docker 构建）验收：需要用户授予 Docker/root 权限。
+- A01（外部 `create-user`）、账号停用语义、MFA 服务端强制、收费返修/退款/保修期重算/IVA：未确认，未实施。
+- 生产迁移、Cloudflare 开关切换、CI 首次运行、线上取证：未执行。

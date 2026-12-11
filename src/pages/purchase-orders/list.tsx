@@ -21,7 +21,9 @@ export const PurchaseOrderList = () => {
   } = useTable({
     syncWithLocation: true,
     meta: {
-      select: "*, suppliers(id, name), profiles(full_name)", // 关联查询供应商和创建人
+      // P0 增加了 received_by → profiles，嵌入必须指定外键（否则 300 空列表）
+      select:
+        "*, suppliers(id, name), creator:profiles!purchase_orders_created_by_fkey(full_name)",
     },
     sorters: {
       permanent: [

@@ -24,6 +24,35 @@ import { useAuthStore } from "../../stores/authStore";
 
 const { Title, Text } = Typography;
 
+/** 伙伴视图行（只含安全字段）。 */
+type PartnerQuoteRow = {
+  component_id: string;
+  component_name?: string | null;
+  quality?: string | null;
+  in_stock?: boolean;
+  price?: number | null;
+  brand_name?: string | null;
+  model_name?: string | null;
+  model_id?: number | null;
+  brand_id?: number | null;
+};
+
+/** 员工侧联表行（配件档案 + 分类）。 */
+type StaffQuoteRow = {
+  id: number;
+  inventory_components?: {
+    sku?: string | null;
+    name?: string | null;
+    quality?: string | null;
+    stock_quantity?: number | null;
+    suggested_repair_price?: number | null;
+    partner_repair_price?: number | null;
+    categories?: { name?: string | null } | null;
+  } | null;
+};
+
+type QuoteRow = PartnerQuoteRow & Partial<StaffQuoteRow>;
+
 /**
  * 报价页（A09）。
  *
@@ -103,7 +132,7 @@ export const Quote = () => {
   // --- 交互逻辑 ---
 
   // 复制报价文本（等待剪贴板结果，失败时明确报错）
-  const handleCopyQuote = async (record: any) => {
+  const handleCopyQuote = async (record: QuoteRow) => {
     const text = isPartner
       ? [
           record.component_name,
@@ -131,7 +160,7 @@ export const Quote = () => {
     }
   };
 
-  const recordName = (record: any) =>
+  const recordName = (record: QuoteRow) =>
     isPartner ? record.component_name : record.inventory_components?.name;
 
   return (
@@ -172,9 +201,10 @@ export const Quote = () => {
         ) : (
           <Table
             {...tableProps}
-            rowKey={(record: any) =>
-              isPartner ? record.component_id : record.id
-            }
+            rowKey={(record) => {
+              const row = record as unknown as QuoteRow;
+              return isPartner ? String(row.component_id) : String(row.id);
+            }}
             pagination={false}
             size="middle"
             loading={isLoading}
@@ -183,7 +213,7 @@ export const Quote = () => {
             {/* 配件名称 */}
             <Table.Column
               title={translate("quote.fields.name")}
-              render={(_, record: any) => (
+              render={(_, record: QuoteRow) => (
                 <Space direction="vertical" size={0}>
                   <Text strong style={{ fontSize: 16 }}>
                     {recordName(record)}
@@ -214,7 +244,7 @@ export const Quote = () => {
             {!isPartner && (
               <Table.Column
                 title={translate("quote.fields.category")}
-                render={(_, record: any) => (
+                render={(_, record: QuoteRow) => (
                   <Text strong style={{ fontSize: 16 }}>
                     {record.inventory_components?.categories?.name}
                   </Text>
@@ -227,7 +257,7 @@ export const Quote = () => {
               title={translate("quote.fields.quantity")}
               align="center"
               width={110}
-              render={(_, record: any) => {
+              render={(_, record: QuoteRow) => {
                 const inStock = isPartner
                   ? record.in_stock === true
                   : (record.inventory_components?.stock_quantity || 0) > 0;
@@ -257,10 +287,10 @@ export const Quote = () => {
               <Table.Column
                 title={translate("quote.fields.retail_price")}
                 align="right"
-                render={(_, record: any) => (
+                render={(_, record: QuoteRow) => (
                   <Text strong style={{ fontSize: 20, color: "#3f8600" }}>
                     {formatCurrency(
-                      record.inventory_components?.suggested_repair_price,
+                      record.inventory_components?.suggested_repair_price ?? 0,
                     )}
                   </Text>
                 )}
@@ -272,7 +302,7 @@ export const Quote = () => {
               title={translate("quote.fields.collabor_price")}
               align="right"
               responsive={["sm"]}
-              render={(_, record: any) => (
+              render={(_, record: QuoteRow) => (
                 <Text
                   strong={isPartner}
                   type={isPartner ? undefined : "secondary"}
@@ -283,9 +313,9 @@ export const Quote = () => {
                   }
                 >
                   {formatCurrency(
-                    isPartner
+                    (isPartner
                       ? record.price
-                      : record.inventory_components?.partner_repair_price,
+                      : record.inventory_components?.partner_repair_price) ?? 0,
                   )}
                 </Text>
               )}
@@ -296,7 +326,7 @@ export const Quote = () => {
               title={translate("table.actions")}
               align="center"
               width={80}
-              render={(_, record: any) => (
+              render={(_, record: QuoteRow) => (
                 <Tooltip title={translate("quote.copied")}>
                   <Button
                     type="dashed"

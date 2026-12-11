@@ -241,7 +241,7 @@ export const PurchaseOrderCreate = () => {
   return (
     <>
       <Create
-        saveButtonProps={saveButtonProps}
+        saveButtonProps={{ ...saveButtonProps, "data-testid": "purchase-create-save" } as never}
         title={translate("purchase_orders.titles.create")}
       >
         <Form

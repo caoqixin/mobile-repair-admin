@@ -3,6 +3,7 @@ import {
   adminClient,
   dbStock,
   login,
+  logout,
   seedFixtures,
   seedUsers,
   selectOption,
@@ -20,10 +21,35 @@ import {
 let admin: ReturnType<typeof adminClient>;
 let fixtures: E2EFixtures;
 
+let partnerComponentName: string;
+
 test.beforeAll(async () => {
   admin = adminClient();
   await seedUsers(admin);
   fixtures = await seedFixtures(admin);
+
+  // 合作商报价需要“有兼容机型 + 有伙伴价”的配件，种子配件没有关系行
+  partnerComponentName = `E2E Partner Part ${fixtures.suffix}`;
+  const { data: partnerPart, error } = await admin
+    .from("inventory_components")
+    .insert({
+      name: partnerComponentName,
+      sku: `E2E-PP-${fixtures.suffix}`,
+      stock_quantity: 5,
+      cost_price: 40,
+      suggested_repair_price: 90,
+      partner_repair_price: 70,
+      quality: "originale",
+    })
+    .select("id")
+    .single();
+  if (error || !partnerPart) {
+    throw new Error(`partner component seed failed: ${error?.message}`);
+  }
+  const { error: compatError } = await admin
+    .from("component_compatibility")
+    .insert({ component_id: partnerPart.id, model_id: fixtures.modelId });
+  if (compatError) throw new Error(compatError.message);
 });
 
 test("维修取消：未完成取消不动库存，也不产生收入", async ({ page }) => {
@@ -134,6 +160,7 @@ test("管理员冲销已完成维修单：反向库存流水，原流水保留",
 
   // 完成：扣件
   await page.goto(`/repairs/edit/${order?.id}`);
+  await page.getByTestId("repair-edit-ready").waitFor({ state: "attached" });
   await selectOption(page, "[data-testid=repair-status]", "Completato");
   await page.getByTestId("repair-save").click();
   await expect(page).toHaveURL(/\/repairs$/);
@@ -144,7 +171,8 @@ test("管理员冲销已完成维修单：反向库存流水，原流水保留",
     fixtures.componentId,
   );
 
-  // 管理员冲销
+  // 管理员冲销（先退出，切换账号）
+  await logout(page);
   await login(page, "admin");
   await page.goto(`/repairs/show/${order?.id}`);
   await page.getByTestId("repair-void").click();
@@ -199,10 +227,12 @@ test("保修返修：占用保修、取消释放、再次返修交付计数", as
 
   // approved → completed → delivered（生成保修）
   await page.goto(`/repairs/edit/${order?.id}`);
+  await page.getByTestId("repair-edit-ready").waitFor({ state: "attached" });
   await selectOption(page, "[data-testid=repair-status]", "Completato");
   await page.getByTestId("repair-save").click();
   await expect(page).toHaveURL(/\/repairs$/);
   await page.goto(`/repairs/edit/${order?.id}`);
+  await page.getByTestId("repair-edit-ready").waitFor({ state: "attached" });
   await selectOption(page, "[data-testid=repair-status]", "Consegnato");
   await page.getByTestId("repair-save").click();
   await expect(page).toHaveURL(/\/repairs$/);
@@ -332,9 +362,13 @@ test("合作商只能看到伙伴价，看不到成本与精确库存", async ({
 
   const table = page.locator(".ant-table-tbody");
   await expect(table).toBeVisible();
-  // 伙伴视图没有成本列；库存只显示“有货/缺货”而不显示数量
-  await expect(page.getByText(/€\s*5\.00/)).toHaveCount(0);
-  await expect(page.getByText(/^S[iì]$|^有货$/)).toBeVisible();
+  await expect(table).toContainText(partnerComponentName);
+  // 只显示伙伴价（70,00），不显示成本（40,00）与内部建议价（90,00）
+  await expect(table).toContainText(/70,00/);
+  await expect(table).not.toContainText(/40,00/);
+  await expect(table).not.toContainText(/90,00/);
+  // 库存只显示“有货/缺货”，不显示数量
+  await expect(table.getByText(/S[iì]|有货/).first()).toBeVisible();
 });
 
 test("密码恢复页面在已登录/恢复会话下仍可访问", async ({ page }) => {

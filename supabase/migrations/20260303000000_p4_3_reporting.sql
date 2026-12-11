@@ -276,17 +276,19 @@ select
     then amount else 0 end), 0) as year_expense
 from public.v_finance_ledger;
 
--- 8) 分类统计：按稳定键聚合（列结构变化，需重建）
-drop view if exists public.dashboard_category_stats;
-create view public.dashboard_category_stats
+-- 8) 分类统计：按稳定键聚合
+--    保留原有列顺序 (type, category, total_amount)，新列追加在末尾，
+--    使尚未升级的前端仍能读取 category，不会因列缺失而空白。
+create or replace view public.dashboard_category_stats
 with (security_invoker = on) as
 select
   type,
-  category_key,
+  min(coalesce(legacy_category, category_key)) as category,
   sum(amount) as total_amount,
+  category_key,
   count(*) as entry_count
 from public.v_finance_ledger
-group by 1, 2
+group by type, category_key
 order by 3 desc;
 
 -- 9) 经营概览（单一查询，避免前端多次聚合）

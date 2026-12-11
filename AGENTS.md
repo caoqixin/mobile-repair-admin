@@ -4,7 +4,7 @@
 
 ## 当前任务边界
 
-第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧待核；CI 已添加但尚未推送运行。第三阶段（P0–P4）实现事务基座与受控 RPC（9 个迁移、`src/services/*`、页面开关）。第四阶段（4.1–4.5）在隔离环境实现并验证：新增 4 个迁移（`202603*`）、A12 保修生命周期、A15 配件+机型原子保存、A16 统计口径与成本快照、A09/A10/A24/A28 权限与路由对齐；新增 `api_warranty_void`、`api_component_save`、`api_component_delete`，并新增构建期开关 `VITE_TX_CATALOG`。**未推送、未应用生产迁移、未改 Cloudflare、未执行本地 Supabase/集成/Playwright/容器验证（本机无 Docker）**。
+第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并验证；A01 提案与权限测试已验证但**应用阻塞**于外部 `create-user`；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧待核；CI 已添加但尚未推送运行。第三阶段（P0–P4）实现事务基座与受控 RPC（9 个迁移、`src/services/*`、页面开关）。第四阶段（4.1–4.5）在隔离环境实现并验证：新增 4 个迁移（`202603*`）、A12 保修生命周期、A15 配件+机型原子保存、A16 统计口径与成本快照、A09/A10/A24/A28 权限与路由对齐；新增 `api_warranty_void`、`api_component_save`、`api_component_delete`，并新增构建期开关 `VITE_TX_CATALOG`。**未推送、未应用生产迁移、未改 Cloudflare**。第四阶段收尾在**本地 Supabase（PostgreSQL 17.12）+ Docker**上完成了完整回归：`supabase db reset`（15 迁移）、`supabase test db`（13 文件/184 断言）、集成 14、Playwright 23/23、纯 PG runner 109、容器验收（含 `docker build --no-cache`）、增量升级（11→15 迁移）。本机注意：WSL 空闲会被回收（长测试需保持 `wsl -- sleep` 会话）；Windows Hyper-V 端口保留可能占用 54321–54323（管理员 `net stop winnat && net start winnat` 可恢复）。详见 `docs/PROGRESS.md`、`docs/TESTING.md`。
 
 数据库迁移、授权/角色变更、部署与运行配置、历史数据修复，仍必须先分析影响并取得确认后再执行。`supabase/proposals/` 里的 SQL 不会被 Supabase CLI 执行；`supabase/migrations/` 的迁移已在本地验证，但生产库未执行。审查发现与本地验证都不构成修改线上服务的授权。
 
@@ -33,11 +33,12 @@
 - 已安装依赖时，可在仓库根执行以下检查（`lint:fix`、依赖安装和构建产物会写文件）：
 
 ```sh
-npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 119 警告，82 用例）
+npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 106 警告，82 用例）
 npm run build       # 生产构建
 npm test            # 仅单元测试
-npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4 权限（105 断言）+ 13 个 pgTAP 文件
+npm run db:verify   # 纯 PostgreSQL 16：安装/重放/增量/回滚/并发/原子性/P4+4.4 权限（109 断言）+ 13 个 pgTAP 文件（184 断言）
 npm run test:e2e     # Playwright Chromium（需本地 Supabase + TEST_SUPABASE_*；webServer 注入 RPC 开关）
+                     # 本机 5173 可能被占用：E2E_PORT=5188 npm run test:e2e
 ```
 
 - 数据库/集成测试需要本机 Docker：`npm run db:start`、`db:reset`、`test:db`、`test:integration`（Supabase CLI 固定 3.6.0）。集成测试强制只连 `localhost`/`127.0.0.1`，未配置 `TEST_SUPABASE_*` 时整组跳过；不要把线上地址或密钥写进测试环境。
@@ -52,6 +53,8 @@ npm run test:e2e     # Playwright Chromium（需本地 Supabase + TEST_SUPABASE_
 - 数据库变更只写 `supabase/migrations/`，不改 `schema.sql` 快照；需业务确认的授权/角色 SQL 放 `supabase/proposals/`，回滚脚本放 `supabase/rollbacks/`。线上升级前先做结构/ACL 只读取证、在隔离副本演练并准备回滚，详见 `docs/migrations/README.md` 与 `docs/migrations/PRODUCTION_CHECKLIST.md`。【禁止】把基线迁移推送到已部署库。
 - 静态托管必须配置 SPA 回退（容器已用 `serve -s`，Cloudflare 见 `docs/deploy/CLOUDFLARE_WORKERS.md`）；新增页面路由后要在容器或预览环境直接刷新深链验证。
 - 关键写操作已收敛到 `public.api_*`（幂等请求键 + 唯一事件键 + 状态机 + 版本）。新增写路径必须沿用同一模式，不要再自行组合多次表写入。
+- 采购列表/详情的 `profiles` 嵌入必须显式指定外键（`creator:profiles!purchase_orders_created_by_fkey`）：`purchase_orders` 同时有 `created_by`/`received_by` 指向 `profiles`，否则 PostgREST 返回 300。
+- 内部副作用函数一律保持 `app_*` 私有（仅 `postgres/service_role`）；只有供 `security_invoker` 视图使用的纯函数（`app_finance_category_key`、`app_warranty_effective_status`）对 `authenticated` 开放。新增内部函数必须显式 `revoke` 并固定 `search_path`。
 - 财务统计口径（第四阶段确认）：收入 = 已确认流水（维修交付 + 零售 + 手工），按 `Europe/Rome` 业务日；“待取机订单额”“库存估值”是独立指标；历史成本缺失处标记 unknown，不得用当前采购价补算。
 - 权限变更需同时修改 CASL（`accessControlProvider.ts`）、路由守卫（`ResourceGuard`）、RPC 角色校验与 RLS，并用 `tests/unit/access-control.test.ts` + `supabase/tests/130_*` 锁定。
 - P4 之后旧表写权限已撤销；**切换/回滚顺序**：先应用迁移（P0–P3）→ 部署默认 legacy 前端 → 将 `VITE_TX_*` 改为 `rpc` 并重新部署 → 最后应用 P4。P4 后 legacy 页面会失败。

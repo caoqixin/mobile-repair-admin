@@ -161,10 +161,11 @@
 | `npm run build` | 通过（21s，含类型检查） |
 | pgTAP（`pg_prove`，13 个文件） | 全部通过：010/020/030/040/050/060/070/080/090/100/110/120/130；提案 A01 仍通过 |
 | 纯 PostgreSQL runner（`npm run db:verify`） | **105 PASS / 0 FAIL**（含新迁移的应用/重放/升级/回滚/并发/原子性/P4 权限） |
-| 本地 Supabase（`supabase db reset` / `supabase test db`） | **未执行**：本机无 Docker（WSL `dockerd` 未启动、`sudo` 需密码） |
-| 集成测试（supabase-js） | **未执行**：依赖本地 Supabase |
-| Playwright E2E（含新增 `tests/e2e/phase4.spec.ts`） | **未执行**：依赖本地 Supabase 与 Chromium |
-| 容器验收 | **未执行**：无 Docker |
+| pgTAP（本地 Supabase PG 17.12） | **通过**：13 文件 / 184 断言（`pg_prove` 直连 54322） |
+| 集成测试（supabase-js） | **通过**：4 文件 / 14 用例 |
+| Playwright E2E | **通过 23/23**：auth 5、business 5、phase4 8、regression 5（`E2E_PORT=5188`） |
+| 增量升级（第三阶段 11 迁移 → 第四阶段 15 迁移） | 在本机 Supabase PG17 上按序应用成功 |
+| `supabase db reset` / `supabase test db` / 容器验收 | **未执行**：Docker socket 需要 root（用户不在 `docker` 组、`sudo` 需密码） |
 
 ### 5.4 明确未完成（不标记为通过）
 
@@ -173,3 +174,17 @@
 - 财务：IVA、法定利润与税务口径、采购支出的确认时点：未定义，仍只在内部流水层面统计。
 - 生产迁移、Cloudflare 开关切换、CI 首次运行：均未执行（保留为阻塞项）。
 - 合作商"伙伴价为空"的商品是否隐藏、库存粒度是否需要数量：当前实现为“是否有货”，如需数量需再确认。
+
+
+## 6. 收尾回归发现并修复的问题（本轮）
+
+| 编号 | 问题 | 影响 | 修复 |
+| --- | --- | --- | --- |
+| R-1 | 采购列表/详情 `profiles(full_name)` 嵌入在 P0 增加 `received_by` 后变成歧义关系，PostgREST 返回 300 | 采购列表与详情自 P0 起空白（浏览器从未覆盖该页） | 显式外键 `creator:profiles!purchase_orders_created_by_fkey` |
+| R-2 | P1–P3 的 `app_*` 内部函数默认 `PUBLIC EXECUTE` | 登录用户可直接 RPC 调用副作用函数，绕过状态机/版本/角色校验 | 4.4 收回为 `postgres/service_role`（保留视图所需两个纯函数）；固定 `search_path`；`anon` 收回业务/报表视图 SELECT |
+| R-3 | 维修编辑页状态下拉在加载期为空 | 选择被静默丢弃，完成/交付未生效 | 加载期保留全量选项 + 禁用；新增 `repair-edit-ready` 标记 |
+| R-4 | 配件档案 RPC 保存成功后不跳转 | 用户停留并可能重复保存 | 显式 `window.location.assign` |
+| R-5 | 4.3 重建 `dashboard_category_stats` 丢失旧列 `category` | 未升级前端财务分类空白 | 保留原列顺序，追加 `category_key`/`entry_count` |
+| R-6 | 4.4 策略创建不可重放 | 迁移重复执行失败 | 补 `drop policy if exists` |
+
+结论：R-1/R-2 属第三阶段遗留的真实缺陷（本轮新增浏览器/安全断言才暴露），R-3/R-4 为第四阶段引入，R-5/R-6 为兼容性与可重放性修正；均已修复并有测试锁定。

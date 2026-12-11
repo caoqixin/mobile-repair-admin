@@ -339,7 +339,7 @@ export const PurchaseOrderEdit = () => {
   return (
     <>
       <Edit
-        saveButtonProps={{ ...saveButtonProps, onClick: () => form.submit() }}
+        saveButtonProps={{ ...saveButtonProps, onClick: () => form.submit(), "data-testid": "purchase-edit-save" } as never}
         title={translate("purchase_orders.titles.edit", {
           id: record?.readable_id,
         })}

@@ -173,6 +173,7 @@ test("维修建单（备注/手工总价/配件）→完成→交付", async ({ 
     fixtures.componentId,
   );
   await page.goto(`/repairs/edit/${order?.id}`);
+  await page.getByTestId("repair-edit-ready").waitFor({ state: "attached" });
   await selectOption(page, "[data-testid=repair-status]", "Completato");
   await page.getByTestId("repair-save").click();
   await expect(page).toHaveURL(/\/repairs$/);
@@ -188,6 +189,8 @@ test("维修建单（备注/手工总价/配件）→完成→交付", async ({ 
   );
 
   await page.goto(`/repairs/edit/${order?.id}`);
+
+  await page.getByTestId("repair-edit-ready").waitFor({ state: "attached" });
   await selectOption(page, "[data-testid=repair-status]", "Consegnato");
   await page.getByTestId("repair-save").click();
   await expect(page).toHaveURL(/\/repairs$/);
