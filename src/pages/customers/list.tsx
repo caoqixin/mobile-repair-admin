@@ -9,7 +9,9 @@ import {
 import { Table, Space, Form, Input, Button } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 export const CustomerList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { data: canDelete } = useCan({
     resource: "customers",
@@ -86,7 +88,8 @@ export const CustomerList = () => {
               <EditButton hideText size="small" recordItemId={record.id} />
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("customers")} 
+                    hideText
                   size="small"
                   recordItemId={record.id}
                   onSuccess={() => {

@@ -49,6 +49,7 @@ import {
   type QuickCreateHandle,
 } from "../../components/purchase-orders/quick-component-modal";
 import { QuickItemModal } from "../../components/purchase-orders/quick-item-modal";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
  * 采购编辑（第五阶段 5.3/5.4 重构，行为保持不变）：
@@ -57,6 +58,7 @@ import { QuickItemModal } from "../../components/purchase-orders/quick-item-moda
  * - 表单 name/字段 id/testid 保持不变（E2E 依赖）。
  */
 export const PurchaseOrderEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { list } = useNavigation();
   const { open } = useNotification();
@@ -69,6 +71,7 @@ export const PurchaseOrderEdit = () => {
   const { mutateAsync: createItems } = useCreateMany();
 
   const { form, formProps, saveButtonProps, query, onFinish } = useForm({
+    ...notify.form("purchase_orders"),
     meta: {
       // 关键：必须加载关联的 items 以及它们的详细信息用于回显名称
       select:

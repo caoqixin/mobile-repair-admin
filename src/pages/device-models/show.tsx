@@ -26,10 +26,12 @@ import {
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { useModalForm } from "@refinedev/antd";
 import { IDeviceModel } from "../../interface";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 const { Title, Text } = Typography;
 
 export const DeviceModelShow = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
 
   const { data: canCreate } = useCan({
@@ -217,7 +219,8 @@ export const DeviceModelShow = () => {
               )}
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("device_models")} 
+                    hideText
                   size="small"
                   resource="models"
                   recordItemId={record.id}

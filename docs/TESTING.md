@@ -21,9 +21,10 @@
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
 
-**第七阶段结果**：lint **0 错误 / 0 警告**、单元 **15 文件 / 140 用例**、pgTAP **16 文件 / 241 断言**、
-集成 14、纯 PG runner **175 PASS**（含模拟生产库增量升级）、Playwright **29/29**、容器验收通过；
-`db reset` **21 个迁移**（7.5 交付支付方式）。另有性能基准（`scripts/bench`）、迁移/对账/备份演练（`scripts/prod`）。
+**第七阶段结果**：lint **0 错误 / 0 警告**、单元 **17 文件 / 156 用例**、pgTAP **20 文件 / 280 断言**、
+集成 14、纯 PG runner **198 PASS**（含模拟生产库增量升级）、Playwright **29/29**、容器验收通过；
+`db reset` **26 个迁移**（7.5 交付支付、7.6 备份恢复、7.7 保修连带作废、7.8 配件停用、7.9 报价视图分类、
+7.10 视图授权、7.11 anon 写权限收口）。另有性能基准（`scripts/bench`）、迁移/对账/备份演练（`scripts/prod`）。
 
 **第六阶段结果**：lint **0 错误 / 0 警告**、单元 **13 文件 / 126 用例**、pgTAP 13 文件 / 184 断言、
 集成 14、纯 PG runner 109、Playwright **29/29**（新增 6 个响应式/主题/角色用例）、容器验收通过；
@@ -327,3 +328,25 @@ npx vite --host 127.0.0.1 --port 5180
 > 说明：演示脚本按“完成 → 交付”“下单 → 收货”逐步更新状态，让触发器生成库存、保修与收入；
 > 每一步单独事务（兼容触发器会设置事务级 `app.rpc_managed`，同事务内后续更新会被跳过）。
 > 只用于本机；脚本不会连接生产（Supabase 主机校验在本机脚本中）。
+
+## 生产一致性（指纹对比）
+
+验证「线上库 == 仓库迁移全新建库」不要靠肉眼，用指纹对比：
+
+1. 本地 `supabase db reset`（应用全部迁移），生产用 `.env.prod` 连 Session pooler；
+2. 分别导出同一段 SQL 的指纹：列 / 函数签名 / 索引名 / 策略 / 视图 / 触发器 /
+   `anon|authenticated` 表与视图授权 / RLS 开关；
+3. `comm -13/-23` 比对，期望**零差异**。
+
+本项目 2026-12-12 用该方法发现并修复了两处真实漂移（P4 在 7.4 之后创建的 4 个视图继承了
+平台的 `GRANT ALL TO anon`；`anon` 仍持有全部表的写授权）。修复见迁移 7.10 / 7.11。
+
+## 常见坑
+
+- **dev server 端口复用**：Playwright `reuseExistingServer: true`，若本机残留一个**没有**
+  `VITE_TX_*=rpc` 的旧 dev server 占着端口，E2E 会走 legacy 写入并被 P4 拒绝，表现为
+  `permission denied for table sales_orders`。跑 E2E 前先确认端口空闲（或用新的 `E2E_PORT`）。
+- **通知遮挡顶栏**：AntD 通知在右上角会盖住用户菜单，导致 `logout()` 点击被拦截。
+  `tests/e2e/helpers.ts` 的 `dismissNotifications()` 会在点击前先关闭提示。
+- **纯 PG harness 的迁移顺序**：`run-plain-postgres.sh` 在模拟平台默认授权后只重放
+  「纯授权收紧」的迁移（P4 / 7.4 / 7.10 / 7.11）；**不要**重放 4.1–4.4，否则会把 7.7 之后的函数改回旧版。

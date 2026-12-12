@@ -4,10 +4,12 @@ import { Form, Input, Radio, Row, Col } from "antd";
 import { CATEGORY_OPTIONS } from "../../constants";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const CategoryCreate = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
-  const { formProps, saveButtonProps } = useForm();
+  const { formProps, saveButtonProps } = useForm({ ...notify.form("categories"), });
   const options = useTranslatedOptions(CATEGORY_OPTIONS, translate);
 
   return (

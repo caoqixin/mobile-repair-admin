@@ -22,6 +22,7 @@ import {
 } from "../../lib/component";
 import { useTranslatedGroupedOptions } from "../../hooks/useTranslatedOptions";
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
  * 录入配件（第七阶段表单重写）：
@@ -29,6 +30,7 @@ import { useSaveNavigation } from "../../hooks/useSaveNavigation";
  * 操作按钮位于表单下方；RPC 保存后 SPA 跳转（不触发 beforeunload）。
  */
 export const InventoryComponentsCreate = () => {
+  const notify = useMutationNotify();
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const translate = useTranslate();
   const { open } = useNotification();
@@ -39,6 +41,7 @@ export const InventoryComponentsCreate = () => {
 
   const { formProps, saveButtonProps, onFinish, form } =
     useForm<IInventoryComponent>({
+    ...notify.form("inventory_components"),
       resource: "inventory_components",
       onMutationSuccess: (data) => {
         const rows = selectedModels.map((model) => ({

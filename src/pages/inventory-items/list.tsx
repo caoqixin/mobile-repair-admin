@@ -22,8 +22,10 @@ import { SearchOutlined } from "@ant-design/icons";
 import { useTranslate, HttpError, useCan } from "@refinedev/core";
 import { IInventoryItem } from "../../interface";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const InventoryItemsList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
 
   const { data: canDelete } = useCan({
@@ -179,7 +181,8 @@ export const InventoryItemsList = () => {
               <EditButton hideText size="small" recordItemId={record.id} />
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("inventory_items")} 
+                    hideText
                   size="small"
                   recordItemId={record.id}
                   onSuccess={() => {

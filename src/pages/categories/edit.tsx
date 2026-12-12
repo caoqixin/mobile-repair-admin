@@ -5,11 +5,13 @@ import { CATEGORY_OPTIONS } from "../../constants";
 import type { ICategory } from "../../interface";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const CategoryEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { formProps, saveButtonProps, formLoading, query } =
-    useForm<ICategory>();
+    useForm<ICategory>({ ...notify.form("categories"), });
   const options = useTranslatedOptions(CATEGORY_OPTIONS, translate);
 
   return (

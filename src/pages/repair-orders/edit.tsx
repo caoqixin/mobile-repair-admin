@@ -53,6 +53,7 @@ import {
 } from "../../components/ui";
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { repairStatusTone } from "../../components/ui/status-tone";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /** 编辑页表单值：故障描述是文本、可改付款方式（与建单页的 labelInValue 不同）。 */
 interface RepairOrderEditFormValues extends RepairOrderFormValues {
@@ -60,6 +61,7 @@ interface RepairOrderEditFormValues extends RepairOrderFormValues {
 }
 
 export const RepairOrderEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { open } = useNotification();
   const { list } = useNavigation();
@@ -70,6 +72,7 @@ export const RepairOrderEdit = () => {
 
   const { form, formProps, saveButtonProps, query, onFinish, formLoading } =
     useForm({
+    ...notify.form("repair_orders"),
       meta: {
         select:
           "*, repair_order_parts(*, inventory_components(name, suggested_repair_price, sku))",

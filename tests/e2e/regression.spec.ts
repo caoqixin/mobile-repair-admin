@@ -131,7 +131,7 @@ test("采购：创建草稿 → 改数量并下单 → 收货入库（金额/库
     .getByRole("button", { name: /OK|Conferma|确定|S[iì]/i })
     .click();
   await expect(page.locator(".ant-notification")).toContainText(
-    /success|completat|成功|ricevut|aggiornat|magazzino|ok/i,
+    /success|completat|creat|salvat|aggiornat|ricevut|eliminat|成功|已|magazzino|ok/i,
   );
 
   const { data: received } = await admin

@@ -27,7 +27,7 @@ test("零售多商品结账：服务端金额、库存、流水、收入一致",
   await page.getByTestId("checkout").click();
 
   await expect(page.locator(".ant-notification")).toContainText(
-    /completat|success|成功|riuscit|salvat/i,
+    /completat|creat|salvat|aggiorn|eliminat|riuscit|success|成功|已/i,
   );
 
   const { data: order } = await admin
@@ -79,7 +79,7 @@ test("网络异常不落库；同键重试只成交一次", async ({ page }) => 
   await page.unroute("**/rest/v1/rpc/api_sales_checkout");
   await page.getByTestId("checkout").click();
   await expect(page.locator(".ant-notification")).toContainText(
-    /completat|success|成功|riuscit|salvat/i,
+    /completat|creat|salvat|aggiorn|eliminat|riuscit|success|成功|已/i,
   );
 
   const { count: afterRetry } = await admin
@@ -104,7 +104,7 @@ test("库存调整：盘盈入库与盘亏（管理员）", async ({ page }) => 
   await page.locator("#items_0_quantity").fill("2");
   await page.getByTestId("stock-entry-save").click();
   await expect(page.locator(".ant-notification")).toContainText(
-    /completat|success|成功|riuscit|salvat/i,
+    /completat|creat|salvat|aggiorn|eliminat|riuscit|success|成功|已/i,
   );
   expect(await dbStock(admin, "inventory_components", fixtures.componentId)).toBe(
     stockBefore + 2,
@@ -118,7 +118,7 @@ test("库存调整：盘盈入库与盘亏（管理员）", async ({ page }) => 
   await page.locator("#items_0_quantity").fill("1");
   await page.getByTestId("stock-entry-save").click();
   await expect(page.locator(".ant-notification")).toContainText(
-    /completat|success|成功|riuscit|salvat/i,
+    /completat|creat|salvat|aggiorn|eliminat|riuscit|success|成功|已/i,
   );
   expect(await dbStock(admin, "inventory_components", fixtures.componentId)).toBe(
     stockBefore + 1,
@@ -218,7 +218,7 @@ test("手工收支写入财务流水", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.getByTestId("transaction-save").click();
   await expect(page.locator(".ant-notification")).toContainText(
-    /completat|success|成功|riuscit|salvat/i,
+    /completat|creat|salvat|aggiorn|eliminat|riuscit|success|成功|已/i,
   );
 
   const { data } = await admin

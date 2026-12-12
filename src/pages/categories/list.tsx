@@ -10,8 +10,10 @@ import { Table, Space } from "antd";
 import { CategoryType, ICategory } from "../../interface";
 import { CATEGORY_TYPE_MAP } from "../../constants";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const CategoryList = () => {
+  const notify = useMutationNotify();
   const { data: canEdit } = useCan({
     resource: "categories",
     action: "edit",
@@ -75,7 +77,8 @@ export const CategoryList = () => {
               )}
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("categories")} 
+                    hideText
                   size="small"
                   recordItemId={record.id}
                   onSuccess={() => {

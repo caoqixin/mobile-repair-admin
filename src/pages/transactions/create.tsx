@@ -25,6 +25,7 @@ import { MANUAL_CATEGORY_KEYS } from "../../lib/finance";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { FormActions, FormCard, PageShell } from "../../components/ui";
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /** 手工收支表单值（category 是 tags 选择器，可能以数组形式回传）。 */
 interface TransactionFormValues {
@@ -36,12 +37,14 @@ interface TransactionFormValues {
 }
 
 export const TransactionsCreate = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { open } = useNotification();
   const { list } = useNavigation();
   const { afterManualTransaction } = useTxInvalidation();
   const navigateAfterSave = useSaveNavigation();
   const { formProps, saveButtonProps } = useForm<ITransaction>({
+    ...notify.form("transactions"),
     redirect: "list",
   });
 

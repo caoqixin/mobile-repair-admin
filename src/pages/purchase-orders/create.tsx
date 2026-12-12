@@ -45,6 +45,7 @@ import {
   type QuickCreateHandle,
 } from "../../components/purchase-orders/quick-component-modal";
 import { QuickItemModal } from "../../components/purchase-orders/quick-item-modal";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
  * 采购新建（第五阶段 5.3/5.4 重构，行为保持不变）：
@@ -53,6 +54,7 @@ import { QuickItemModal } from "../../components/purchase-orders/quick-item-moda
  * - 表单 name、字段 id、testid 全部保持原样（E2E 依赖）。
  */
 export const PurchaseOrderCreate = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { data } = useGetIdentity();
   const { list } = useNavigation();
@@ -68,6 +70,7 @@ export const PurchaseOrderCreate = () => {
   const itemModalRef = useRef<QuickCreateHandle>(null);
 
   const { formProps, saveButtonProps, onFinish } = useForm({
+    ...notify.form("purchase_orders"),
     resource: "purchase_orders",
     onMutationSuccess: (data) => {
       if (itemsRef.current.length === 0) return;

@@ -15,7 +15,10 @@
 - **⚡ 极速开单体验**：采用分步式向导 + 模态框（Modal）设计。无需跳转页面即可在开单过程中即时录入新客户、新机型或新故障信息。
 - **🔄 自动化供应链**：维修完成自动扣减库存、自动生成保修单、自动记录库存流水，告别繁琐的人工核销。
 - **🚀 高性能仪表盘**：基于 **SQL View** 和 **Recharts** 构建。通过后端预聚合数据，实现海量统计数据的毫秒级加载。
-- **🎨 现代化 UI**：基于 Ant Design 的响应式设计。包含左侧悬浮快捷操作栏，支持深色/浅色模式切换。
+- **🎨 现代化 UI**：基于 Ant Design 的响应式设计。分组导航 + 顶栏、深色/浅色主题、390/834/1440 三档响应式；表单统一双列布局与底部操作条，提示统一为业务语言（「客户已保存」「分类删除失败：仍被其他数据引用」）。
+- **🔐 事务与权限**：所有关键写入收敛到 `public.api_*` RPC（幂等请求键 + 唯一事件键 + 状态机 + 版本号）；角色为 admin / technician / front_desk / partner，权限同时体现在菜单、路由守卫、RLS 与函数角色校验。
+- **🧾 保修与财务闭环**：完成扣件 → 取机（选择支付方式）交付时生成保修与收入；作废保修会连带作废维修单并生成反向支出（原流水保留）。
+- **💾 备份与恢复**：系统设置里支持 JSON 快照（全量/按需表）导出与**合并式**恢复（只新增、已存在跳过；恢复期间关闭业务触发器，不重复记账/扣库存）。
 
 ---
 
@@ -77,7 +80,14 @@
 
 ### 5. ⚡️ 极速报价 (Quick Quote)
 
-- 单搜索框设计，输入机型（如 "13 Pro"）即可快速查询所有兼容配件的维修价格（原装/副厂）及当前库存状态。
+- 输入机型（如 "13 Pro"）即可查询所有兼容配件的维修价格（原装/副厂）与库存状态。
+- 选中机型后可按 **库存（全部/有货/缺货）** 与 **配件分类** 过滤，并显示结果计数；员工与合作伙伴看到同一套筛选（合作伙伴按视图的 `in_stock`，看不到成本与精确库存）。
+
+### 6. ⚙️ 系统设置 (Settings)
+
+- 机型库 / 产品分类 / 故障列表 / 员工与权限：员工账号经加固版 `create-user` Edge Function 创建（管理员校验 + 角色白名单）。
+- **备份与恢复**：全量或按表导出 JSON 快照；导入为合并语义（只插入缺失行，已存在主键跳过），恢复期间禁用业务触发器，完成后给出新增/跳过/错误报告与外键核对。
+- **配件停用**：有历史引用的配件删除时自动转为「停用」（历史保留、列表与报价不再出现），可随时恢复启用。
 
 ---
 
@@ -93,13 +103,31 @@
 - `stock_entries` / `stock_entry_items`: 库存流水表
 - `warranties`: 保修单表
 
-### 自动化逻辑 (Database Functions & Triggers)
+### 受控写入（RPC）
 
-1.  **`handle_repair_status_change`**: 监听维修单状态。
-    - 完成时 -> 插入 `warranties`，插入 `stock_entries` (Type: Repair)。
-    - 取消时 -> 清理 `repair_order_parts`。
-2.  **`update_inventory_from_entry`**: 监听 `stock_entry_items`，自动加减库存数量。
-3.  **`check_and_expire_warranties`**: (配合 pg_cron) 每日定时任务，自动标记过期保修单。
+关键写操作不再由前端拼多次表写入，而是调用 `security definer` 的 `public.api_*`：
+
+- 零售：`api_sales_checkout`（服务端核价、扣库存、记收入、幂等）
+- 维修：`api_repair_create` / `api_repair_save` / `api_repair_transition`（状态机、完成扣件、取机交付并选择支付方式）、`api_document_void`
+- 采购/库存：`api_purchase_save` / `api_purchase_receive` / `api_stock_adjust`
+- 保修：`api_warranty_void`（连带作废维修单 + 反向支出）
+- 配件：`api_component_save` / `api_component_delete`（有引用则停用）/ `api_component_set_active`
+- 系统：`api_backup_catalog` / `api_backup_export` / `api_backup_restore`
+
+每次调用都带 `p_request_key` 幂等键，写入 `document_events` 审计事件；返回统一 `{schema_version, request_key, document, effects}`。
+
+### 自动化逻辑 (Triggers)
+
+1.  **`handle_repair_status_change`**：兼容旧写入路径的状态机校验（RPC 内通过 `app.rpc_managed` 关闸）。
+2.  **`update_inventory_from_entry`**：入库明细自动加减库存。
+3.  **`check_and_expire_warranties`**：pg_cron 每日标记过期保修。
+4.  **成本快照**（维修明细/销售明细）、**搜索列维护**、**停用配件校验**等。
+
+### 安全
+
+- RLS 覆盖全部业务表；`anon` 只用于登录，**没有表写权限、没有视图权限**；`authenticated` 对交易表只读，写入必须走 RPC。
+- 内部函数 `app_*` 只给 `postgres/service_role`；只有视图需要的纯函数对 `authenticated` 开放。
+- 数据库迁移 26 个（`supabase/migrations/`），已在生产应用并做过结构/权限指纹对比（零差异）。
 
 ### 性能优化 (SQL Views)
 
@@ -143,9 +171,9 @@ npm run dev
 ## ✅ 检查与测试
 
 ```bash
-npm run check              # 类型检查 + ESLint + 单元测试
+npm run check              # 类型检查 + ESLint + 单元测试（0 错误 / 0 警告，156 用例）
 npm run build              # 生产构建
-npm run db:verify          # 纯 PostgreSQL 验证迁移/回滚/并发/原子性（无需 Docker）
+npm run db:verify          # 纯 PostgreSQL 验证迁移/回滚/并发/原子性/权限（198 断言，无需 Docker）
 npm run container:verify   # Docker 构建 + 启动 + SPA 深链验收
 ```
 
@@ -154,7 +182,7 @@ npm run container:verify   # Docker 构建 + 启动 + SPA 深链验收
 ```bash
 npm run db:start
 npm run db:reset
-npm run test:db
+npm run test:db            # pgTAP：20 文件 / 280 断言
 # 从 supabase status 取本地连接后：
 npm run test:integration
 ```
@@ -167,4 +195,5 @@ npm run test:integration
 
 ## ☁️ 部署
 
-推送到 GitHub 后由 Cloudflare 自动部署。SPA 深链需要在托管侧配置回退（容器使用 `serve -s`；Cloudflare **Pages** 见 [docs/deploy/CLOUDFLARE_PAGES.md](docs/deploy/CLOUDFLARE_PAGES.md)）。Docker 构建需要传入公开的 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 构建参数。
+**当前状态**：生产前端由 Cloudflare Pages 从 `master` 自动构建部署（`https://lunatechadmin.lunariparazione.com`），
+生产 Supabase 已应用全部 26 个迁移。推送到 GitHub 后由 Cloudflare 自动部署。SPA 深链需要在托管侧配置回退（容器使用 `serve -s`；Cloudflare **Pages** 见 [docs/deploy/CLOUDFLARE_PAGES.md](docs/deploy/CLOUDFLARE_PAGES.md)）。Docker 构建需要传入公开的 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 构建参数。

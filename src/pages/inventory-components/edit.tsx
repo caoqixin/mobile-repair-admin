@@ -29,11 +29,13 @@ import {
 } from "../../lib/component";
 import { useTranslatedGroupedOptions } from "../../hooks/useTranslatedOptions";
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
  * 修改配件（第七阶段表单重写）：与新建页同一分区布局，操作按钮在表单下方。
  */
 export const InventoryComponentsEdit = () => {
+  const notify = useMutationNotify();
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const [isInitialized, setIsInitialized] = useState(false);
   const translate = useTranslate();
@@ -46,6 +48,7 @@ export const InventoryComponentsEdit = () => {
   const { mutate } = useCreateMany({ resource: "component_compatibility" });
 
   const { formProps, saveButtonProps, query, onFinish, form } = useForm({
+    ...notify.form("inventory_components"),
     meta: {
       // 不用 !inner：没有兼容行的配件也必须能打开编辑页并修复（F15-4）
       select:

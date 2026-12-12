@@ -9,8 +9,10 @@ import {
 import { Table, Space } from "antd";
 import { IFault } from "../../interface";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const FaultList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
 
   const { data: canEdit } = useCan({
@@ -80,7 +82,8 @@ export const FaultList = () => {
               )}
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("faults")} 
+                    hideText
                   size="small"
                   recordItemId={record.id}
                   onSuccess={() => {

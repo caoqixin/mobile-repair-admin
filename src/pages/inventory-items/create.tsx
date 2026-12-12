@@ -11,15 +11,18 @@ import {
 import { SaveButton } from "@refinedev/antd";
 import { Button } from "antd";
 import { useNavigation } from "@refinedev/core";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
  * 零售商品新建（第七阶段表单重写）：
  * 分区网格（占满宽度）+ 表单下方操作条。
  */
 export const InventoryItemsCreate = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { list } = useNavigation();
   const { formProps, saveButtonProps } = useForm<IInventoryItem>({
+    ...notify.form("inventory_items"),
     resource: "inventory_items",
   });
 

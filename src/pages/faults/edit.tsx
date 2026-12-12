@@ -3,10 +3,12 @@ import { useTranslate } from "@refinedev/core";
 import { Form, Input, Row, Col } from "antd";
 import type { IFault } from "../../interface";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const FaultEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
-  const { formProps, saveButtonProps, formLoading, query } = useForm<IFault>();
+  const { formProps, saveButtonProps, formLoading, query } = useForm<IFault>({ ...notify.form("faults"), });
 
   return (
     <EntityFormPage

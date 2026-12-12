@@ -3,11 +3,13 @@ import { useTranslate } from "@refinedev/core";
 import { Form, Input, Row, Col } from "antd";
 import type { ISupplier } from "../../interface";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const SupplierEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { formProps, saveButtonProps, query, formLoading } =
-    useForm<ISupplier>();
+    useForm<ISupplier>({ ...notify.form("suppliers"), });
 
   return (
     <EntityFormPage

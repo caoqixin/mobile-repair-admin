@@ -19,6 +19,7 @@ import {
   validateStaffDraft,
   type StaffCreateResult,
 } from "../../lib/staff";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /** 建号表单值：密码只用于调用外部 create-user，不入 profiles 表。 */
 interface ProfileCreateValues {
@@ -64,6 +65,7 @@ const isStaffCreateResult = (value: unknown): value is StaffCreateResult =>
   (value as { success?: unknown }).success === true;
 
 export const ProfileCreate = () => {
+  const notify = useMutationNotify();
   const { list } = useNavigation();
   const navigateAfterSave = useSaveNavigation();
   const translate = useTranslate();
@@ -74,6 +76,7 @@ export const ProfileCreate = () => {
     HttpError,
     ProfileCreateValues
   >({
+    ...notify.form("profiles"),
     warnWhenUnsavedChanges: false,
   });
 

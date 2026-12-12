@@ -10,7 +10,9 @@ import { BaseRecord, HttpError, useCan, useTranslate } from "@refinedev/core";
 import { IBrand } from "../../interface";
 import { SearchOutlined } from "@ant-design/icons";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 export const DeviceModelList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
 
   const { data: canCreate } = useCan({
@@ -117,7 +119,8 @@ export const DeviceModelList = () => {
               )}
               {canDelete?.can && (
                 <DeleteButton
-                  hideText
+{...notify.delete("device_models")} 
+                    hideText
                   size="small"
                   resource="brands"
                   recordItemId={record.id}

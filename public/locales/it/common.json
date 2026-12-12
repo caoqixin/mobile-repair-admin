@@ -1300,7 +1300,10 @@
     "request_conflict": "Chiave richiesta riutilizzata con contenuti diversi",
     "upgrade_required": "Sistema in aggiornamento, riprovare più tardi",
     "network": "Errore di rete, riprovare",
-    "unknown": "Operazione fallita, contattare l'amministratore"
+    "unknown": "Operazione fallita, contattare l'amministratore",
+    "referenced": "Il record è ancora usato da altri dati e non può essere eliminato",
+    "duplicate": "Esiste già un record identico: controlla nome/codice",
+    "required": "Mancano dati obbligatori: completali e riprova"
   },
   "nav": {
     "groups": {
@@ -1434,6 +1437,47 @@
       "sales_orders": "Vendite",
       "sales_order_items": "Righe vendite",
       "transactions": "Movimenti"
+    }
+  },
+  "notify": {
+    "save": {
+      "success": "{{entity}} salvato",
+      "error": "Salvataggio di {{entity}} non riuscito"
+    },
+    "create": {
+      "success": "{{entity}} creato",
+      "error": "Creazione di {{entity}} non riuscita"
+    },
+    "update": {
+      "success": "{{entity}} aggiornato",
+      "error": "Aggiornamento di {{entity}} non riuscito"
+    },
+    "delete": {
+      "success": "{{entity}} eliminato",
+      "error": "Eliminazione di {{entity}} non riuscita"
+    },
+    "entities": {
+      "customer": "Cliente",
+      "supplier": "Fornitore",
+      "category": "Categoria",
+      "fault": "Guasto",
+      "device_model": "Modello",
+      "profile": "Account dipendente",
+      "component": "Componente",
+      "item": "Articolo",
+      "compatibility": "Compatibilità",
+      "repair_order": "Scheda riparazione",
+      "repair_part": "Ricambio",
+      "warranty": "Garanzia",
+      "sales_order": "Vendita",
+      "sales_item": "Riga vendita",
+      "purchase_order": "Ordine fornitore",
+      "purchase_item": "Riga ordine",
+      "stock_entry": "Carico",
+      "stock_entry_item": "Riga carico",
+      "transaction": "Movimento",
+      "event": "Registro operazioni",
+      "generic": "Record"
     }
   }
 }

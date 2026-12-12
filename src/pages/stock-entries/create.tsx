@@ -42,8 +42,10 @@ import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { isRpcEnabled } from "../../services/flags";
 import { stockAdjust } from "../../services/business";
 import { toServiceError } from "../../services/errors";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const StockEntriesCreate = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { open } = useNotification();
   const { data: user } = useGetIdentity();
@@ -73,6 +75,7 @@ export const StockEntriesCreate = () => {
 
   // 主表单逻辑
   const { form, formProps, saveButtonProps, onFinish } = useForm({
+    ...notify.form("stock_entries"),
     resource: "stock_entries",
     redirect: "list", // 创建后跳回列表
     onMutationSuccess: (data) => {

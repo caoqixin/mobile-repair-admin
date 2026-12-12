@@ -9,8 +9,10 @@ import {
 } from "@refinedev/antd";
 import { Table, Space } from "antd";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const SupplierList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const {
     tableProps,
@@ -53,7 +55,8 @@ export const SupplierList = () => {
             <Space>
               <EditButton hideText size="small" recordItemId={record.id} />
               <DeleteButton
-                hideText
+{...notify.delete("suppliers")} 
+                  hideText
                 size="small"
                 recordItemId={record.id}
                 onSuccess={() => {

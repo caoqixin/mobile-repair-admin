@@ -14,6 +14,13 @@ export const ERROR_KEYS: Record<string, string> = {
   BS008: "errors.immutable",
   BS009: "errors.request_conflict",
   PGRST202: "errors.upgrade_required",
+  // 数据库约束（CRUD 表单最常见）
+  "23503": "errors.referenced",
+  "23505": "errors.duplicate",
+  "23502": "errors.required",
+  "23514": "errors.invalid_input",
+  "42501": "errors.forbidden",
+  PGRST116: "errors.not_found",
 };
 
 export class ServiceError extends Error {

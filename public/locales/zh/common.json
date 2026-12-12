@@ -1300,7 +1300,10 @@
     "request_conflict": "请求键冲突：相同请求键提交了不同内容",
     "upgrade_required": "系统正在升级，请稍后重试",
     "network": "网络异常，请重试",
-    "unknown": "操作失败，请联系管理员"
+    "unknown": "操作失败，请联系管理员",
+    "referenced": "该记录仍被其他数据引用，不能删除",
+    "duplicate": "已存在相同记录，请检查名称/编号",
+    "required": "缺少必填内容，请补全后重试"
   },
   "nav": {
     "groups": {
@@ -1434,6 +1437,47 @@
       "sales_orders": "销售单",
       "sales_order_items": "销售单明细",
       "transactions": "财务流水"
+    }
+  },
+  "notify": {
+    "save": {
+      "success": "{{entity}}已保存",
+      "error": "{{entity}}保存失败"
+    },
+    "create": {
+      "success": "{{entity}}已创建",
+      "error": "{{entity}}创建失败"
+    },
+    "update": {
+      "success": "{{entity}}已更新",
+      "error": "{{entity}}更新失败"
+    },
+    "delete": {
+      "success": "{{entity}}已删除",
+      "error": "{{entity}}删除失败"
+    },
+    "entities": {
+      "customer": "客户",
+      "supplier": "供应商",
+      "category": "分类",
+      "fault": "故障",
+      "device_model": "机型",
+      "profile": "员工账号",
+      "component": "配件",
+      "item": "商品",
+      "compatibility": "兼容机型",
+      "repair_order": "维修工单",
+      "repair_part": "维修配件",
+      "warranty": "保修单",
+      "sales_order": "销售单",
+      "sales_item": "销售明细",
+      "purchase_order": "进货单",
+      "purchase_item": "进货明细",
+      "stock_entry": "入库单",
+      "stock_entry_item": "入库明细",
+      "transaction": "财务流水",
+      "event": "操作记录",
+      "generic": "记录"
     }
   }
 }

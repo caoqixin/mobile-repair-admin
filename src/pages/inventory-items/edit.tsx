@@ -9,13 +9,15 @@ import {
   FormSection,
   PageShell,
 } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const InventoryItemsEdit = () => {
+  const notify = useMutationNotify();
   // 改价仅管理员（服务端 app_guard_price_change 同样校验）
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const translate = useTranslate();
   const { list } = useNavigation();
-  const { formProps, saveButtonProps, query, formLoading } = useForm();
+  const { formProps, saveButtonProps, query, formLoading } = useForm({ ...notify.form("inventory_items"), });
 
   const Data = query?.data?.data;
 

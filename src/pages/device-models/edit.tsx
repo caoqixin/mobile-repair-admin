@@ -3,13 +3,16 @@ import { useNavigation, useParsed, useTranslate } from "@refinedev/core";
 import { Form, Input } from "antd";
 import type { IBrand } from "../../interface";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const DeviceModelEdit = () => {
+  const notify = useMutationNotify();
   const { list } = useNavigation();
   const translate = useTranslate();
   const { id } = useParsed();
 
   const { formProps, saveButtonProps, formLoading, query } = useForm<IBrand>({
+    ...notify.form("device_models"),
     resource: "brands",
     action: "edit",
     id,

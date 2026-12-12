@@ -2,12 +2,15 @@ import { useForm } from "@refinedev/antd";
 import { useNavigation, useTranslate } from "@refinedev/core";
 import { Form, Input } from "antd";
 import { EntityFormPage } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const DeviceModelCreate = () => {
+  const notify = useMutationNotify();
   const { list } = useNavigation();
   const translate = useTranslate();
 
   const { formProps, saveButtonProps } = useForm({
+    ...notify.form("device_models"),
     resource: "brands",
     action: "create",
     redirect: false,

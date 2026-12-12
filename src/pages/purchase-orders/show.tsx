@@ -37,10 +37,12 @@ import { purchaseReceive } from "../../services/business";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { toServiceError } from "../../services/errors";
 import type { IPurchaseOrderItem } from "../../interface";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 const { Title, Text } = Typography;
 
 export const PurchaseOrderShow = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { query } = useShow({
     resource: "purchase_orders",
@@ -52,7 +54,7 @@ export const PurchaseOrderShow = () => {
     },
   });
 
-  const { mutate: updateStatus, mutation } = useUpdate();
+  const { mutate: updateStatus, mutation } = useUpdate({ ...notify.update("purchase_orders"), });
   const { open } = useNotification();
   const { afterPurchaseReceive } = useTxInvalidation();
 

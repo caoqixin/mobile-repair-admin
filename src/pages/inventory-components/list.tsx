@@ -39,12 +39,14 @@ import {
   ComponentDeleteButton,
 } from "../../components/buttons";
 import { ListPage, ResponsiveTable } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 type ComponentRow = IInventoryComponent & {
   component_compatibility?: Array<{ model_id?: number }> | null;
 };
 
 export const InventoryComponentsList = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   // 只有按品牌/机型筛选时才用 !inner（PostgREST 只有 inner 才会过滤主表行）；
   // 默认用 left join，让“未关联机型”的配件仍然可见（A15）。
@@ -443,7 +445,8 @@ export const InventoryComponentsList = () => {
                   />
                 ) : (
                   <DeleteButton
-                    hideText
+{...notify.delete("inventory_components")} 
+                      hideText
                     size="small"
                     recordItemId={record.id}
                     onSuccess={() => {

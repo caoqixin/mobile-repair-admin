@@ -10,12 +10,14 @@ import {
   FormSection,
   PageShell,
 } from "../../components/ui";
+import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const ProfileEdit = () => {
+  const notify = useMutationNotify();
   const translate = useTranslate();
   const { list } = useNavigation();
   const { formProps, saveButtonProps, query, formLoading } =
-    useForm<IProfile>();
+    useForm<IProfile>({ ...notify.form("profiles"), });
   const options = useTranslatedOptions(PROFILE_OPTIONS ?? [], translate);
 
   return (

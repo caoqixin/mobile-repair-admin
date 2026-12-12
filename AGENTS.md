@@ -6,7 +6,7 @@
 
 第一阶段交付本文件及 `docs/audit/` 五份 Markdown。第二阶段（安全性、稳定性与工程基础）记录在 `docs/PROGRESS.md`：A13、A22、A02、A08、A18 已实现并验证；A01 提案与权限测试已验证；`create-user` 已在 `supabase/functions/` 内实现并加固（管理员校验 + 角色白名单 + 服务端写档案），触发器提案本身仍待批准；A17 的 Node/Docker 基础与容器验收已完成，Cloudflare 侧待核；CI 已添加但尚未推送运行。第三阶段（P0–P4）实现事务基座与受控 RPC（9 个迁移、`src/services/*`、页面开关）。第四阶段（4.1–4.5）在隔离环境实现并验证：新增 4 个迁移（`202603*`）、A12 保修生命周期、A15 配件+机型原子保存、A16 统计口径与成本快照、A09/A10/A24/A28 权限与路由对齐；新增 `api_warranty_void`、`api_component_save`、`api_component_delete`，并新增构建期开关 `VITE_TX_CATALOG`。第四阶段收尾在**本地 Supabase（PostgreSQL 17.12）+ Docker**上完成了完整回归：`supabase db reset`（15 迁移）、`supabase test db`（13 文件/184 断言）、集成 14、Playwright 23/23、纯 PG runner 109、容器验收（含 `docker build --no-cache`）、增量升级（11→15 迁移）。第五阶段（5.0–5.7，代码质量与架构优化）在隔离环境完成并验证：新增 `supabase gen types` 生成类型与四层类型分离、RPC 参数/返回类型化与运行时校验、业务逻辑下沉 `src/lib/*`、采购快速建档弹窗复用、统一缓存失效（`useTxInvalidation`）、清理未接入注册页与 2 个无用依赖（含 292 个传递依赖）；**ESLint 0 错误 / 0 警告、单元 124 用例、pgTAP 184、集成 14、纯 PG 109、Playwright 23/23、容器验收通过**，未新增迁移。第六阶段（6.0–6.7，UI/UX 全面重构）完成并验证：新增 `src/theme` 设计系统与 `src/components/ui` 公共组件、分组导航与顶栏、维修/收银/Dashboard/财务/报价页重排、三态反馈与响应式；Playwright 增至 **29** 用例（含响应式/主题/角色），lint 0/0、单元 126、pgTAP 184、集成 14、纯 PG 109、容器验收通过，**未新增迁移**。第七阶段（7.0–7.7，性能/安全/生产准备）在隔离环境完成：新增 4 个迁移（单号不截断、53 索引、维修搜索存储列、权限纵深），
 列表/详情/RLS 查询提升 20–475×、搜索 95–134×（合成数据）；交付生产无损迁移教程、分批执行器、对账与备份演练脚本；
-**21 迁移、pgTAP 16/241、单元 140、集成 14、纯 PG 175、E2E 29、容器通过**。生产只读核对/迁移/备份/推送**全部待用户授权，未执行**。
+**26 迁移、pgTAP 20/280、单元 156、集成 14、纯 PG 198、E2E 29、容器通过**。生产数据库**已迁移到 26 个迁移**（2026-12-12，含 P4），前端已由 Cloudflare Pages 部署；结构/权限指纹与全新建库**零差异**。
 **未推送、未应用生产迁移、未改 Cloudflare**。本机注意：WSL 空闲会被回收（长测试需保持 `wsl -- sleep` 会话）；Windows Hyper-V 端口保留可能占用 54321–54323（管理员 `net stop winnat && net start winnat` 可恢复），此时本地 Supabase 端口整体 +1000，跑 `db:reset`/`test:db` 前需临时对齐 `supabase/config.jsonc`（跑完恢复）。详见 `docs/PROGRESS.md`、`docs/TESTING.md`、`docs/design/PHASE5_PLAN.md`、`docs/design/PHASE6_PLAN.md`、`docs/design/DESIGN_SYSTEM.md`。
 
 数据库迁移、授权/角色变更、部署与运行配置、历史数据修复，仍必须先分析影响并取得确认后再执行。`supabase/proposals/` 里的 SQL 不会被 Supabase CLI 执行；`supabase/migrations/` 的迁移已在本地验证，但生产库未执行。审查发现与本地验证都不构成修改线上服务的授权。
@@ -27,11 +27,12 @@
 | 数据库结构与迁移 | `supabase/migrations/`（安装/升级入口）、`supabase/proposals/`（待批准 SQL，CLI 不执行）、`supabase/rollbacks/`（回滚脚本）、`supabase/tests/`（pgTAP）、`docs/migrations/README.md`、`docs/migrations/PRODUCTION_CHECKLIST.md`。`schema.sql` 只是基线快照，不再作为安装入口。 |
 | 测试与验证 | `tests/e2e/`（Playwright，需本机 Supabase）、`tests/unit/`（Vitest）、`tests/integration/`（只连本机 Supabase）、`supabase/tests/`（pgTAP）、`supabase/harness/`（无 Docker 的纯 PG 验证）、`scripts/verify-container.sh`、`docs/TESTING.md`。 |
 | 构建与部署 | `Dockerfile`（多阶段，Node 20，`serve -s` SPA 回退）、`.dockerignore`、`public/_redirects`、`public/_headers`、`version.json`（构建期生成）、`docs/deploy/CLOUDFLARE_PAGES.md`、`.github/workflows/ci.yml`（检查，不部署）。 |
+| 通知与错误文案 | `src/hooks/useMutationNotify.ts`、`src/lib/notify.ts`、`src/providers/notificationProvider.ts`（4 秒自动关闭、顶点下方）、`src/services/errors.ts`（错误码 → i18n）。页面不要再依赖 refine 默认通知。 |
 | 系统设置与备份/恢复 | `src/pages/settings/system.tsx`、`src/lib/backup.ts`、`src/services/backup.ts`、`supabase/migrations/20260406000000_p7_6_backup_restore.sql`（`api_backup_catalog/export/restore`，admin-only）。恢复是**合并语义**：`on conflict (id) do nothing`，临时禁用本表触发器避免重复记账/扣库存，环形外键（`repair_orders.warranty_id`、`transactions.reversal_of`）导入后回填。单表上限 20000 行；不导出 `profiles`（绑定 auth.users）。 |
 | 事务写入实现 | `src/services/`（client/errors/requestKey/flags/business）、`supabase/migrations/202602*`、`supabase/tests/050–080`。页面在 `VITE_TX_*=rpc` 时走 RPC，默认 legacy。RPC 参数/返回值由生成的 `Functions` 推导，返回值经 `parseRpcEnvelope` 校验。 |
 | 业务逻辑复用 | `src/lib/{sales-cart,purchase-order,stock-entry,dashboard,stats,repair-order,component,warranty,finance}.ts`（纯函数 + 单测）、`src/hooks/{useTranslatedOptions,useTxInvalidation,useInventoryOptions}.ts`、`src/components/purchase-orders/`（采购快速建档弹窗）。 |
 | 保修与统计规则 | `src/lib/warranty.ts`（有效期/状态，与 `app_warranty_effective_status` 同口径）、`src/lib/finance.ts`（分类键/状态分组/毛利）、`supabase/migrations/20260301000000_p4_1_warranty_lifecycle.sql`、`20260303000000_p4_3_reporting.sql`。 |
-| 配件档案原子保存 | `src/lib/component.ts`、`src/pages/inventory-components/`、`api_component_save` / `api_component_delete`（`20260302000000`）。`VITE_TX_CATALOG=rpc` 时走 RPC。 |
+| 配件档案原子保存 | `src/lib/component.ts`、`src/pages/inventory-components/`、`api_component_save` / `api_component_delete` / `api_component_set_active`（`20260302000000`、`20260408000000`）。有历史引用时删除改为**停用**（`is_active`），列表支持库存/启用筛选。`VITE_TX_CATALOG=rpc` 时走 RPC。 |
 | 角色与可见范围 | `src/providers/accessControlProvider.ts`（CASL 矩阵）、`src/components/guards/resource-guard.tsx`（逐路由守卫）、`20260304000000_p4_4_access.sql`（RLS/伙伴视图/改价守卫）、`src/providers/auth.ts`（角色刷新与 AAL）。 |
 | 事务/写入路径设计 | `docs/design/TRANSACTION_ARCHITECTURE.md`（RPC/幂等/状态机/账本）、`docs/design/BUSINESS_RULES.md`（待确认规则）、`docs/design/IMPLEMENTATION_PLAN.md`（P0–P4）。现状写入代码：`src/pages/repair-orders/`、`sales-orders/create.tsx`、`purchase-orders/edit|show.tsx`、`stock-entries/create.tsx`；数据库副作用：`supabase/migrations/20260101000000_baseline_schema.sql` 第 8 节。 |
 
@@ -42,10 +43,10 @@
 - 已安装依赖时，可在仓库根执行以下检查（`lint:fix`、依赖安装和构建产物会写文件）：
 
 ```sh
-npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 0 警告，140 用例）
+npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 0 警告，156 用例）
 npm run build       # 生产构建
 npm test            # 仅单元测试
-npm run db:verify   # 纯 PostgreSQL：安装/重放/增量/回滚/并发/原子性/权限/生产升级演练（175 断言）
+npm run db:verify   # 纯 PostgreSQL：安装/重放/增量/回滚/并发/原子性/权限/生产升级演练（198 断言）
                     # 注意：需要与目标库版本匹配的 psql/pg_dump；Supabase 容器为 PG17 时用 DOCKER_DB 模式
 WITH_INDEX=1 SCALE=3 bash scripts/bench/run-bench.sh        # 性能基线（隔离库，仅本地）
 bash scripts/prod/drill-local-migration.sh                  # 本机模拟生产库分批升级 + 对账
@@ -71,6 +72,7 @@ node scripts/capture-ui.mjs --label after   # UI 截图（需先启动带 RPC �
 - 关键写操作已收敛到 `public.api_*`（幂等请求键 + 唯一事件键 + 状态机 + 版本）。新增写路径必须沿用同一模式，不要再自行组合多次表写入。
 - 新增/修改业务逻辑时：**先写 `src/lib/` 纯函数 + 单测**，页面只做取值与渲染；不要使用显式 `any`、`as never` 或双重断言，`as unknown as` 仅允许在 i18next 重载、`import.meta.env` 等类型边界并注明原因。
 - **备份/恢复（系统设置）**：只导出 `app_backup_tables()` 白名单内的业务表；恢复必须是合并且幂等（`p_request_key`），不得改成“清表重灌”；不要在导入时开启业务触发器（会重复记账/扣库存）。新增业务表要同步 `app_backup_tables()`、`api_backup_restore` 的顺序清单与 `src/pages/settings/system.tsx` 的展示名。
+- **CRUD 通知统一走 `useMutationNotify()`**（`src/hooks/useMutationNotify.ts`）：页面给 `useForm/useCreate/useUpdate` 注入 `...notify.form|create|update|delete("<resource>")`，`<DeleteButton>` 也要传同样属性。不要在页面里直接写 refine 默认提示（会拼出 `sales_order` 这类资源标识与英文原始错误）。新增资源要在 `src/lib/notify.ts` 的 `ENTITY_KEYS` + 两套语言 `notify.entities.*` 补名称；错误文案靠 `toServiceError()` 映射（数据库约束码 23503/23505/23502 已映射）。
 - **生产操作脚本默认只读/演练**：`scripts/prod/*` 拒绝 supabase.co/pooler 主机名；生产备份、迁移、repair、推送必须逐项获得授权，禁止把连接串/密钥写入仓库或日志。
 - 维修列表搜索字段是 `repair_orders.search_text`（触发器维护，20260403）；不要改回计算函数 `repair_orders_search_text` 作为筛选条件（会退化为全表扫描）。新增搜索列必须同步触发器与回填脚本。
 - 新增加索引优先用 `create index if not exists`（小表）/`concurrently`（大表，不能在事务内）；回滚脚本放 `supabase/rollbacks/`。
