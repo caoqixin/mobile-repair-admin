@@ -54,6 +54,7 @@ P76_BACKUP="supabase/migrations/20260406000000_p7_6_backup_restore.sql"
 P77_CASCADE="supabase/migrations/20260407000000_p7_7_warranty_void_cascade.sql"
 P78_DEACTIVATE="supabase/migrations/20260408000000_p7_8_component_deactivate.sql"
 P79_PARTNER_CATEGORY="supabase/migrations/20260409000000_p7_9_partner_view_category.sql"
+P710_VIEWGRANTS="supabase/migrations/20260410000000_p7_10_view_grant_hardening.sql"
 
 apply_p0_p4() {
     local db="$1"
@@ -79,6 +80,7 @@ apply_p0_p4() {
     db_apply "$db" "$P77_CASCADE"
     db_apply "$db" "$P78_DEACTIVATE"
     db_apply "$db" "$P79_PARTNER_CATEGORY"
+    db_apply "$db" "$P710_VIEWGRANTS"
 }
 A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
 SHIM="supabase/harness/00_supabase_shim.sql"
