@@ -24,79 +24,115 @@ export interface TxInvalidation {
   afterCatalogChange: (id?: string | null) => Promise<void>;
 }
 
+/** 看板/统计卡片依赖的视图资源（列表页 KPI 卡片 = dashboard_status_stats 等）。 */
+export const DASHBOARD_RESOURCES = [
+  "dashboard_status_stats",
+  "dashboard_financial_summary",
+  "dashboard_monthly_stats",
+  "dashboard_yearly_stats",
+  "dashboard_top_models",
+  "dashboard_inventory_summary",
+  "dashboard_category_stats",
+  "dashboard_fault_stats",
+] as const;
+
 export const useTxInvalidation = (): TxInvalidation => {
   const invalidate = useInvalidate();
 
-  const touch = async (
-    resource: string,
-    invalidates: Array<"list" | "detail" | "many" | "all">,
-    id?: string | null,
-  ): Promise<void> => {
-    await invalidate({
-      resource,
-      invalidates,
-      ...(id ? { id } : {}),
-    });
+  /**
+   * 失效一个资源的**全部**查询（列表 + 详情 + 统计）。
+   *
+   * 早期实现按 list/detail 精确失效，出现过两类问题：
+   * 1. 没有 id 时 `detail` 会拼出 `.../one/""`，匹配不到任何查询；
+   * 2. 列表页顶部的 KPI 卡片是另一个资源（`dashboard_status_stats`），
+   *    改完单据后不刷新，用户必须手动点刷新。
+   * 统一用 `resourceAll`（资源前缀）失效，代价是一次重新拉取，换来读一致性。
+   */
+  const touch = async (resource: string): Promise<void> => {
+    await invalidate({ resource, invalidates: ["resourceAll"] });
+  };
+
+  /** 单据/库存/账目变化后，仪表盘与列表 KPI 一起刷新。 */
+  const touchDashboard = async (): Promise<void> => {
+    for (const resource of DASHBOARD_RESOURCES) {
+      await touch(resource);
+    }
   };
 
   return {
-    /** 零售结账：销售单 + 明细 + 商品库存 + 财务流水。 */
+    /** 零售结账：销售单 + 明细 + 商品库存 + 财务流水 + 看板。 */
     afterSalesCheckout: async () => {
-      await touch("sales_orders", ["list"]);
-      await touch("inventory_items", ["list"]);
-      await touch("transactions", ["list"]);
+      await touch("sales_orders");
+      await touch("inventory_items");
+      await touch("transactions");
+      await touchDashboard();
     },
 
-    /** 维修建单/保存/状态迁移：维修单本身 + 配件库存（完成时扣件）。 */
-    afterRepairWrite: async (id) => {
-      await touch("repair_orders", ["list", "detail"], id);
-      await touch("inventory_components", ["list"], null);
+    /**
+     * 维修建单/保存/状态迁移：维修单 + 配件库存（完成扣件）+ 保修（交付生成）
+     * + 财务流水（交付记收入）+ 看板/列表 KPI。
+     */
+    afterRepairWrite: async () => {
+      await touch("repair_orders");
+      await touch("inventory_components");
+      await touch("warranties");
+      await touch("transactions");
+      await touchDashboard();
     },
 
-    /** 冲销已完成维修单：反向库存流水 + 反向收入 + 单据状态。 */
-    afterRepairVoid: async (id) => {
-      await touch("repair_orders", ["list", "detail"], id);
-      await touch("inventory_components", ["list"], null);
-      await touch("transactions", ["list"], null);
-      await touch("warranties", ["list"], null);
+    /** 冲销维修单：反向库存流水 + 反向收入 + 单据状态 + 看板。 */
+    afterRepairVoid: async () => {
+      await touch("repair_orders");
+      await touch("inventory_components");
+      await touch("transactions");
+      await touch("warranties");
+      await touchDashboard();
     },
 
-    /** 作废保修：保修状态 + 关联维修单展示。 */
-    afterWarrantyVoid: async (id) => {
-      await touch("warranties", ["list", "detail"], id);
-      await touch("repair_orders", ["detail"], null);
+    /** 作废保修：保修 + 关联维修单 + 财务（如回退）+ 看板。 */
+    afterWarrantyVoid: async () => {
+      await touch("warranties");
+      await touch("repair_orders");
+      await touch("transactions");
+      await touchDashboard();
     },
 
-    /** 新建返修单：维修单列表 + 保修占用计数。 */
+    /** 新建返修单：维修单 + 保修占用计数 + 看板。 */
     afterRepairReturn: async () => {
-      await touch("repair_orders", ["list"], null);
-      await touch("warranties", ["list"], null);
+      await touch("repair_orders");
+      await touch("warranties");
+      await touchDashboard();
     },
 
-    /** 采购收货：采购单 + 两类库存 + 入库单。 */
-    afterPurchaseReceive: async (id) => {
-      await touch("purchase_orders", ["list", "detail"], id);
-      await touch("inventory_components", ["list"], null);
-      await touch("inventory_items", ["list"], null);
-      await touch("stock_entries", ["list"], null);
+    /** 采购收货：采购单 + 两类库存 + 入库单 + 看板。 */
+    afterPurchaseReceive: async () => {
+      await touch("purchase_orders");
+      await touch("inventory_components");
+      await touch("inventory_items");
+      await touch("stock_entries");
+      await touchDashboard();
     },
 
-    /** 手工库存变动：两类库存 + 入库单。 */
+    /** 手工库存变动：两类库存 + 入库单 + 看板。 */
     afterStockAdjust: async () => {
-      await touch("inventory_components", ["list"], null);
-      await touch("inventory_items", ["list"], null);
-      await touch("stock_entries", ["list"], null);
+      await touch("inventory_components");
+      await touch("inventory_items");
+      await touch("stock_entries");
+      await touchDashboard();
     },
 
-    /** 手工收支：财务流水（Dashboard 概览下次挂载时重新请求）。 */
+    /** 手工收支：财务流水 + 看板。 */
     afterManualTransaction: async () => {
-      await touch("transactions", ["list"], null);
+      await touch("transactions");
+      await touchDashboard();
     },
 
-    /** 配件档案（主档 + 兼容机型）：配件列表与报价视图。 */
-    afterCatalogChange: async (id) => {
-      await touch("inventory_components", ["list", "detail"], id);
-      await touch("quote", ["list"], null);
+    /** 配件档案（主档 + 兼容机型）：配件 + 报价 + 看板库存估值。 */
+    afterCatalogChange: async () => {
+      await touch("inventory_components");
+      await touch("inventory_items");
+      await touch("quote");
+      await touchDashboard();
     },
   };
 };
