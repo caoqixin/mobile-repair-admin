@@ -21,6 +21,10 @@
 | 3.1–3.4 | P0 事务基座 → P1 零售 → P2 维修 → P3 采购/库存 → P4 收口 | **已实现并在本地 Supabase / 纯 PostgreSQL 验证**；未推送、未上生产 | 9 个新迁移、12 个 api_* RPC、`src/services/*`、页面开关、pgTAP/集成/Playwright/Harness 测试 |
 | 5.0–5.7 | 代码质量与架构优化（A19/A22/A23） | **已实现并在本地完整回归验证**；未推送、未上生产、无新增迁移 | 生成数据库类型、类型分层、Service 类型与返回校验、逻辑下沉 `lib/`、采购弹窗复用、统一缓存失效、依赖清理；lint 0/0，单元 124，Playwright 23/23 |
 | 6.0–6.7 | UI/UX 全面重构（设计系统、布局导航、业务页面、响应式） | **已实现并在本地完整回归验证**；未推送、未上生产、无新增迁移 | `src/theme` 设计系统、分组导航与顶栏、维修/收银/Dashboard 重排、29 个 Playwright 用例（含响应式）、前后截图对比 |
+| 7.0–7.7 | 性能优化、安全复核、生产迁移与发布准备 | **本地优化与演练完成**；生产只读核对/迁移/推送**待授权** | 53 索引 + 搜索存储列（95–134×）、单号不截断、TRUNCATE 收口；迁移教程/分批执行器/对账/备份演练；21 迁移、pgTAP 241、runner 175、E2E 29 |
+| 7.8 | 手动验收修复（维修编辑/交付、表单与列表布局、未保存确认） | **已实现并在本地验证**；无新增迁移 | 编辑按钮恢复跳转、取机交付按钮（含支付方式）、操作条移到底部、SPA 跳转替代原生弹窗、AntD 未保存确认、列表与表单间距统一 |
+| 7.10 | 系统设置：JSON 快照备份 / 合并式恢复 | **已实现并在本地验证**；1 个新迁移，未推送 | `api_backup_catalog/export/restore`（admin-only）、按表选择+主数据自动补齐、合并导入并禁用触发器、外键完整性报告；新增页面/菜单与 23 条 pgTAP |
+| 7.9 | 员工建号（create-user）落地 | **已实现并在本地验证** | Edge Function 入仓并加固（管理员校验/角色白名单/服务端写档案/邮件可选）；前端本地校验 + 错误码本地化 |
 
 ## 验证环境（全部为隔离环境）
 
@@ -35,6 +39,20 @@
 ## A01 · 封闭开户与角色分配
 
 **业务规则（已确认）**：禁止公开注册；员工与合作伙伴账号只能由管理员创建；角色必须由可信服务端分配，客户端不得指定或提权。
+
+**第七阶段补充（7.9）**：原先标为“阻塞”的外部 `create-user` 已取得源码，并**在本仓库重新实现**为加固版本
+`supabase/functions/create-user/index.ts`：
+- 网关 `verify_jwt = true`（`supabase/config.jsonc`），函数内再用用户令牌 `auth.getUser()` 校验；
+- 服务端读取调用者 `profiles.role`，**仅 admin** 可建号（401/403 已实测）；
+- 角色白名单 `admin|technician|front_desk|partner`，密码强度/邮箱/姓名长度校验（400 已实测）；
+- 建号后由 service role **显式 upsert profiles**，不再依赖触发器对客户端元数据的信任；
+- 重复邮箱返回 409 `EMAIL_EXISTS`；档案写入失败会 `deleteUser` 回滚账号；
+- 欢迎邮件（Resend）可选：未配置或发送失败**不回滚账号**，返回 `email_sent=false`，界面提示“请把密码安全交给员工”；
+- 不回显密码，不写密码/邮箱日志。
+
+**仍待处理**：`handle_new_user` 仍按元数据取角色，A01 迁移提案
+（`supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql`）尚未批准应用；
+云端必须关闭公开注册（控制台 Auth 设置），否则绕过函数直接注册仍可自选角色。
 
 **已实现**：
 
@@ -138,7 +156,7 @@
 - Node 统一为 20：`engines.node >= 20`、`.nvmrc`、`.node-version`、Dockerfile `node:20-bookworm-slim`、CI `node-version: 20`。
 - Dockerfile 多阶段：deps（`npm ci`）→ builder（构建期必填 `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`，缺失立即失败）→ runner（非 root `node` 用户 + `serve -s` SPA 回退）。
 - `.dockerignore`：排除 `node_modules`、`dist`、`.git`、`.env*`、`supabase/`、`tests/`、`docs/` 等。
-- `public/_redirects`（`/* /index.html 200`）供 Cloudflare Pages 使用；`wrangler.jsonc.example` + `docs/deploy/CLOUDFLARE_WORKERS.md` 说明 Workers 的 `not_found_handling` 配置（未添加真实 `wrangler.jsonc`，避免覆盖未知的线上 Worker 名称）。
+- `public/_redirects`（`/* /index.html 200`）提供 SPA 回退（当时同时准备了 Workers 模板；**第七阶段已确认实际部署为 Cloudflare Pages**，模板已删除，见 `docs/deploy/CLOUDFLARE_PAGES.md`）。
 - `scripts/verify-container.sh` / `npm run container:verify`：构建、启动、首页与深链、静态资源、镜像内无 `.env`。
 
 **已验证（WSL Docker 29.1.3）**：
@@ -150,7 +168,7 @@
 
 **待验证**：
 
-- Cloudflare Workers/Pages 的实际绑定、构建环境变量名称、深链线上行为；本仓库无法访问控制台。
+- Cloudflare Pages 的实际绑定、构建环境变量名称、深链线上行为；本仓库无法访问控制台（第七阶段已补充 Pages 文档与 `_headers`）。
 - 生产镜像的构建参数由谁注入、上一版回退流程。
 
 ## CI
@@ -351,7 +369,7 @@ P4 撤销的是 `authenticated` 的表级写权限；旧触发器仍保留给 se
 2. **生产迁移批准**：A02 与后续 A01 的上线窗口、执行人、备份与回滚演练；检查清单见 [生产迁移检查清单](migrations/PRODUCTION_CHECKLIST.md)。
 3. **线上取证**：函数所有者/ACL、表级 GRANT、策略漂移、Postgres 主版本。
 4. **CI 首次运行**：推送后确认三个 job 通过；如 `supabase start` 超时需调整 timeout 或缓存镜像。
-5. **Cloudflare 深链**：确认实际是 Pages 还是 Workers，并按 `docs/deploy/CLOUDFLARE_WORKERS.md` 配置 `not_found_handling`，部署后手工访问深层路由。
+5. **Cloudflare 深链**：部署方式**已确认为 Cloudflare Pages**（`public/_redirects` 生效）；构建变量、Preview 环境隔离与 `_headers` 需在控制台核对（见 `docs/deploy/CLOUDFLARE_PAGES.md`）。
 
 以上为第二阶段遗留的生产环境事项，**仍然有效**。第三阶段 3.0 仅完成设计，等待评审与业务规则确认；确认前不进入 3.1，不实施事务改造。
 
@@ -583,7 +601,7 @@ net start winnat
 | `src/pages/repair-orders/components/steps.tsx` | 建单四步展示组件（编排仍在页面） |
 | `src/pages/{repair-orders,sales-orders,dashboard,quote,warranties}/*` | 重点页面重排 |
 | `tests/e2e/responsive.spec.ts` | 桌面/平板/手机/主题/角色导航验收 |
-| `scripts/capture-ui.mjs` + `docs/ui-review/phase6/*` | 前后截图与采集报告 |
+| `scripts/capture-ui.mjs` + `docs/ui-review/phase6/*`（不入库，可重生） | 前后截图与采集报告 |
 
 ### 本轮发现并修复的真实问题
 
@@ -626,3 +644,163 @@ net start winnat
 - A20（真实体量性能测量）、A26（故障自由文本建模）、采购/库存创建编辑页的进一步重排。
 - A01/create-user、账号停用、服务端 MFA 强制、收费返修/退款/保修重算/IVA。
 - 生产迁移、Cloudflare 切换、CI 首次运行、线上取证；未推送 GitHub。
+
+## 第七阶段 · 性能优化、安全复核与生产发布准备（7.0–7.7）
+
+> **部署方式更正（用户确认）**：本项目实际使用 **Cloudflare Pages**（GitHub 生产分支 push 后自动构建部署），
+> 不是 Workers。本轮据此新增 `docs/deploy/CLOUDFLARE_PAGES.md`、`public/_headers`、
+> 构建期 `version.json` 与界面版本号/旧客户端提示，并删除 Workers 专用模板 `wrangler.jsonc.example`。
+> 历史阶段的 Workers 描述保留为当时记录，不再作为部署依据。
+
+基线 `189acca`（第六阶段）。本阶段**没有**连接/修改生产环境，未推送 GitHub，未触发 Cloudflare，
+未执行生产备份或迁移。新增 4 个本地已验证迁移（共 **19** 个）。
+
+### 交付摘要
+
+| 子阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| 7.0 | 性能基线：合成数据 scale=1/3，EXPLAIN ANALYZE 前后对比 | 完成 |
+| 7.1 | 前端：搜索防抖、搜索走索引列、弹窗生命周期、采购/库存统一页面外壳 | 完成 |
+| 7.2 | 数据库：53 索引 + 搜索存储列 + 单号不截断（A25 残余） | 完成，本地实测 |
+| 7.3 | 稳定性：错误信息/诊断复核、Realtime 保守处理、旧客户端策略 | 完成（文档化） |
+| 7.4 | 安全：TRUNCATE/视图写权限收口；逐项分级（本地解决/生产待核/外部阻塞） | 完成（生产核对待授权） |
+| 7.5 | 生产无损迁移：教程、只读核对 SQL、分批执行器、对账、备份演练、本机生产模拟演练 | 完成（执行待授权） |
+| 7.6 | 发布计划与回滚计划（GitHub→Cloudflare 顺序、开关、版本回滚） | 完成（推送待授权） |
+| 7.7 | 完整回归 + 性能/迁移/备份/权限演练 | 完成 |
+
+### 新增迁移（本地已验证，生产未应用）
+
+| 文件 | 内容 |
+| --- | --- |
+| `20260401000000_p7_readable_id_no_truncation.sql` | 单号超过 digits 位时保留完整序号 |
+| `20260402000000_p7_performance_indexes.sql` | 53 个索引（外键/排序/状态/trigram） |
+| `20260403000000_p7_repair_search_index.sql` | `repair_orders.search_text` + 触发器 + 回填 + GIN 索引 |
+| `20260404000000_p7_security_hardening.sql` | 撤销客户端 TRUNCATE/REFERENCES/TRIGGER 与视图写权限 |
+
+### 关键测量（合成数据，详见 docs/PERFORMANCE.md）
+
+| 场景 | 优化前 | 优化后 |
+| --- | ---: | ---: |
+| 维修列表首页（8k 单） | 6.2 ms | 0.3 ms |
+| 维修列表 RLS（24k 单） | 191 ms | 0.40 ms |
+| 流水列表（24k 单） | 29.8 ms | 0.59 ms |
+| 维修明细按单号（24k 单） | 9.7 ms | 0.07 ms |
+| 维修搜索（旧计算列 / 新存储列，24k 单） | 240 ms | **1.8 ms** |
+| 单号 9999 之后 | 截断冲突 | 5 位序号，24000 单全唯一 |
+
+### 本轮发现并修复的真实问题
+
+1. **A25 残余**：`lpad` 截断导致同年前缀 >9999 单重复（P4 唯一索引会拒绝写入）；基准 24k 单复现，
+   修复后单号唯一。
+2. **维修搜索不可索引**：跨表计算函数导致全表 join；改为触发器维护的 `search_text` + GIN。
+3. **客户端持有 TRUNCATE/视图写权限**：Supabase 默认 `GRANT ALL`，RLS 不防护 TRUNCATE；已收口。
+4. **收银台每次按键发请求**：加 300 ms 防抖。
+5. **弹窗 `useForm` 未连接警告 + 字段 id 冲突**：常驻挂载 + `Form name` 前缀。
+6. **采购/库存创建编辑页外壳不一致**：统一 `FormPage`。
+
+### 验证结果（本机隔离环境）
+
+| 检查 | 结果 |
+| --- | --- |
+| typecheck / lint | 通过 / **0 错误 0 警告** |
+| 单元测试 | 13 文件 / **126** |
+| `npm run build` | 通过 |
+| `supabase db reset` | 通过（**19** 迁移） |
+| `supabase test db` | **16 文件 / 241 断言** |
+| 集成测试 | 4 文件 / **14** |
+| 纯 PostgreSQL runner | **165 PASS / 0 FAIL**（含"旧库+业务数据→四批次升级"演练） |
+| Playwright E2E | **29/29** |
+| 容器验收 | 通过 |
+| 性能 A/B | 见上表与 docs/PERFORMANCE.md |
+| 备份/恢复演练 | 14 项数据一致 |
+| 生产模拟升级演练 | 全绿（行数/金额/库存/单号/权限/回填） |
+
+### 生产相关（全部待用户授权，未执行）
+
+- 只读核对：`scripts/prod/readonly-audit.sql`（Dashboard SQL Editor 可直接执行）。
+- 备份：平台备份/PITR 状态待核；逻辑备份与恢复演练脚本已就绪。
+- 迁移：`scripts/prod/apply-migrations.sh` 按批次 1→3→4→2（P4 最后）。
+- 发布：CI 先行（非生产分支）→ 数据库批次 → 前端 `VITE_TX_*=rpc` → P4 → 观察。
+- 回滚：见 `docs/deploy/ROLLBACK_PLAN.md`（前端/数据库/整库恢复三条路径）。
+
+### 仍未完成 / 阻塞
+
+- A01（外部 `create-user`）与注册开关、账号停用、服务端 MFA：未确认，未实施。
+- A20 的聚合视图预聚合（架构变更）与真实生产体量复核。
+- A26 故障自由文本建模（需业务确认）。
+- CI 首次运行（未推送）、Cloudflare 深链/缓存配置核对。
+- `npm audit`（本机无网络）。
+
+## 7.8 · 手动验收修复（维修编辑/交付、表单与列表、未保存确认）
+
+**背景**：第七阶段后在本地环境手动验收，收集到以下问题（全部为前端行为，除一处取机支付方式需要迁移）。
+
+| # | 问题 | 根因 | 处理 |
+| --- | --- | --- | --- |
+| 1 | 维修列表“编辑”点了没反应 | `EditButton` 上加的 `onClick={stopPropagation}` 阻断了内层 `<a href>` 的默认跳转 | 去掉该 handler，恢复链接导航（E2E 已覆盖） |
+| 2 | 编辑页缺 `repair_orders.form.edit.component_list_desc` | 少一条 i18n | 中/意补键；并对全部 `t()` 键做一次全量比对，补齐 14 条 |
+| 3 | 新建/编辑的“下一步/保存”在顶部 | 操作条放在页头 | 统一 `FormActions` 放在**表单下方**；页头只留标题/描述/返回 |
+| 4/6 | 保存后弹浏览器原生确认框 | RPC 写入不走 Refine 表单提交生命周期，表单仍 dirty；随后 `window.location.assign`/`list()` 触发 `beforeunload`/`usePrompt` | 新增 `useSaveNavigation`：`bypassUnsavedGuardOnce()` → `setWarnWhen(false)` → SPA `navigate(path,{replace:true})`；所有保存路径改用它 |
+| 5 | 已完成工单没有“客户取机”操作 | 缺少交付入口 | 新增 `canDeliverRepair` + `DeliverRepairButton`（确认弹窗显示应收/已收/待收），走 `api_repair_transition`（legacy 回退 `useUpdate`） |
+| 7 | 配件建/编辑表单不友好 | 单列窄表单 | `PageShell` + `FormCard` + `FormSection`（信息/兼容/价格）双列，底部操作条 |
+| 8 | 无法添加员工 | `create-user` 未部署/无源码 | 见 7.9（函数入仓 + 本地可用） |
+| 9 | 列表 padding/margin 不一致 | 卡片 flush 后表单贴边、分页贴边 | `ListPage` 增加 `.list-body` 容器，全局 CSS 统一搜索表单/分页间距 |
+| 10 | 退出表单弹原生“离开页面” | Refine 自带 `UnsavedChangesNotifier` 用 `window.confirm` | 新增 `UnsavedChangesGuard`（AntD `Modal.confirm`，中意双语，危险按钮），保留真实卸载的 `beforeunload` |
+| 11 | 登录页显示「Refine Project」商标 | 认证页回落到 refine `ThemedTitle` | 新增 `auth-chrome.tsx`（`AuthBrand`/`AuthPreferences`），登录/找回密码/设置密码统一用本系统品牌，右上角加语言与主题切换；`index.html` 去掉 refine 描述与社交图，新增 `LT` SVG favicon |
+
+**7.5 迁移（取机支付方式）**：业务确认“支付方式在客户取机时选择”。`20260405000000_p7_5_deliver_payment.sql`
+给 `api_repair_transition` 增加可选 `p_payment_method`，**仅 delivered 允许**（BS004），在 `app_repair_apply_effects`
+之前落定，因此收入流水使用取机所选方式；事件记录该支付方式；请求哈希包含它。编辑页移除支付方式并给出说明。
+回滚脚本：`supabase/rollbacks/20260405000000_p7_5_deliver_payment.rollback.sql`。
+
+**验证证据（本地）**：
+
+- `npm run check`：typecheck 通过、lint **0/0**、单元 **15 文件 / 140 用例**；
+- `supabase db reset`（21 迁移）+ `supabase test db`：**16 文件 / 241 断言**（新增 150：交付支付方式 8 条）；
+- 纯 PG runner：**175 PASS**（迁移列表已同步 20260405/20260406）；
+- 集成测试：14 通过；Playwright：**29/29**（`phase4` 3 条因操作条移到底部被下拉浮层遮挡，改为操作条 sticky + 辅助函数收起下拉后恢复）；
+- 浏览器实测（127.0.0.1:5180）：编辑跳转、交付+支付方式、保存后无原生弹窗、未保存改 AntD 确认、组件表单双列、员工建号成功。
+
+## 7.9 · 员工建号（create-user）
+
+原外部实现的三个问题：**无任何调用者校验**（任何人拿 anon key 即可建 `admin` 账号）、
+角色直接采信请求体、邮件发送失败会让“账号已创建”表现为失败（重试撞重复邮箱）。仓库内的新实现：
+
+- `supabase/functions/create-user/index.ts`：JWT → `getUser()` → `profiles.role='admin'` 才放行；
+  角色白名单；密码 8–72 位且含字母+数字；服务端 upsert `profiles`；失败回滚账号；邮件可选。
+- `supabase/config.jsonc`：`functions.create-user.verify_jwt = true`。
+- 前端：`src/lib/staff.ts`（与服务端同规则 + 错误码映射，7 条单测）、`src/pages/profiles/create.tsx`
+  （预校验、错误码本地化、`email_sent=false` 时提示手动交付密码、`navigateAfterSave`）。
+- 本地联调：`supabase functions serve create-user --env-file supabase/functions/.env.local`
+  （`.env.local` 已被 `.gitignore` 忽略；`RESEND_API` 留空则跳过邮件）。
+- 实测（curl + 浏览器）：无令牌 401、技师 403、非法角色/弱密码 400、重复邮箱 409、
+  管理员建号 200 且 `profiles.role` 正确、界面创建后自动回到员工列表。
+
+## 7.10 · 系统设置：备份与恢复
+
+**业务确认**：备份形态 = JSON 快照；恢复语义 = 仅新增/合并（不覆盖不删除）；按需范围 = 按表选择。
+
+**数据库**（`supabase/migrations/20260406000000_p7_6_backup_restore.sql`，回滚见 `supabase/rollbacks/`）：
+- `app_backup_tables()`：19 张业务表清单，标注外键依赖与“主数据”标记（内部函数，不对客户端开放）；
+- `api_backup_catalog()`：给界面返回表名/行数/依赖/是否主数据；
+- `api_backup_export(p_tables)`：只读导出；按外键依赖**自动补齐主数据**（选维修单会带上客户/机型/品牌）；
+  单表上限 20000 行，超出直接拒绝并提示走 `pg_dump` 通道；
+- `api_backup_restore(p_request_key, p_payload)`：合并式导入
+  · `on conflict (id) do nothing`，只插入缺失行，报告 `inserted/skipped/patched/errors`；
+  · 导入期间 `alter table ... disable trigger`（PostgREST 身份不是超级用户，不能设
+    `session_replication_role`），因此**不会重复记收入、不会二次扣库存**；
+  · 环形外键（`repair_orders.warranty_id`、`transactions.reversal_of`）先置空、导入后回填，
+    且只回填本次插入的行；
+  · 生成列/标识列不入导入列表；导入后统一做一次外键完整性核对并写入报告；
+  · 幂等：同一 `p_request_key` 重放返回同一份报告。
+
+**前端**：`src/pages/settings/system.tsx`（`/settings/system`，设置分组菜单，管理员专属）、
+`src/lib/backup.ts`（解析/校验/汇总，7 条单测）、`src/services/backup.ts`。
+全选 = 全量备份；“仅业务单据”= 按需备份（主数据自动补齐）；恢复前展示备份时间/表数/记录数并二次确认。
+
+**验证**：
+- `npm run check`：lint 0/0、单元 **15 文件 / 140 用例**；
+- `supabase db reset`（21 迁移）+ `supabase test db`：**16 文件 / 241 断言**（新增 160：23 条，覆盖目录/导出/合并/幂等/权限）；
+- 纯 PG runner：**175 PASS**；
+- 浏览器实测（127.0.0.1:5180）：19 张表全选导出（428 行），上传同一文件恢复 → 新增 0 / 跳过 428 / 错误 0；
+  另用临时入库单验证“恢复入库明细不会二次加库存”（库存保持 18）。

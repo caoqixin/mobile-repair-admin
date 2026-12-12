@@ -1,7 +1,8 @@
-import { Edit, useForm } from "@refinedev/antd";
+import { useForm } from "@refinedev/antd";
 import { useTranslate } from "@refinedev/core";
-import { Form, Input } from "antd";
-import { ICustomer } from "../../interface";
+import { Form, Input, Row, Col } from "antd";
+import type { ICustomer } from "../../interface";
+import { EntityFormPage } from "../../components/ui";
 
 export const CustomerEdit = () => {
   const translate = useTranslate();
@@ -9,54 +10,46 @@ export const CustomerEdit = () => {
     useForm<ICustomer>();
 
   return (
-    <Edit
-      isLoading={formLoading}
-      saveButtonProps={saveButtonProps}
+    <EntityFormPage
       title={translate("customers.titles.edit", {
         name: query?.data?.data.full_name,
       })}
+      description={translate("customers.edit.description")}
+      resource="customers"
+      formProps={formProps}
+      saveButtonProps={saveButtonProps}
+      loading={formLoading}
     >
-      <Form {...formProps} layout="vertical">
-        <Form.Item
-          label={translate("customers.fields.id")}
-          name={["id"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input readOnly disabled />
-        </Form.Item>
-        <Form.Item
-          label={translate("customers.fields.full_name")}
-          name={["full_name"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("customers.fields.phone")}
-          name={["phone"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item label={translate("customers.fields.email")} name={["email"]}>
-          <Input />
-        </Form.Item>
-        <Form.Item label={translate("customers.fields.notes")} name={["notes"]}>
-          <Input />
-        </Form.Item>
-      </Form>
-    </Edit>
+      <Row gutter={16}>
+        <Col xs={24} md={12}>
+          <Form.Item
+            label={translate("customers.fields.full_name")}
+            name={["full_name"]}
+            rules={[{ required: true }]}
+          >
+            <Input size="large" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item
+            label={translate("customers.fields.phone")}
+            name={["phone"]}
+            rules={[{ required: true }]}
+          >
+            <Input size="large" inputMode="tel" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item label={translate("customers.fields.email")} name={["email"]}>
+            <Input size="large" inputMode="email" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item label={translate("customers.fields.notes")} name={["notes"]}>
+            <Input size="large" />
+          </Form.Item>
+        </Col>
+      </Row>
+    </EntityFormPage>
   );
 };

@@ -40,4 +40,9 @@ i18n
     fallbackLng: ["zh", "it"],
   });
 
+// 语言切换时同步 <html lang>（可访问性与浏览器翻译提示）
+i18n.on("languageChanged", (language) => {
+  document.documentElement.lang = language;
+});
+
 export default i18n;

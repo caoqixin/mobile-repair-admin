@@ -9,7 +9,6 @@ import routerProvider, {
   CatchAllNavigate,
   DocumentTitleHandler,
   NavigateToResource,
-  UnsavedChangesNotifier,
 } from "@refinedev/react-router";
 import { liveProvider } from "@refinedev/supabase";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
@@ -24,6 +23,7 @@ import { resources } from "./resources";
 import { customTitleHandler } from "./lib/customTitleHandler";
 import { accessControlProvider } from "./providers/accessControlProvider";
 import { ResourceGuard } from "./components/guards/resource-guard";
+import { UnsavedChangesGuard } from "./components/guards/unsaved-changes-guard";
 import { LayoutLoading } from "./components/loadings";
 
 // lazy load
@@ -257,6 +257,13 @@ const ProfileEdit = React.lazy(() =>
 const ProfileList = React.lazy(() =>
   import("./pages/profiles").then((module) => ({
     default: module.ProfileList,
+  })),
+);
+
+// 系统设置（备份与恢复，管理员）
+const SystemSettings = React.lazy(() =>
+  import("./pages/settings/system").then((module) => ({
+    default: module.SystemSettings,
   })),
 );
 
@@ -536,6 +543,11 @@ function App() {
                         <FaultEdit />
                       </ResourceGuard>} />
                   </Route>
+                  <Route path="system">
+                    <Route index element={<ResourceGuard resource="system" action="list">
+                        <SystemSettings />
+                      </ResourceGuard>} />
+                  </Route>
                   <Route path="staff">
                     <Route index element={<ResourceGuard resource="profiles" action="list">
                         <ProfileList />
@@ -591,7 +603,7 @@ function App() {
               <Route path="/mfa-verify" element={<MfaVerifyPage />} />
             </Routes>
 
-            <UnsavedChangesNotifier />
+            <UnsavedChangesGuard />
             <DocumentTitleHandler handler={customTitleHandler} />
         </Refine>
       </ColorModeContextProvider>

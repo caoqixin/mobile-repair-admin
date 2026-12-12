@@ -1,16 +1,23 @@
-import { Edit, useForm, useSelect } from "@refinedev/antd";
+import { SaveButton, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
+  useNavigation,
   useNotification,
   useTranslate,
 } from "@refinedev/core";
-import { Col, Form, Input, InputNumber, Row, Select } from "antd";
+import { Button, Col, Form, Input, InputNumber, Row, Select } from "antd";
 import { useEffect, useState } from "react";
-import { QUALITY } from "../../constants";
-import { IComponentCompatibility } from "../../interface";
+import { QUALITY_OPTIONS } from "../../constants";
+import type { IComponentCompatibility } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
 import { useAuthStore } from "../../stores/authStore";
+import {
+  FormActions,
+  FormCard,
+  FormSection,
+  PageShell,
+} from "../../components/ui";
 import { isRpcEnabled } from "../../services/flags";
 import { componentSave } from "../../services/business";
 import { toServiceError } from "../../services/errors";
@@ -20,20 +27,23 @@ import {
   normalizeModelIds,
   type ComponentFormValues,
 } from "../../lib/component";
+import { useTranslatedGroupedOptions } from "../../hooks/useTranslatedOptions";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 
+/**
+ * 修改配件（第七阶段表单重写）：与新建页同一分区布局，操作按钮在表单下方。
+ */
 export const InventoryComponentsEdit = () => {
-  // 改价仅管理员（服务端 app_guard_price_change 同样校验）
   const isAdmin = useAuthStore((state) => state.user?.role === "admin");
   const [isInitialized, setIsInitialized] = useState(false);
   const translate = useTranslate();
   const { open } = useNotification();
+  const { list } = useNavigation();
+  const navigateAfterSave = useSaveNavigation();
 
-  // 用于联动：选了品牌后，机型下拉框只显示该品牌的机型
   const [selectedModels, setSelectedModels] = useState<number[]>([]);
   const { mutate: deleteMany } = useDeleteMany<IComponentCompatibility>();
-  const { mutate } = useCreateMany({
-    resource: "component_compatibility",
-  });
+  const { mutate } = useCreateMany({ resource: "component_compatibility" });
 
   const { formProps, saveButtonProps, query, onFinish, form } = useForm({
     meta: {
@@ -91,6 +101,7 @@ export const InventoryComponentsEdit = () => {
     modelSelectProps,
     handleBrandChange,
     selectedBrand,
+    isModelLoading,
   } = useInventoryOptions({ initialBrandId: Data?.brand_id });
 
   const { selectProps: supplierSelectProps } = useSelect({
@@ -98,6 +109,8 @@ export const InventoryComponentsEdit = () => {
     defaultValue: Data?.supplier_id,
     optionLabel: "name",
   });
+
+  const qualityOptions = useTranslatedGroupedOptions(QUALITY_OPTIONS, translate);
 
   useEffect(() => {
     if (Data && !isInitialized) {
@@ -138,7 +151,7 @@ export const InventoryComponentsEdit = () => {
           type: "success",
           message: translate("inventory_components.message.saved"),
         });
-        window.location.assign("/inventory_components");
+        navigateAfterSave("/inventory_components");
       } catch (error) {
         open?.({
           type: "error",
@@ -150,191 +163,194 @@ export const InventoryComponentsEdit = () => {
 
     onFinish({ ...header });
   };
-  // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
+
   const saveProps = { ...saveButtonProps, "data-testid": "component-edit-save" };
+
   return (
-    <Edit
-      saveButtonProps={saveProps}
+    <PageShell
       title={translate("inventory_components.titles.edit", {
         name: Data?.name,
         interpolation: { escapeValue: false },
       })}
+      description={translate("inventory_components.edit.description")}
+      onBack={() => list("inventory_components")}
+      backLabel={translate("buttons.backList")}
+      loading={query?.isLoading}
     >
-      <Form {...formProps} onFinish={handleFinish} layout="vertical">
-        <Row gutter={24}>
-          <Col span={12}>
-            <Form.Item
-              label={translate("inventory_components.fields.sku")}
-              name={["sku"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Input />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label={translate("inventory_components.fields.name")}
-              name={["name"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Input />
-            </Form.Item>
-          </Col>
-        </Row>
+      <FormCard
+        footer={
+          <FormActions note={translate("inventory_components.edit.help")}>
+            <Button type="text" onClick={() => list("inventory_components")}>
+              {translate("buttons.cancel")}
+            </Button>
+            <SaveButton {...saveProps} />
+          </FormActions>
+        }
+      >
+        <Form {...formProps} onFinish={handleFinish} layout="vertical">
+          <FormSection title={translate("inventory_components.sections.info")}>
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.sku")}
+                  name={["sku"]}
+                  rules={[{ required: true }]}
+                >
+                  <Input size="large" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={16}>
+                <Form.Item
+                  label={translate("inventory_components.fields.name")}
+                  name={["name"]}
+                  rules={[{ required: true }]}
+                >
+                  <Input size="large" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.category")}
+                  name={["category_id"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    {...categorySelectProps}
+                    size="large"
+                    allowClear
+                    placeholder={translate("inventory_components.search.placeholder.category")}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.supplier")}
+                  name={["supplier_id"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    {...supplierSelectProps}
+                    size="large"
+                    allowClear
+                    placeholder={translate("inventory_components.search.placeholder.supplier")}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.quality")}
+                  name={["quality"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select options={qualityOptions} size="large" />
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSection>
 
-        <Row gutter={24}>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.category")}
-              name={["category_id"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Select
-                {...categorySelectProps}
-                allowClear
-                placeholder={translate(
-                  "inventory_components.search.placeholder.category",
-                )}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.supplier")}
-              name={["supplier_id"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Select
-                {...supplierSelectProps}
-                allowClear
-                placeholder={translate(
-                  "inventory_components.search.placeholder.supplier",
-                )}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.brand")}
-              name={["brand_id"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Select
-                {...brandSelectProps}
-                allowClear
-                mode="multiple"
-                placeholder={translate(
-                  "inventory_components.search.placeholder.brand",
-                )}
-                onChange={(val) => {
-                  // 1. onChange 的值归一为 number[]（兼容 labelInValue 形态）
-                  const newBrandIds = normalizeModelIds(val);
+          <FormSection
+            title={translate("inventory_components.sections.compatibility")}
+            description={translate("inventory_components.sections.compatibility_desc")}
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  label={translate("inventory_components.fields.brand")}
+                  name={["brand_id"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    {...brandSelectProps}
+                    size="large"
+                    allowClear
+                    mode="multiple"
+                    placeholder={translate("inventory_components.search.placeholder.brand")}
+                    onChange={(val) => {
+                      const newBrandIds = normalizeModelIds(val);
+                      handleBrandChange(newBrandIds);
+                      if (newBrandIds.length === 0) {
+                        form?.setFieldValue("model_id", []);
+                        setSelectedModels([]);
+                      }
+                    }}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  label={translate("inventory_components.fields.model")}
+                  name={["model_id"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select
+                    {...modelSelectProps}
+                    size="large"
+                    mode="multiple"
+                    allowClear
+                    placeholder={
+                      selectedBrand?.length !== 0
+                        ? translate("inventory_components.search.placeholder.model")
+                        : translate("inventory_components.search.placeholder.noModel")
+                    }
+                    disabled={selectedBrand?.length === 0 || isModelLoading}
+                    onChange={(val) => setSelectedModels(normalizeModelIds(val))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSection>
 
-                  // 2. 更新品牌状态
-                  handleBrandChange(newBrandIds);
-
-                  // 3. 使用最新传入的 newBrandIds 来判断，完美避开 state 异步导致的数据不同步
-                  if (newBrandIds.length === 0) {
-                    form?.setFieldValue("model_id", []); // Antd 多选推荐重置为空数组
-                    setSelectedModels([]); // 别忘了把你自己维护的 selectedModels 状态也同步清空
-                  }
-                }}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.model")}
-              name={["model_id"]}
-              rules={[
-                {
-                  required: true,
-                },
-              ]}
-            >
-              <Select
-                {...modelSelectProps}
-                mode="multiple"
-                allowClear
-                placeholder={
-                  selectedBrand?.length !== 0
-                    ? translate("inventory_components.search.placeholder.model")
-                    : translate(
-                        "inventory_components.search.placeholder.noModel",
-                      )
-                }
-                disabled={selectedBrand?.length === 0}
-                onChange={(val) => {
-                  setSelectedModels(normalizeModelIds(val));
-                }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Form.Item
-          label={translate("inventory_components.fields.quality")}
-          name={["quality"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Select
-            options={QUALITY.map((val) => ({
-              label: val,
-              value: val,
-            }))}
-          />
-        </Form.Item>
-        <Row gutter={24}>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.cost")}
-              name={["cost_price"]}
-            >
-              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.repair_price")}
-              name={["suggested_repair_price"]}
-            >
-              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item
-              label={translate("inventory_components.fields.partner_price")}
-              name={["partner_repair_price"]}
-            >
-              <InputNumber min={0} prefix="€" disabled={!isAdmin} />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Form>
-    </Edit>
+          <FormSection
+            title={translate("inventory_components.sections.pricing")}
+            description={translate("inventory_components.sections.pricing_desc")}
+          >
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.cost")}
+                  name={["cost_price"]}
+                >
+                  <InputNumber
+                    min={0}
+                    prefix="€"
+                    size="large"
+                    style={{ width: "100%" }}
+                    disabled={!isAdmin}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.repair_price")}
+                  name={["suggested_repair_price"]}
+                >
+                  <InputNumber
+                    min={0}
+                    prefix="€"
+                    size="large"
+                    style={{ width: "100%" }}
+                    disabled={!isAdmin}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  label={translate("inventory_components.fields.partner_price")}
+                  name={["partner_repair_price"]}
+                >
+                  <InputNumber
+                    min={0}
+                    prefix="€"
+                    size="large"
+                    style={{ width: "100%" }}
+                    disabled={!isAdmin}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSection>
+        </Form>
+      </FormCard>
+    </PageShell>
   );
 };

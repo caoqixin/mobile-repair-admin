@@ -1,4 +1,5 @@
 import {
+  DatabaseOutlined,
   DashboardOutlined,
   DollarOutlined,
   ImportOutlined,
@@ -198,6 +199,16 @@ export const resources: ResourceProps[] = [
       translateKey: "resources.faults",
       parent: "settings",
       icon: <ToolOutlined />,
+    },
+  },
+  {
+    // 系统设置：备份与恢复
+    name: "system",
+    list: "/settings/system",
+    meta: {
+      translateKey: "resources.system",
+      parent: "settings",
+      icon: <DatabaseOutlined />,
     },
   },
   {

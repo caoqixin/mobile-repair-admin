@@ -2,7 +2,10 @@
 
 基线 `3965bf0` 只有一个 `schema.sql` 快照：按文件顺序执行时，`repair_orders` 在创建时引用了尚未创建的 `warranties`，两者互相引用形成循环外键；多条 `CREATE POLICY` 没有先处理同名对象，重放会中断。本目录把数据库变成**有顺序、可重放、可在隔离环境验证**的迁移集合，并提供回滚脚本与生产执行清单。
 
-**验证状态**：两个迁移已在隔离环境实际执行并通过测试——本地 Supabase（CLI 3.6.0 + Docker）与纯 PostgreSQL 16（pgTAP）。生产库未访问，升级仍需按 [生产迁移检查清单](PRODUCTION_CHECKLIST.md) 执行。
+**验证状态（第七阶段）**：**21 个迁移**已在本地 Supabase（CLI 3.6.0 + PG 17.12）与纯 PostgreSQL 16 实测：
+`db reset` 21 迁移、pgTAP 16 文件/241 断言、纯 PG runner 175 断言（含"模拟生产库增量升级 + 数据保真"演练）、
+集成 14、Playwright 29。生产库未访问；升级按 [生产迁移指南](PRODUCTION_MIGRATION_GUIDE.md) 与
+[检查清单](PRODUCTION_CHECKLIST.md) 执行。
 
 ## 目录与权威性
 
@@ -13,13 +16,26 @@
 | `supabase/rollbacks/` | 对应迁移的回滚脚本（A02、A01），已在隔离环境实测。 |
 | `supabase/tests/` | pgTAP 回归，`supabase test db` 执行（4 个文件 28 断言）。 |
 | `supabase/tests-proposed/` | 需先应用提案才执行的测试（A01，11 断言）。 |
-| `supabase/harness/` | 无 Docker 时的纯 PostgreSQL 兼容层与验证 runner；P4 预检脚本 `verify-p4-preflight.sh`。 |
+| `supabase/harness/` | 无 Docker 时的纯 PostgreSQL 兼容层与验证 runner（21 迁移 + 生产升级演练）；P4 预检脚本。 |
+| `scripts/prod/` | 生产只读核对 SQL、分批迁移执行器、对账、备份恢复演练、本机生产模拟演练（全部默认拒绝生产主机）。 |
+| `scripts/bench/` | 性能基线与索引 A/B 测量（合成数据，仅本地）。 |
 | `supabase/config.jsonc` | 本地 CLI 配置（`project_id`、端口、迁移开关）。CLI 固定为开发依赖 `supabase@3.6.0`：`config.jsonc` 格式与 CLI 大版本绑定。 |
 | `schema.sql`（根目录） | 基线快照，仅用于对照阅读，不再是安装入口。 |
 
 ## 第三阶段新增迁移（P0–P4）
 
 `20260201000000` 枚举 → `20260201000100` 基座 → `20260201000200` 内部函数 → `20260201000300` 回填 → `20260201000400` 权限 → `20260202000000` 零售 → `20260203000000` 维修 → `20260204000000` 采购/库存 → `20260205000000` 收口。回滚：`supabase/rollbacks/20260205000000_p4_closing.rollback.sql`（P4，已实测）；P0–P3 为加法迁移，回滚以关闭开关/恢复触发器函数为主，数据不回滚。
+
+## 第七阶段新增迁移（7.1–7.4）
+
+| 文件 | 内容 | 风险 |
+| --- | --- | --- |
+| `20260401000000_p7_readable_id_no_truncation.sql` | 单号超过 digits 时保留完整序号（A25 残余；基准 24k 单复现冲突） | 低：函数替换，格式在 ≤9999 时不变 |
+| `20260402000000_p7_performance_indexes.sql` | 53 个索引（外键、排序、状态过滤、trigram 搜索） | 中：创建时 SHARE 锁（不阻塞读），大表用 CONCURRENTLY |
+| `20260403000000_p7_repair_search_index.sql` | `repair_orders.search_text` 存储列 + 触发器 + 回填 + trigram 索引；原计算函数保留 | 中：新增列与回填；旧前端不受影响 |
+| `20260404000000_p7_security_hardening.sql` | 撤销客户端 TRUNCATE/REFERENCES/TRIGGER 与视图写权限 | 低：纯授权收口 |
+
+回滚脚本：`supabase/rollbacks/2026040*`。搜索列回滚必须与前端版本成对执行。
 
 ## 第四阶段新增迁移（4.1–4.4）
 

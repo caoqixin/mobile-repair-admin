@@ -70,6 +70,7 @@ export const ADMIN_ONLY_ACTIONS: Array<{ resource: string; action: Action }> = [
   { resource: "repair_orders", action: "void" },
   { resource: "inventory_components", action: "delete" },
   { resource: "inventory_items", action: "delete" },
+  { resource: "system", action: "list" },
 ];
 
 // === 创建权限工厂函数 ===

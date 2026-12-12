@@ -60,7 +60,7 @@ export const QuickComponentModal = forwardRef<
     pagination: { mode: "off" },
   });
 
-  const { modalProps, formProps, show, close, open } = useModalForm({
+  const { modalProps, formProps, show, close } = useModalForm({
     resource: "inventory_components",
     action: "create",
     redirect: false,
@@ -91,13 +91,14 @@ export const QuickComponentModal = forwardRef<
     ref,
     () => ({
       show: () => {
-        // 每次打开都重置上一次选择的机型，避免带出历史状态
+        // 每次打开都重置上一次的选择，避免带出历史状态
         setModelIds([]);
         handleBrandChange([]);
+        formProps.form?.resetFields();
         show();
       },
     }),
-    [show, handleBrandChange],
+    [show, handleBrandChange, formProps.form],
   );
 
   const qualityOptions = useMemo(
@@ -112,18 +113,17 @@ export const QuickComponentModal = forwardRef<
     [translate],
   );
 
-  // 关闭时不渲染：避免与主表单出现同名字段 id（如 supplier_id/brand_id/model_id），
-  // 那会让 label 关联与测试选择器命中错误元素。
-  if (!open) return null;
-
+  // 始终挂载（forceRender）：useModalForm 的表单实例才能连接到 DOM，
+  // 避免 React/antd 的 “Instance created by useForm is not connected” 警告。
+  // 为避免与页面主表单同名字段 id 冲突，给表单加 name 前缀（id 变为 quick-component_*）。
   return (
     <Modal
       {...modalProps}
+      forceRender
       title={translate("inventory_components.titles.create")}
       onCancel={() => close()}
-      destroyOnHidden
     >
-      <Form {...formProps} layout="vertical">
+      <Form {...formProps} name="quick-component" layout="vertical">
         <Row gutter={24}>
           <Col span={12}>
             <Form.Item

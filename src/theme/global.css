@@ -245,3 +245,31 @@ body {
     width: 100% !important;
   }
 }
+
+
+/* =============================================================================
+ * 列表页间距（第七阶段统一）
+ * 列表卡片默认 flush；直接位于卡片内的搜索表单/工具栏补统一内边距，
+ * 表格保持贴边，分页与卡片边缘留出与单元格一致的水平间距。
+ * ========================================================================== */
+.list-body > form,
+.list-body > .ant-form,
+.list-body > .ant-space,
+.list-body > .ant-alert,
+.list-body > .ant-tabs {
+  margin: 12px 16px 4px;
+}
+.list-body > .ant-form + .ant-table-wrapper,
+.list-body > form + .ant-table-wrapper {
+  margin-top: 4px;
+}
+.list-body .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin: 12px 16px 12px;
+}
+.list-body > .ant-table-wrapper:last-child .ant-table-pagination.ant-pagination {
+  margin-bottom: 16px;
+}
+.list-body .ant-table-expanded-row > td {
+  padding: 16px !important;
+  background: var(--ant-color-fill-alter);
+}

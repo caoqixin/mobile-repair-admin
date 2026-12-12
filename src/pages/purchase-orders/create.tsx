@@ -1,4 +1,4 @@
-import { Create, useForm, useSelect } from "@refinedev/antd";
+import { SaveButton, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useGetIdentity,
@@ -23,6 +23,12 @@ import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useRef, useState } from "react";
 import type { IInventoryComponent } from "../../interface";
+import {
+  FormActions,
+  FormCard,
+  PageShell,
+} from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { formatCurrency } from "../../lib/utils";
 import {
   formatPurchaseDate,
@@ -50,6 +56,7 @@ export const PurchaseOrderCreate = () => {
   const translate = useTranslate();
   const { data } = useGetIdentity();
   const { list } = useNavigation();
+  const navigateAfterSave = useSaveNavigation();
   const { open } = useNotification();
 
   const itemsRef = useRef<PurchaseLineInput[]>([]);
@@ -128,21 +135,11 @@ export const PurchaseOrderCreate = () => {
           lines,
         });
          
-        console.log("DEBUG after rpc", typeof open, typeof list);
         open?.({
           type: "success",
           message: translate("purchase_orders.message.success"),
         });
-        try {
-           
-          console.log("DEBUG before list");
-          list("purchase_orders");
-           
-          console.log("DEBUG after list", window.location.pathname);
-        } catch (navError) {
-           
-          console.log("DEBUG list threw", String(navError));
-        }
+        navigateAfterSave("/supply-chain/orders");
       } catch (error) {
         open?.({
           type: "error",
@@ -173,10 +170,22 @@ export const PurchaseOrderCreate = () => {
   };
   return (
     <>
-      <Create
-        saveButtonProps={saveProps}
+      <PageShell
         title={translate("purchase_orders.titles.create")}
+        description={translate("purchase_orders.create.description")}
+        onBack={() => list("purchase_orders")}
+        backLabel={translate("buttons.backList")}
       >
+        <FormCard
+          footer={
+            <FormActions note={translate("purchase_orders.create.help")}>
+              <Button type="text" onClick={() => list("purchase_orders")}>
+                {translate("buttons.cancel")}
+              </Button>
+              <SaveButton {...saveProps} />
+            </FormActions>
+          }
+        >
         <Form
           {...formProps}
           layout="vertical"
@@ -396,7 +405,8 @@ export const PurchaseOrderCreate = () => {
             </div>
           </Row>
         </Form>
-      </Create>
+        </FormCard>
+      </PageShell>
 
       <QuickComponentModal ref={componentModalRef} />
       <QuickItemModal ref={itemModalRef} />

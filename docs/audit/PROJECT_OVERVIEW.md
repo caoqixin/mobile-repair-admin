@@ -4,7 +4,7 @@
 
 > **第三阶段更新（2026-12-10）**　P0–P4 已实现并在本地 Supabase / 纯 PostgreSQL 验证（RPC、幂等、账本/财务来源、状态机、权限收口、对账视图）；新增 9 个迁移与 `src/services/*`。生产迁移与 Cloudflare 切换未执行，见 [PROGRESS](../PROGRESS.md)。
 
-> **第二阶段更新（2026-12-10）**　ESLint 错误已修复（0 错误 / 115 警告）；已加入 Vitest 单元测试（24 用例）、pgTAP（28 断言）、本地 Supabase 集成测试（9 用例）、纯 PostgreSQL 验证 runner、`supabase/migrations` 迁移基线与回滚脚本；Node 统一为 20，Dockerfile/.dockerignore/SPA 回退已完善并完成容器验收；GitHub Actions CI 已配置（未推送运行）。下文的检查结果和“无测试脚本”等描述是基线快照，当前状态见 [进展记录](../PROGRESS.md)、[测试基础](../TESTING.md)、[迁移机制](../migrations/README.md) 和 [部署说明](../deploy/CLOUDFLARE_WORKERS.md)。
+> **第二阶段更新（2026-12-10）**　ESLint 错误已修复（0 错误 / 115 警告）；已加入 Vitest 单元测试（24 用例）、pgTAP（28 断言）、本地 Supabase 集成测试（9 用例）、纯 PostgreSQL 验证 runner、`supabase/migrations` 迁移基线与回滚脚本；Node 统一为 20，Dockerfile/.dockerignore/SPA 回退已完善并完成容器验收；GitHub Actions CI 已配置（未推送运行）。下文的检查结果和“无测试脚本”等描述是基线快照，当前状态见 [进展记录](../PROGRESS.md)、[测试基础](../TESTING.md)、[迁移机制](../migrations/README.md) 和 [部署说明](../deploy/CLOUDFLARE_PAGES.md)。
 
 ## 产品与边界
 

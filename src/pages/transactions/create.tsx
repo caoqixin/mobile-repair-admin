@@ -1,13 +1,14 @@
-import { Create, useForm } from "@refinedev/antd";
+import { SaveButton, useForm } from "@refinedev/antd";
 import {
+  Button,
+  Col,
+  Divider,
   Form,
   Input,
-  Select,
   InputNumber,
   Radio,
   Row,
-  Col,
-  Divider,
+  Select,
 } from "antd";
 import { useNavigation, useNotification, useTranslate } from "@refinedev/core";
 import { EuroCircleOutlined } from "@ant-design/icons";
@@ -22,6 +23,8 @@ import { transactionCreate } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { MANUAL_CATEGORY_KEYS } from "../../lib/finance";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
+import { FormActions, FormCard, PageShell } from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 
 /** 手工收支表单值（category 是 tags 选择器，可能以数组形式回传）。 */
 interface TransactionFormValues {
@@ -37,6 +40,7 @@ export const TransactionsCreate = () => {
   const { open } = useNotification();
   const { list } = useNavigation();
   const { afterManualTransaction } = useTxInvalidation();
+  const navigateAfterSave = useSaveNavigation();
   const { formProps, saveButtonProps } = useForm<ITransaction>({
     redirect: "list",
   });
@@ -59,7 +63,7 @@ export const TransactionsCreate = () => {
           type: "success",
           message: translate("transactions.message.success"),
         });
-        list("transactions");
+        navigateAfterSave("/finance/transactions");
       } catch (error) {
         open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
       }
@@ -71,10 +75,22 @@ export const TransactionsCreate = () => {
   // AntD 按钮类型不含 data-testid；用变量保留类型检查（无需 any/断言）
   const saveProps = { ...saveButtonProps, "data-testid": "transaction-save" };
   return (
-    <Create
+    <PageShell
       title={translate("transactions.titles.create")}
-      saveButtonProps={saveProps}
+      description={translate("transactions.create.description")}
+      onBack={() => list("transactions")}
+      backLabel={translate("buttons.backList")}
     >
+      <FormCard
+        footer={
+          <FormActions note={translate("transactions.create.help")}>
+            <Button type="text" onClick={() => list("transactions")}>
+              {translate("buttons.cancel")}
+            </Button>
+            <SaveButton {...saveProps} />
+          </FormActions>
+        }
+      >
       <Form
         {...formProps}
         layout="vertical"
@@ -190,6 +206,7 @@ export const TransactionsCreate = () => {
           />
         </Form.Item>
       </Form>
-    </Create>
+      </FormCard>
+    </PageShell>
   );
 };

@@ -83,6 +83,12 @@ test.describe("桌面布局", () => {
     await expect(page.getByTestId("quick-create")).toBeVisible();
     await expect(page.getByTestId("user-menu")).toBeVisible();
 
+    // 部署版本标识（Cloudflare Pages 构建注入；本地为 dev）
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.appVersion))
+      .toBeTruthy();
+    await expect(page.locator("html")).toHaveAttribute("lang", /it|zh|en/);
+
     expect(errors).toEqual([]);
   });
 

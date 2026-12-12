@@ -2,7 +2,7 @@
 
 第二阶段（安全性、稳定性与工程基础）安全篇。审查基线 `3965bf0`。实现与验证记录见 `docs/PROGRESS.md`。
 
-**结论**：A01 的技术加固方案已在隔离环境验证，但**应用仍阻塞**于外部 `create-user` 的实现；A02 的加固迁移已在本地 Supabase 与纯 PostgreSQL 16 实测通过，生产尚未应用。生产 Supabase 的注册开关、函数所有者、ACL 与策略漂移未取证。
+**结论**：A01 的技术加固方案已在隔离环境验证；`create-user` 已取得源码并在仓库内重写为加固版本（管理员校验 + 角色白名单 + 服务端写档案，见 `supabase/functions/create-user/`），触发器提案本身仍待批准；A02 的加固迁移已在本地 Supabase 与纯 PostgreSQL 16 实测通过，生产尚未应用。生产 Supabase 的注册开关、函数所有者、ACL 与策略漂移未取证。
 
 | 改动 | 位置 | 状态 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 | 自助建档策略 | `"Users can insert own profile"`：`to authenticated, anon`，仅校验 `auth.uid() = id` | 任意会话可插入自带 `admin` 的档案 |
 | 授权判定 | `get_my_role()` 读 `profiles.role`，全部业务 RLS 依赖它 | 档案角色即权限 |
 | 前端注册 | `register()` 已不再上传 role；仓库内无注册路由 | 不能证明托管项目关闭了注册 |
-| 员工开户 | `src/pages/profiles/create.tsx` 调用外部 `create-user`，源码不在本仓库 | 调用者校验与角色来源无法核对 |
+| 员工开户 | `src/pages/profiles/create.tsx` → `supabase/functions/create-user/`（本仓库加固实现） | 已核对：必须登录且 `profiles.role='admin'`、角色白名单、服务端 upsert 档案、邮件失败不回滚账号、不回显密码；401/403/400/409 已实测 |
 
 ### 提案内容（已实现并验证）
 
@@ -48,7 +48,21 @@
 - 应用提案后，原有 9 个 supabase-js 集成测试仍全部通过，说明业务 RLS 与建单路径未被破坏。
 - 回滚脚本实测：恢复 `Users can insert own profile` 策略与 `front_desk` 默认值。
 
-### 阻塞：`create-user` 兼容性（不假设其实现）
+### 已解除：`create-user` 兼容性
+
+原外部实现（已取得源码）的问题与处置：
+
+| 原实现 | 风险 | 仓库内实现 |
+| --- | --- | --- |
+| 没有调用者校验，任何人持 anon key 可建号 | 可自建 `admin`，等同完全提权 | 网关 `verify_jwt` + 函数内 `getUser()` + `profiles.role='admin'`，否则 401/403 |
+| 角色直接取请求体 | 越权指定角色 | 白名单 `admin|technician|front_desk|partner`，其它 400 |
+| 依赖触发器按元数据建档 | 与 A01 提案冲突（提案会建为无权限） | 建号后 service role **显式 upsert** `profiles`（提案应用后仍能正确授权） |
+| 邮件发送失败即抛错，但账号已创建 | 重试撞 409，且界面误报失败 | 邮件可选，失败返回 `email_sent=false`，界面提示手动交付密码 |
+| 错误响应只带原始 message | 前端无法本地化 | `{code, message}`，前端 `staffErrorKey` 映射中/意文案 |
+
+提案与函数的关系：提案（`handle_new_user` 不再采信元数据 role）**应用后**，本函数仍能把管理员指定的角色写入档案，因此不再阻塞。
+
+### 仍需在控制台确认
 
 GoTrue 的“自助注册”和“管理员创建用户”都以 `supabase_auth_admin` 插入 `auth.users`，**触发器无法区分**。因此不能靠“只在管理员创建时采用元数据 role”来实现。外部 `create-user` 的行为决定提案是否可直接上线：
 

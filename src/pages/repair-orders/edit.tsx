@@ -8,6 +8,7 @@ import {
   useTranslate,
 } from "@refinedev/core";
 import {
+  Alert,
   Form,
   Input,
   Select,
@@ -19,16 +20,15 @@ import {
   Space,
   Tag,
   Typography,
-  Radio,
+
 } from "antd";
 import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import type {
   IInventoryComponent,
   IRepairOrder,
-  PaymentMethod,
 } from "../../interface";
 // 假设您的常量定义在这里，如果不一样请调整引用
-import { PAYMENT_OPTIONS, REPAIR_STATUS_OPTIONS } from "../../constants";
+import { REPAIR_STATUS_OPTIONS } from "../../constants";
 import { deepEqual } from "../../lib/utils";
 import {
   buildRepairOrderPartsPayload,
@@ -38,24 +38,32 @@ import {
   type RepairOrderFormValues,
   type RepairOrderPartInput,
 } from "../../lib/repair-order";
-import { allowedRepairStatuses } from "../../lib/repair-status";
+import {
+  allowedRepairStatuses,
+} from "../../lib/repair-status";
 import { isRpcEnabled } from "../../services/flags";
 import { repairSave, repairTransition } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
-import { PageShell, SectionCard, StatusTag } from "../../components/ui";
+import {
+  FormActions,
+  PageShell,
+  SectionCard,
+  StatusTag,
+} from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { repairStatusTone } from "../../components/ui/status-tone";
 
 /** 编辑页表单值：故障描述是文本、可改付款方式（与建单页的 labelInValue 不同）。 */
 interface RepairOrderEditFormValues extends RepairOrderFormValues {
   problem_description?: string;
-  payment_method?: PaymentMethod | null;
 }
 
 export const RepairOrderEdit = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { list } = useNavigation();
+  const navigateAfterSave = useSaveNavigation();
   // 1. 数据更新 Hooks
   const { mutateAsync: deleteParts } = useDeleteMany();
   const { mutateAsync: createParts } = useCreateMany();
@@ -173,7 +181,7 @@ export const RepairOrderEdit = () => {
             type: "success",
             message: translate("repair_orders.message.created"),
           });
-          window.location.assign("/repairs");
+          navigateAfterSave("/repairs");
           return;
         }
         await repairSave({
@@ -185,7 +193,6 @@ export const RepairOrderEdit = () => {
             problem_description: values.problem_description,
             total_price: Number(values.total_price) || 0,
             deposit: Number(values.deposit) || 0,
-            payment_method: values.payment_method ?? undefined,
           },
           parts,
           toStatus:
@@ -197,7 +204,7 @@ export const RepairOrderEdit = () => {
           type: "success",
           message: translate("repair_orders.message.created"),
         });
-        window.location.assign("/repairs");
+        navigateAfterSave("/repairs");
       } catch (error) {
         open?.({
           type: "error",
@@ -214,7 +221,6 @@ export const RepairOrderEdit = () => {
       problem_description: values.problem_description,
       deposit: values.deposit,
       model_id: values.model_id,
-      payment_method: values.payment_method,
     });
 
     // B. 处理配件 (全删全加策略)
@@ -277,7 +283,6 @@ export const RepairOrderEdit = () => {
       description={translate("repair_orders.edit.description")}
       onBack={() => list("repair_orders")}
       backLabel={translate("buttons.backList")}
-      extra={<SaveButton {...saveProps} />}
       loading={formLoading}
     >
       <Form {...formProps} layout="vertical" onFinish={handleFinish}>
@@ -498,21 +503,12 @@ export const RepairOrderEdit = () => {
                 />
               </Form.Item>
 
-              {record?.status === "completed" && (
-                <Form.Item
-                  label={translate("repair_orders.form.edit.payment_method")}
-                  name="payment_method"
-                  initialValue="cash"
-                >
-                  <Radio.Group buttonStyle="solid">
-                    {PAYMENT_OPTIONS.map((o) => (
-                      <Radio.Button key={o.value} value={o.value}>
-                        {translate(o.label)}
-                      </Radio.Button>
-                    ))}
-                  </Radio.Group>
-                </Form.Item>
-              )}
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 8 }}
+                message={translate("repair_orders.form.edit.payment_at_pickup")}
+              />
 
               <Divider style={{ margin: "12px 0" }} />
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -521,6 +517,13 @@ export const RepairOrderEdit = () => {
             </SectionCard>
           </Col>
         </Row>
+
+        <FormActions note={translate("repair_orders.form.edit.tips")}>
+          <Button type="text" onClick={() => list("repair_orders")}>
+            {translate("buttons.cancel")}
+          </Button>
+          <SaveButton {...saveProps} />
+        </FormActions>
       </Form>
     </PageShell>
   );

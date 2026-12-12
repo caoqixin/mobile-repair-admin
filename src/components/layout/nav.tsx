@@ -63,7 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     key: "settings",
     labelKey: "nav.groups.settings",
-    resources: ["device_models", "categories", "faults", "profiles"],
+    resources: ["device_models", "categories", "faults", "profiles", "system"],
   },
 ];
 

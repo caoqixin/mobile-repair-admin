@@ -1,0 +1,24 @@
+# Cloudflare Pages 响应头（第七阶段 7.6）
+#
+# 目标：
+# 1) 带哈希的静态资源长期缓存（重新部署产生新文件名，不会读到旧代码）；
+# 2) index.html 与 version.json 每次重新校验，用户刷新即可拿到新版本；
+# 3) 基础安全头（不引入 CSP：AntD/内联样式与 Supabase 需要更细的兼容验证）。
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/version.json
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN

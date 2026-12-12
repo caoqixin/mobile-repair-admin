@@ -1,6 +1,7 @@
-import { Create, useForm } from "@refinedev/antd";
-import { Form, Input } from "antd";
+import { useForm } from "@refinedev/antd";
 import { useNavigation, useTranslate } from "@refinedev/core";
+import { Form, Input } from "antd";
+import { EntityFormPage } from "../../components/ui";
 
 export const DeviceModelCreate = () => {
   const { list } = useNavigation();
@@ -16,23 +17,20 @@ export const DeviceModelCreate = () => {
   });
 
   return (
-    <Create
+    <EntityFormPage
       title={translate("brands.titles.brandCreate")}
+      description={translate("brands.create.description")}
+      resource="device_models"
+      formProps={formProps}
       saveButtonProps={saveButtonProps}
     >
-      <Form {...formProps} layout="vertical">
-        <Form.Item
-          label={translate("brands.fields.name")}
-          name={["name"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-      </Form>
-    </Create>
+      <Form.Item
+        label={translate("brands.fields.name")}
+        name={["name"]}
+        rules={[{ required: true }]}
+      >
+        <Input size="large" style={{ maxWidth: 420 }} />
+      </Form.Item>
+    </EntityFormPage>
   );
 };

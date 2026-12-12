@@ -50,7 +50,9 @@ export const ListPage = ({
       </>
     }
   >
-    <SectionCard flush>{children}</SectionCard>
+    <SectionCard flush>
+      <div className="list-body">{children}</div>
+    </SectionCard>
   </PageShell>
 );
 

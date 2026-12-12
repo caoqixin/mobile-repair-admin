@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useList,
   useCreate,
@@ -83,9 +83,16 @@ export const SalesOrderCreate = () => {
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  // 输入防抖：避免每个按键都发一次 PostgREST 查询（收银台连续输入很常见）
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [pageSize, setPageSize] = useState(PAGE_STEP);
   const [cartOpen, setCartOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const {
     query: { data: itemsDataResult, isLoading: itemsLoading, isError: itemsError, refetch },
@@ -97,8 +104,8 @@ export const SalesOrderCreate = () => {
       {
         operator: "or",
         value: [
-          { field: "name", operator: "contains", value: searchTerm },
-          { field: "sku", operator: "contains", value: searchTerm },
+          { field: "name", operator: "contains", value: debouncedSearch },
+          { field: "sku", operator: "contains", value: debouncedSearch },
         ],
       },
     ],

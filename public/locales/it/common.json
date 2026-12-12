@@ -30,8 +30,10 @@
         "requiredEmail": "L'email è obbligatoria"
       },
       "buttons": {
-        "submit": "Invia istruzioni di reset"
-      }
+        "submit": "Invia istruzioni di reset",
+        "haveAccount": "Hai già un account?"
+      },
+      "signin": "Torna al login"
     },
     "register": {
       "buttons": {
@@ -361,7 +363,8 @@
     "profiles": "Staff e Permessi",
     "warranties": "Garanzie",
     "purchase_orders": "Ordini d'Acquisto",
-    "stock_entries": "Carichi Magazzino"
+    "stock_entries": "Carichi Magazzino",
+    "system": "Impostazioni di sistema"
   },
   "filters": {
     "customers": {
@@ -396,6 +399,12 @@
       "list": "Elenco Categorie",
       "create": "Nuova Categoria",
       "edit": "{{name}} | Modifica Categoria"
+    },
+    "create": {
+      "description": "Le categorie raggruppano ricambi e articoli; il tipo decide dove compaiono."
+    },
+    "edit": {
+      "description": "Modifica nome o tipo (attenzione se la categoria è già usata)."
     }
   },
   "customers": {
@@ -423,6 +432,12 @@
       "total_price": "Totale",
       "date": "Data",
       "warranty": "Garanzia/Gratis"
+    },
+    "create": {
+      "description": "Nome e telefono servono per ricontattare il cliente; email e note sono facoltative."
+    },
+    "edit": {
+      "description": "Aggiorna i contatti del cliente; gli ordini storici non cambiano."
     }
   },
   "brands": {
@@ -466,6 +481,12 @@
           }
         }
       }
+    },
+    "create": {
+      "description": "Il brand è la base dei modelli: crea prima il brand."
+    },
+    "edit": {
+      "description": "Modifica il nome del brand; modelli e documenti storici non cambiano."
     }
   },
   "faults": {
@@ -479,6 +500,12 @@
       "list": "Elenco Guasti",
       "create": "Aggiungi Guasto",
       "edit": "Modifica Guasto | {{name}}"
+    },
+    "create": {
+      "description": "Il dizionario guasti serve per la selezione rapida in accettazione; usa nomi coerenti."
+    },
+    "edit": {
+      "description": "Modifica nome e descrizione; gli ordini storici mantengono il testo originale."
     }
   },
   "inventory_components": {
@@ -543,6 +570,21 @@
       "deleted": "Ricambio eliminato",
       "delete_confirm": "Eliminare questo ricambio? L'operazione è irreversibile.",
       "delete_referenced": "Ricambio usato in documenti storici: eliminazione non consentita"
+    },
+    "create": {
+      "description": "Anagrafica e modelli compatibili in un solo salvataggio; la giacenza cambia solo con carichi/rettifiche.",
+      "help": "La giacenza non si modifica qui: usa carichi o rettifiche."
+    },
+    "edit": {
+      "description": "Modifica anagrafica e compatibilità; i prezzi solo admin, la giacenza non si tocca qui.",
+      "help": "La giacenza non si modifica qui; i prezzi solo admin."
+    },
+    "sections": {
+      "info": "Dati ricambio",
+      "compatibility": "Modelli compatibili",
+      "compatibility_desc": "Scegli la marca per elencare i modelli; vengono salvati insieme al ricambio.",
+      "pricing": "Qualità e prezzi",
+      "pricing_desc": "Costo e prezzo riparazione solo admin; il prezzo partner è usato nel preventivo."
     }
   },
   "inventory_items": {
@@ -582,6 +624,19 @@
     "labels": {
       "retail": "Prezzo vendita",
       "cost": "Prezzo carico"
+    },
+    "create": {
+      "description": "Anagrafica articolo retail; la giacenza si gestisce con carichi/rettifiche.",
+      "help": "La giacenza non si modifica qui: usa carichi o rettifiche di magazzino."
+    },
+    "edit": {
+      "description": "Modifica dati articolo; prezzi solo admin, giacenza invariata.",
+      "help": "La giacenza non si modifica qui: usa carichi o rettifiche di magazzino."
+    },
+    "sections": {
+      "info": "Dati articolo",
+      "pricing": "Prezzi",
+      "pricing_desc": "Il costo è modificabile solo dall’amministratore; il prezzo retail è usato in cassa."
     }
   },
   "profiles": {
@@ -603,11 +658,22 @@
       "create": {
         "title": "Nuovo Account Staff",
         "success": "Account creato con successo",
-        "error": "Errore nella creazione dell'account"
+        "error": "Errore nella creazione dell'account",
+        "description": "Gli account sono creati dall’amministratore con la procedura aziendale; il ruolo decide menu e visibilità dei dati.",
+        "passwordPlaceholder": "Almeno 8 caratteri; puoi generarla",
+        "functionMissing": "Servizio di creazione non raggiungibile",
+        "functionMissingDesc": "La Edge Function create-user non è distribuita o non è raggiungibile. Fallo verificare all’assistenza (in locale non è presente).",
+        "errorDesc": "Verifica se l’email esiste già o contatta l’assistenza per lo stato del servizio."
       },
       "edit": {
-        "title": "Modifica Profilo Staff"
+        "title": "Modifica dipendente",
+        "description": "Aggiorna nome e ruolo; email e accesso sono gestiti dal servizio di autenticazione.",
+        "help": "Il cambio ruolo ha effetto alla prossima verifica di sessione."
       }
+    },
+    "sections": {
+      "account": "Account",
+      "profile": "Dati dipendente"
     }
   },
   "purchase_orders": {
@@ -649,7 +715,15 @@
       "estimated_cost": "Costo totale stimato",
       "purchased": "Carico completato",
       "status": "Stato",
-      "tips": "Conferma ricezione per caricare a magazzino"
+      "tips": "Conferma ricezione per caricare a magazzino",
+      "type": {
+        "title": "Tipo",
+        "component": "Ricambio",
+        "item": "Articolo"
+      },
+      "name": "Nome",
+      "quantity": "Quantità",
+      "unit_cost": "Costo unitario"
     },
     "rules": {
       "name": "Scegli un articolo"
@@ -657,7 +731,8 @@
     "labels": {
       "name": "Nome Ricambio",
       "itemName": "Nome Prodotto",
-      "quantity": "Qtà"
+      "quantity": "Qtà",
+      "unit_cost": "Costo unitario"
     },
     "message": {
       "created": "Ordine salvato",
@@ -673,6 +748,12 @@
       "okText": "Conferma Carico",
       "cancelText": "Annulla",
       "confirmText": "Ricevuto"
+    },
+    "create": {
+      "description": "Salva come bozza, poi invia l'ordine; la ricezione si completa dal dettaglio e blocca le righe."
+    },
+    "edit": {
+      "description": "Le bozze si modificano; dopo l'invio è possibile solo ricevere, le righe restano come snapshot."
     }
   },
   "quote": {
@@ -776,7 +857,9 @@
         "deviceTitle": "Dispositivo e guasto",
         "quoteTitle": "Preventivo e ricambi",
         "balance": "Da saldare al ritiro",
-        "payAtPickup": "Saldato alla consegna"
+        "payAtPickup": "Saldato alla consegna",
+        "unknownModel": "Modello sconosciuto",
+        "unkownComponent": "Ricambio sconosciuto"
       },
       "edit": {
         "repair_info": "Dettagli Riparazione",
@@ -786,7 +869,9 @@
         "help": "Modifica manualmente se necessario",
         "deposit": "Acconto già pagato (€)",
         "payment_method": "Metodo Pagamento",
-        "tips": "* Salva per aggiornare il saldo finale"
+        "tips": "* Salva per aggiornare il saldo finale",
+        "component_list_desc": "Alla chiusura i ricambi vengono scaricati secondo questo elenco; il costo viene salvato come snapshot",
+        "payment_at_pickup": "Il metodo di pagamento si sceglie alla consegna (ritiro) e viene usato per il ricavo."
       }
     },
     "customerModal": {
@@ -897,6 +982,13 @@
     "edit": {
       "description": "Modifica dispositivo, guasto, stato e preventivo; i cambi di stato sono validati dal server.",
       "component_list_desc": "Alla chiusura i ricambi vengono scaricati secondo questo elenco"
+    },
+    "deliver": {
+      "button": "Consegna",
+      "title": "Ritiro cliente · {{id}}",
+      "hint": "Alla consegna vengono creati la garanzia e il ricavo di riparazione (una volta, sull’importo totale). Lo stato diventa Consegnato e non è più modificabile.",
+      "success": "Consegnato: garanzia e ricavo creati",
+      "payment": "Metodo di pagamento al ritiro"
     }
   },
   "sales_orders": {
@@ -994,6 +1086,10 @@
       "placeholder": {
         "name": "Cerca articolo..."
       }
+    },
+    "create": {
+      "description": "Movimento manuale di magazzino (eccedenza/reso): la direzione decide il segno, la causale è obbligatoria.",
+      "help": "I carichi registrati non si eliminano: usa storni o rettifiche."
     }
   },
   "suppliers": {
@@ -1009,7 +1105,13 @@
       "description": "Descrizione",
       "created_at": "Data"
     },
-    "form": {}
+    "form": {},
+    "create": {
+      "description": "Anagrafica fornitore per gli ordini di acquisto."
+    },
+    "edit": {
+      "description": "Modifica i dati del fornitore."
+    }
   },
   "transactions": {
     "titles": {
@@ -1066,6 +1168,13 @@
     "options": {
       "income": "Entrata",
       "expense": "Uscita"
+    },
+    "message": {
+      "success": "Movimento salvato"
+    },
+    "create": {
+      "description": "Movimenti manuali per affitto, stipendi, bollette; la categoria è salvata come chiave stabile.",
+      "help": "Solo l’amministratore può inserire movimenti manuali; i testi storici restano invariati."
     }
   },
   "warranty": {
@@ -1183,7 +1292,9 @@
     "language": "Lingua",
     "themeToggle": "Cambia tema",
     "themeLight": "Passa al tema chiaro",
-    "themeDark": "Passa al tema scuro"
+    "themeDark": "Passa al tema scuro",
+    "updateAvailable": "Nuova versione",
+    "updateAvailableHint": "Online è disponibile la v{{version}}: aggiorna la pagina per caricarla."
   },
   "states": {
     "loadFailed": "Caricamento non riuscito",
@@ -1192,5 +1303,113 @@
     "empty": "Nessun dato",
     "noResults": "Nessun risultato corrispondente",
     "searching": "Ricerca in corso…"
+  },
+  "device_models": "Modelli dispositivo",
+  "unsavedChanges": {
+    "title": "Modifiche non salvate",
+    "description": "Uscendo da questa pagina le modifiche non salvate andranno perse.",
+    "ok": "Esci senza salvare",
+    "cancel": "Continua a modificare"
+  },
+  "staff": {
+    "errors": {
+      "title": "Creazione account non riuscita",
+      "emailRequired": "Inserisci l'email",
+      "emailInvalid": "Formato email non valido",
+      "passwordLength": "La password deve avere 8–72 caratteri",
+      "passwordStrength": "La password deve contenere lettere e numeri",
+      "nameRequired": "Inserisci il nome del dipendente",
+      "nameTooLong": "Il nome non può superare 120 caratteri",
+      "roleInvalid": "Ruolo non consentito",
+      "unauthorized": "Sessione scaduta, accedi di nuovo",
+      "forbidden": "Solo un amministratore può creare account",
+      "emailExists": "Email già registrata: usane un'altra o modifica l'account esistente",
+      "invalidInput": "Dati non validi, controlla e riprova",
+      "profileFailed": "Account creato ma profilo non salvato: operazione annullata, riprova",
+      "notDeployed": "Il servizio create-user non è distribuito o non è raggiungibile: chiedi all'assistenza",
+      "createFailed": "Creazione account non riuscita, riprova più tardi"
+    },
+    "create": {
+      "emailSent": "Account creato: email di benvenuto inviata al dipendente.",
+      "emailNotSent": "Account creato, ma email di benvenuto non inviata (servizio email non configurato). Consegna la password al dipendente in modo sicuro."
+    }
+  },
+  "backup": {
+    "title": "Impostazioni di sistema",
+    "description": "Backup e ripristino dei dati. Il backup è uno snapshot JSON; il ripristino aggiunge soltanto.",
+    "refresh": "Aggiorna",
+    "tabs": {
+      "backup": "Backup",
+      "restore": "Ripristino"
+    },
+    "scope": {
+      "title": "Ambito del backup",
+      "selectAll": "Tutti (backup completo)",
+      "selectDocuments": "Solo documenti",
+      "clear": "Deseleziona",
+      "hint": "Backup completo = tutte le tabelle; backup su richiesta = solo quelle scelte. Anagrafiche (clienti, modelli, marche, categorie, fornitori) vengono incluse automaticamente per le dipendenze.",
+      "selected": "{{count}} tabelle selezionate ({{reference}} anagrafiche)",
+      "reference": "Anagrafica",
+      "export": "Esporta JSON",
+      "loadFailed": "Impossibile leggere le tabelle"
+    },
+    "restore": {
+      "title": "Ripristino da file di backup",
+      "warning": "Il ripristino è in modalità unione: inserisce solo le righe mancanti, salta le chiavi già presenti e non sovrascrive né cancella nulla. Durante il ripristino i trigger di business sono disattivati, quindi non vengono duplicati ricavi o scarichi.",
+      "dropHint": "Trascina qui il file JSON di backup",
+      "dropSubHint": "Solo snapshot .json esportati da questo sistema (schema v1)",
+      "invalidFile": "File di backup non utilizzabile",
+      "createdAt": "Data backup",
+      "tableCount": "Tabelle",
+      "rowCount": "Record",
+      "start": "Avvia ripristino",
+      "confirmTitle": "Confermi il ripristino?",
+      "confirmBody": "Verranno importate {{tables}} tabelle con {{rows}} record. Le chiavi già presenti saranno saltate.",
+      "reportTitle": "Esito del ripristino",
+      "inserted": "Inseriti",
+      "skipped": "Saltati (già presenti)",
+      "patched": "Collegamenti ripristinati",
+      "errors": "Errori",
+      "errorList": "Non importato",
+      "noErrors": "Nessun errore"
+    },
+    "messages": {
+      "exported": "Backup esportato",
+      "exportedDesc": "{{tables}} tabelle, {{rows}} record: il file è nella cartella download.",
+      "exportFailed": "Esportazione non riuscita",
+      "restored": "Ripristino completato",
+      "restoredDesc": "{{inserted}} inseriti, {{skipped}} saltati.",
+      "restoreFailed": "Ripristino non riuscito"
+    },
+    "errors": {
+      "notObject": "Il contenuto non è un backup valido",
+      "notOurBackup": "Questo file non proviene da questo sistema",
+      "unsupportedVersion": "Versione del formato non supportata",
+      "noTables": "Il backup non contiene tabelle",
+      "badRows": "Formato delle righe non valido",
+      "invalidJson": "Il file non è un JSON valido",
+      "readFailed": "Lettura del file non riuscita"
+    },
+    "tables": {
+      "brands": "Marche",
+      "categories": "Categorie",
+      "suppliers": "Fornitori",
+      "customers": "Clienti",
+      "faults": "Guasti",
+      "models": "Modelli",
+      "inventory_components": "Componenti",
+      "inventory_items": "Articoli",
+      "component_compatibility": "Compatibilità",
+      "purchase_orders": "Ordini fornitore",
+      "purchase_order_items": "Righe ordini fornitore",
+      "stock_entries": "Carichi",
+      "stock_entry_items": "Righe carichi",
+      "repair_orders": "Schede riparazione",
+      "repair_order_parts": "Ricambi riparazione",
+      "warranties": "Garanzie",
+      "sales_orders": "Vendite",
+      "sales_order_items": "Righe vendite",
+      "transactions": "Movimenti"
+    }
   }
 }

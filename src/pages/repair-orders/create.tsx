@@ -48,7 +48,8 @@ import { isRpcEnabled } from "../../services/flags";
 import { repairCreate } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
-import { PageHeader } from "../../components/ui";
+import { FormActions, PageHeader } from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import {
   CustomerStep,
   DeviceStep,
@@ -71,6 +72,7 @@ const { Text } = Typography;
  */
 export const RepairOrderCreate = () => {
   const translate = useTranslate();
+  const navigateAfterSave = useSaveNavigation();
   const { token } = theme.useToken();
   const { open } = useNotification();
   const { list } = useNavigation();
@@ -112,7 +114,7 @@ export const RepairOrderCreate = () => {
               type: "success",
               message: translate("repair_orders.message.created"),
             });
-            window.location.assign("/repairs");
+            navigateAfterSave("/repairs");
           } catch (error) {
             open?.({
               type: "error",
@@ -265,32 +267,9 @@ export const RepairOrderCreate = () => {
         title={translate("repair_orders.titles.create")}
         description={translate("repair_orders.create.description")}
         extra={
-          <>
-            <Button onClick={() => list("repair_orders")} type="text">
-              {translate("buttons.backList")}
-            </Button>
-            {current > 0 && (
-              <Button
-                onClick={() => gotoStep(current - 1)}
-                icon={<StepBackwardOutlined />}
-              >
-                {translate("buttons.previous")}
-              </Button>
-            )}
-            {!isLastStep ? (
-              <Button
-                type="primary"
-                data-testid="repair-next"
-                onClick={() => gotoStep(current + 1)}
-                icon={<StepForwardOutlined />}
-                iconPosition="end"
-              >
-                {translate("buttons.next")}
-              </Button>
-            ) : (
-              <SaveButton {...saveButtonProps} data-testid="repair-submit" />
-            )}
-          </>
+          <Button onClick={() => list("repair_orders")} type="text">
+            {translate("buttons.backList")}
+          </Button>
         }
       />
 
@@ -353,13 +332,48 @@ export const RepairOrderCreate = () => {
           )}
         </Form>
 
+        <FormActions
+          note={translate("repair_orders.create.stepHint", {
+            current: current + 1,
+            total: stepItems.length,
+          })}
+        >
+          {current > 0 && (
+            <Button
+              onClick={() => gotoStep(current - 1)}
+              icon={<StepBackwardOutlined />}
+            >
+              {translate("buttons.previous")}
+            </Button>
+          )}
+          <Button
+            type="text"
+            onClick={() => list("repair_orders")}
+            style={{ marginInlineEnd: 4 }}
+          >
+            {translate("buttons.cancel")}
+          </Button>
+          {!isLastStep ? (
+            <Button
+              type="primary"
+              data-testid="repair-next"
+              onClick={() => gotoStep(current + 1)}
+              icon={<StepForwardOutlined />}
+              iconPosition="end"
+            >
+              {translate("buttons.next")}
+            </Button>
+          ) : (
+            <SaveButton {...saveButtonProps} data-testid="repair-submit" />
+          )}
+        </FormActions>
       </Card>
 
       <Modal
         {...createCustomerModalProps}
         title={translate("repair_orders.customerModal.title")}
       >
-        <Form {...createCustomerFormProps} layout="vertical">
+        <Form {...createCustomerFormProps} name="quick-customer" layout="vertical">
           <Form.Item
             label={translate("repair_orders.customerModal.name")}
             name="full_name"
@@ -377,7 +391,7 @@ export const RepairOrderCreate = () => {
         {...createModelModalProps}
         title={translate("repair_orders.modelModal.title")}
       >
-        <Form {...createModelFormProps} layout="vertical">
+        <Form {...createModelFormProps} name="quick-model" layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item
@@ -412,7 +426,7 @@ export const RepairOrderCreate = () => {
         {...createFaultModalProps}
         title={translate("repair_orders.faultModal.title")}
       >
-        <Form {...createFaultFormProps} layout="vertical">
+        <Form {...createFaultFormProps} name="quick-fault" layout="vertical">
           <Form.Item
             label={translate("repair_orders.faultModal.name")}
             name="name"

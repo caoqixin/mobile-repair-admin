@@ -14,9 +14,16 @@
 | pgTAP | `npm run db:reset && npm run test:db` | Docker + 本地 Supabase | CI 执行 |
 | 集成 | `npm run test:integration` | 本地 Supabase + `TEST_SUPABASE_*` | CI 执行；本地无变量时整组跳过 |
 | 纯 PG harness | `npm run db:verify` | PostgreSQL + pgTAP + pg_prove（无需 Docker） | 手动/可选 |
+| 性能基准 | `WITH_INDEX=1 SCALE=3 bash scripts/bench/run-bench.sh` | 隔离 PostgreSQL | 手动 |
+| 生产升级演练 | `bash scripts/prod/drill-local-migration.sh` | 隔离 PostgreSQL | 手动 |
+| 备份恢复演练 | `DOCKER_DB=<pg> bash scripts/prod/backup-restore-drill.sh <src>` | 隔离 PostgreSQL | 手动 |
 | 容器验收 | `npm run container:verify` | Docker | CI 执行 / 手动 |
 
 提交前检查：`npm run check`（typecheck + lint + 单元测试）。
+
+**第七阶段结果**：lint **0 错误 / 0 警告**、单元 **15 文件 / 140 用例**、pgTAP **16 文件 / 241 断言**、
+集成 14、纯 PG runner **175 PASS**（含模拟生产库增量升级）、Playwright **29/29**、容器验收通过；
+`db reset` **21 个迁移**（7.5 交付支付方式）。另有性能基准（`scripts/bench`）、迁移/对账/备份演练（`scripts/prod`）。
 
 **第六阶段结果**：lint **0 错误 / 0 警告**、单元 **13 文件 / 126 用例**、pgTAP 13 文件 / 184 断言、
 集成 14、纯 PG runner 109、Playwright **29/29**（新增 6 个响应式/主题/角色用例）、容器验收通过；
@@ -111,7 +118,7 @@ node scripts/capture-ui.mjs --label after    # 重构后
 ```
 
 - 采集 17 条路由 × 桌面 1440×900 / 平板 834×1112 / 手机 390×844，输出到
-  `docs/ui-review/phase6/<label>/`，并写 `report.json`（整页横向溢出、控制台错误、页面路径）。
+  `docs/ui-review/phase6/<label>/`，并写 `report.json`（整页横向溢出、控制台错误、页面路径）。该目录**不入库**，需要时本地重新采集。
 - 仓库只保留“全部桌面 + 9 个关键页面的平板/手机”截图以控制体积；完整清单见 `report.json`。
 - 脚本不参与 CI，不写入 `dist/`；使用合成数据与本地环境。
 
@@ -246,3 +253,77 @@ npm run container:verify
 - 触发器顺序与“头行分开提交”的原子性（A03/A04/A06/A27）：本次已验证**单个数据库请求**内失败会整体回滚；多个浏览器请求之间的原子性仍未解决，需要服务端事务/幂等键设计。
 - MFA、找回密码邮件、打印与剪贴板（A10/A24/A21）：需要浏览器/邮件环境。
 - 测试数据禁止真实客户电话、IMEI、员工邮箱；一律使用 `example.test` 与合成数据。
+
+## 第七阶段新增（性能 / 生产准备）
+
+| 层 | 内容 | 结果 |
+| --- | --- | --- |
+| pgTAP `140_p7_performance.test.sql` | 索引存在、搜索列触发器与一致性、单号不截断（setval 10000）、TRUNCATE/视图写权限、函数权限 | 26 断言，通过 |
+| 纯 PG runner（新增段 `[8/8]`） | 模拟"旧生产结构 + 业务数据" → 批次 1–4 升级 → 行数/金额/库存不变、search_text 回填、单号不截断 | 通过（总计 **165 PASS**） |
+| 性能基准 `scripts/bench` | scale=1/3；索引前后 `EXPLAIN ANALYZE` 对比 | 见 `docs/PERFORMANCE.md` |
+| 备份恢复演练 `scripts/prod/backup-restore-drill.sh` | pg_dump → 新库恢复 → 14 项数据一致 | 通过 |
+| 生产升级演练 `scripts/prod/drill-local-migration.sh` | 分批迁移 + `reconcile` diff + 不变量校验 | 通过 |
+
+本机运行注意：
+
+- 纯 PG runner 与 bench 需要与目标数据库**版本匹配**的客户端；Supabase 容器内为 PG 17，
+  本机 WSL 的 `pg_dump` 为 16 时会报版本不匹配，请用 `docker exec` 或 `DOCKER_DB` 模式；
+- 演练脚本会创建 `p7_drill`、`mr_p7_*`、`perf_p7` 等隔离库，结束后可 `dropdb` 清理；
+- 所有生产脚本都拒绝 `supabase.co` / `pooler` / `amazonaws` 主机名。
+
+## Cloudflare Pages 构建产物校验（第七阶段 7.6）
+
+`npm run build` 之后 `dist/` 必须包含：
+
+| 文件 | 检查方式 |
+| --- | --- |
+| `index.html` / `assets/*` | `npm run build`；容器验收访问首页与 `/assets/*.js` |
+| `_redirects` | CI `test -f dist/_redirects`；容器深链刷新返回 200 |
+| `_headers` | CI `test -f dist/_headers`（Pages 缓存与安全头；容器 `serve` 忽略） |
+| `version.json` | CI `test -f dist/version.json`；内容为 `{version, builtAt}`，Pages 构建时 version=CF_PAGES_COMMIT_SHA 前 7 位 |
+| `locales/{zh,it}/*.json` | 运行时按需加载；语言切换 E2E 覆盖 |
+
+前端版本标识：
+
+- 构建期 `__APP_VERSION__`（`vite.config.ts` 注入）→ 用户菜单显示 `v<版本>`；
+- `<html data-app-version="…">` 供自动化/运维核对（`responsive.spec.ts` 已断言存在）；
+- 旧标签页聚焦时读取 `/version.json`，不一致则顶栏出现"有新版本"。
+
+## 手动验收环境（本机）
+
+用于第六/七阶段功能与 UI 的人工走查（不用于自动化）。
+
+```sh
+# 1) 本机 Supabase（会重建 21 个迁移的空库）
+npm run db:start
+# 端口被 Hyper-V 保留占用时，按上文临时对齐 config.jsonc
+npm run db:reset
+
+# 2) 演示账号（密码统一 Demo1234!）
+SUPABASE_URL=http://127.0.0.1:54321 \
+SUPABASE_SERVICE_ROLE_KEY=<local service_role key> \
+node scripts/demo/create-demo-users.mjs
+
+# 3) 演示业务数据（可重复执行；只清业务表，不动账号）
+docker exec -i <db-container> psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  -f - < scripts/demo/seed-demo.sql
+
+# 4) 前端（本地库已应用 P4，必须用 RPC 写入）
+VITE_TX_SALES=rpc VITE_TX_REPAIR=rpc VITE_TX_PURCHASE=rpc \
+VITE_TX_STOCK=rpc VITE_TX_TRANSACTION=rpc VITE_TX_CATALOG=rpc \
+npx vite --host 127.0.0.1 --port 5180
+```
+
+| 账号 | 角色 | 登录落点 |
+| --- | --- | --- |
+| `admin@demo.test` | 管理员（全部功能，含冲销/作废/改价/手工收支） | 看板 |
+| `tech@demo.test` | 技师 | 维修列表 |
+| `desk@demo.test` | 前台 | 收银台 |
+| `partner@demo.test` | 合作商（仅报价，伙伴价/是否有货） | 报价页 |
+
+演示数据：12 客户 / 12 维修单（覆盖全部 8 个状态）/ 2 张已交付保修 / 3 零售单 / 3 采购单（草稿、已下单、已收货）/
+4 条维修出库 + 采购入库 + 盘盈 + 退货流水 / 8 条财务流水（维修收入 2、零售收入 3、手工 3）。
+
+> 说明：演示脚本按“完成 → 交付”“下单 → 收货”逐步更新状态，让触发器生成库存、保修与收入；
+> 每一步单独事务（兼容触发器会设置事务级 `app.rpc_managed`，同事务内后续更新会被跳过）。
+> 只用于本机；脚本不会连接生产（Supabase 主机校验在本机脚本中）。

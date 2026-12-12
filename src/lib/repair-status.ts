@@ -42,5 +42,12 @@ export const canCancelRepair = (status?: string | null): boolean =>
 export const canVoidRepair = (status?: string | null): boolean =>
   status === "completed";
 
+/**
+ * 客户取机（交付）：completed 是唯一允许的起点；交付会生成保修与维修收入。
+ * delivered / cancelled 为终态，completed 的取消必须走管理员冲销。
+ */
+export const canDeliverRepair = (status?: string | null): boolean =>
+  status === "completed";
+
 export const isRepairEditable = (status?: string | null): boolean =>
   !!status && !["completed", "delivered", "cancelled"].includes(status);

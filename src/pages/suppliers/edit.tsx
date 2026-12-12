@@ -1,54 +1,49 @@
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input } from "antd";
+import { useForm } from "@refinedev/antd";
 import { useTranslate } from "@refinedev/core";
-import { ISupplier } from "../../interface";
+import { Form, Input, Row, Col } from "antd";
+import type { ISupplier } from "../../interface";
+import { EntityFormPage } from "../../components/ui";
+
 export const SupplierEdit = () => {
   const translate = useTranslate();
-  const { formProps, saveButtonProps, query } = useForm<ISupplier>();
+  const { formProps, saveButtonProps, query, formLoading } =
+    useForm<ISupplier>();
 
   return (
-    <Edit
-      saveButtonProps={saveButtonProps}
+    <EntityFormPage
       title={translate("suppliers.titles.edit", {
         name: query?.data?.data.name,
       })}
+      description={translate("suppliers.edit.description")}
+      resource="suppliers"
+      formProps={formProps}
+      saveButtonProps={saveButtonProps}
+      loading={formLoading}
     >
-      <Form {...formProps} layout="vertical">
-        <Form.Item
-          label={translate("suppliers.fields.id")}
-          name={["id"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input readOnly disabled />
-        </Form.Item>
-        <Form.Item
-          label={translate("suppliers.fields.name")}
-          name={["name"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("suppliers.fields.website")}
-          name={["website"]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("suppliers.fields.description")}
-          name={["description"]}
-        >
-          <Input />
-        </Form.Item>
-      </Form>
-    </Edit>
+      <Row gutter={16}>
+        <Col xs={24} md={12}>
+          <Form.Item
+            label={translate("suppliers.fields.name")}
+            name={["name"]}
+            rules={[{ required: true }]}
+          >
+            <Input size="large" />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={12}>
+          <Form.Item label={translate("suppliers.fields.website")} name={["website"]}>
+            <Input size="large" inputMode="url" />
+          </Form.Item>
+        </Col>
+        <Col xs={24}>
+          <Form.Item
+            label={translate("suppliers.fields.description")}
+            name={["description"]}
+          >
+            <Input.TextArea rows={3} />
+          </Form.Item>
+        </Col>
+      </Row>
+    </EntityFormPage>
   );
 };

@@ -16,6 +16,7 @@ import {
   LogoutOutlined,
   MenuOutlined,
   MoonOutlined,
+  ReloadOutlined,
   SunOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -33,6 +34,7 @@ import { ColorModeContext } from "../../contexts/color-mode/context";
 import { USER_ROLE_MAP } from "../../constants";
 import { resourceLabelKeys } from "./nav";
 import { QuickCreate } from "./quick-create";
+import { useAppVersion } from "../../hooks/useAppVersion";
 import type { IProfile, UserRole } from "../../interface";
 import { layoutMetrics } from "../../theme";
 
@@ -56,6 +58,7 @@ export const AppHeader = ({ onOpenMobileMenu }: AppHeaderProps) => {
   const { changeLocale } = useI18nChangeLocale();
   const { mutate: logout } = useLogout();
   const { resource, action } = useResourceParams();
+  const { version, stale, reload } = useAppVersion();
 
   const currentLocale = i18n.language;
   const resourceName = resource?.name;
@@ -83,6 +86,15 @@ export const AppHeader = ({ onOpenMobileMenu }: AppHeaderProps) => {
       key: "profile",
       icon: <UserOutlined />,
       label: <Link to="/my">{translate("pages.myProfile.menu.my")}</Link>,
+    },
+    {
+      key: "version",
+      disabled: true,
+      label: (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          v{version}
+        </Typography.Text>
+      ),
     },
     { type: "divider" },
     {
@@ -133,6 +145,20 @@ export const AppHeader = ({ onOpenMobileMenu }: AppHeaderProps) => {
       </div>
 
       <Space size={4} align="center">
+        {stale && (
+          <Tooltip title={translate("nav.updateAvailableHint", { version })}>
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              data-testid="app-update"
+              onClick={reload}
+              icon={<ReloadOutlined />}
+            >
+              {translate("nav.updateAvailable")}
+            </Button>
+          </Tooltip>
+        )}
         <QuickCreate />
         <Tooltip title={translate("nav.language")}>
           <Dropdown menu={{ items: languageItems, selectedKeys: [currentLocale] }}>

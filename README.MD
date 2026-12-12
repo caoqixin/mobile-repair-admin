@@ -167,4 +167,4 @@ npm run test:integration
 
 ## ☁️ 部署
 
-推送到 GitHub 后由 Cloudflare 自动部署。SPA 深链需要在托管侧配置回退（容器使用 `serve -s`；Cloudflare 见 [docs/deploy/CLOUDFLARE_WORKERS.md](docs/deploy/CLOUDFLARE_WORKERS.md)）。Docker 构建需要传入公开的 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 构建参数。
+推送到 GitHub 后由 Cloudflare 自动部署。SPA 深链需要在托管侧配置回退（容器使用 `serve -s`；Cloudflare **Pages** 见 [docs/deploy/CLOUDFLARE_PAGES.md](docs/deploy/CLOUDFLARE_PAGES.md)）。Docker 构建需要传入公开的 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 构建参数。

@@ -30,8 +30,10 @@
         "requiredEmail": "电子邮箱是必填项"
       },
       "buttons": {
-        "submit": "发送重置说明"
-      }
+        "submit": "发送重置说明",
+        "haveAccount": "已有账号？"
+      },
+      "signin": "返回登录"
     },
     "register": {
       "buttons": {
@@ -361,7 +363,8 @@
     "profiles": "员工与权限管理",
     "warranties": "保修管理",
     "purchase_orders": "进货单",
-    "stock_entries": "入库记录"
+    "stock_entries": "入库记录",
+    "system": "系统设置"
   },
   "filters": {
     "customers": {
@@ -396,6 +399,12 @@
       "list": "产品分类列表",
       "create": "新增产品分类",
       "edit": "{{name}} | 修改产品分类信息"
+    },
+    "create": {
+      "description": "分类用于归组配件与商品，类型决定可用入口。"
+    },
+    "edit": {
+      "description": "修改分类名称或类型（已使用中的分类请谨慎调整类型）。"
     }
   },
   "customers": {
@@ -423,6 +432,12 @@
       "total_price": "总价",
       "date": "日期",
       "warranty": "保修/免费"
+    },
+    "create": {
+      "description": "记录姓名与电话，便于维修回访；可选填邮箱与备注。"
+    },
+    "edit": {
+      "description": "修改客户联系方式；历史工单不受影响。"
     }
   },
   "brands": {
@@ -466,6 +481,12 @@
           }
         }
       }
+    },
+    "create": {
+      "description": "品牌是机型的基础数据，先建品牌再建机型。"
+    },
+    "edit": {
+      "description": "修改品牌名称；关联机型与历史单据不受影响。"
     }
   },
   "faults": {
@@ -479,6 +500,12 @@
       "list": "维修故障列表",
       "create": "添加维修故障",
       "edit": "修改维修故障名称 | {{name}}"
+    },
+    "create": {
+      "description": "故障字典用于维修建单的快速选择，名称尽量统一。"
+    },
+    "edit": {
+      "description": "修改故障名称与说明；历史工单保留原文本。"
     }
   },
   "inventory_components": {
@@ -543,6 +570,21 @@
       "deleted": "配件已删除",
       "delete_confirm": "确认删除该配件？删除后不可恢复。",
       "delete_referenced": "该配件已被历史单据引用，不能删除"
+    },
+    "create": {
+      "description": "配件主档与兼容机型一次保存；库存数量只能通过入库/调整变更。",
+      "help": "库存数量不在此修改，请使用入库或库存调整。"
+    },
+    "edit": {
+      "description": "编辑主档与兼容机型；改价仅管理员，库存数量不在此修改。",
+      "help": "库存数量不在此修改；改价仅管理员。"
+    },
+    "sections": {
+      "info": "基础信息",
+      "compatibility": "兼容机型",
+      "compatibility_desc": "选择品牌后列出对应机型；保存时与主档同事务写入。",
+      "pricing": "质量与价格",
+      "pricing_desc": "成本与维修价仅管理员可改；伙伴价用于合作商报价。"
     }
   },
   "inventory_items": {
@@ -582,6 +624,19 @@
     "labels": {
       "retail": "零售价",
       "cost": "进货价"
+    },
+    "create": {
+      "description": "零售商品主档；库存通过入库/调整维护。",
+      "help": "库存数量不在此修改，请使用入库或库存调整。"
+    },
+    "edit": {
+      "description": "编辑商品信息；改价仅管理员，库存数量不在此修改。",
+      "help": "库存数量不在此修改，请使用入库或库存调整。"
+    },
+    "sections": {
+      "info": "商品信息",
+      "pricing": "价格",
+      "pricing_desc": "成本仅管理员可改；零售价用于收银台核价。"
     }
   },
   "profiles": {
@@ -603,11 +658,22 @@
       "create": {
         "title": "添加员工账号",
         "success": "账号添加成功",
-        "error": "账号添加失败, 请重试!"
+        "error": "账号添加失败, 请重试!",
+        "description": "账号由管理员在各门店受控流程中创建；角色决定可见菜单与数据范围。",
+        "passwordPlaceholder": "至少 8 位，可点击生成",
+        "functionMissing": "无法连接建号服务",
+        "functionMissingDesc": "create-user Edge Function 未部署或不可达。请让运维部署后重试（本地开发环境默认没有该函数）。",
+        "errorDesc": "请检查邮箱是否已存在，或联系运维确认建号服务状态。"
       },
       "edit": {
-        "title": "修改员工资料"
+        "title": "编辑员工",
+        "description": "调整姓名与角色；邮箱与登录账号由认证服务维护。",
+        "help": "角色变更后，员工下次校验会话时生效。"
       }
+    },
+    "sections": {
+      "account": "账号信息",
+      "profile": "员工信息"
     }
   },
   "purchase_orders": {
@@ -649,7 +715,15 @@
       "estimated_cost": "预估总成本",
       "purchased": "已完成入库",
       "status": "状态",
-      "tips": "需确认收货以入库"
+      "tips": "需确认收货以入库",
+      "type": {
+        "title": "类型",
+        "component": "配件",
+        "item": "商品"
+      },
+      "name": "名称",
+      "quantity": "数量",
+      "unit_cost": "单价"
     },
     "rules": {
       "name": "请选择配件"
@@ -657,7 +731,8 @@
     "labels": {
       "name": "配件名称",
       "itemName": "商品名称",
-      "quantity": "数量"
+      "quantity": "数量",
+      "unit_cost": "单价"
     },
     "message": {
       "created": "工单已保存",
@@ -673,6 +748,12 @@
       "okText": "确认入库",
       "cancelText": "取消",
       "confirmText": "确认收货"
+    },
+    "create": {
+      "description": "先保存草稿，再下单；收货在详情页完成，收货后明细锁定。"
+    },
+    "edit": {
+      "description": "草稿可改明细与供应商；下单后只能收货，历史明细以快照显示。"
     }
   },
   "quote": {
@@ -776,7 +857,9 @@
         "deviceTitle": "设备与故障",
         "quoteTitle": "报价与配件",
         "balance": "取机应付",
-        "payAtPickup": "交付时结清"
+        "payAtPickup": "交付时结清",
+        "unknownModel": "未知机型",
+        "unkownComponent": "未知配件"
       },
       "edit": {
         "repair_info": "维修详情",
@@ -786,7 +869,9 @@
         "help": "自动计算配件费，可手动修改包含人工费",
         "deposit": "已收定金 (€)",
         "payment_method": "支付方式",
-        "tips": "* 保存后更新应收尾款"
+        "tips": "* 保存后更新应收尾款",
+        "component_list_desc": "完成维修时按此清单扣减库存；保存成本快照",
+        "payment_at_pickup": "支付方式在客户取机（交付）时选择，并据此记收入。"
       }
     },
     "customerModal": {
@@ -897,6 +982,13 @@
     "edit": {
       "description": "修改设备、故障、状态与报价；状态变更由服务端状态机校验。",
       "component_list_desc": "完成维修时按此清单扣减库存；保存成本快照"
+    },
+    "deliver": {
+      "button": "交付取机",
+      "title": "客户取机 · {{id}}",
+      "hint": "交付后生成保修与维修收入（按总额一次），状态变为已交付且不可再编辑。",
+      "success": "已交付，保修与收入已生成",
+      "payment": "取机支付方式"
     }
   },
   "sales_orders": {
@@ -994,6 +1086,10 @@
       "placeholder": {
         "name": "请输入产品名称..."
       }
+    },
+    "create": {
+      "description": "手工库存变动（盘盈/退货）：方向决定加或减，原因必填并记入流水。",
+      "help": "已过账的入库单不可删除；如需纠正请用冲销/调整。"
     }
   },
   "suppliers": {
@@ -1009,7 +1105,13 @@
       "description": "描述",
       "created_at": "添加时间"
     },
-    "form": {}
+    "form": {},
+    "create": {
+      "description": "维护供应商名称与网站，便于采购下单。"
+    },
+    "edit": {
+      "description": "修改供应商信息。"
+    }
   },
   "transactions": {
     "titles": {
@@ -1066,6 +1168,13 @@
     "options": {
       "income": "收入",
       "expense": "支出"
+    },
+    "message": {
+      "success": "收支已保存"
+    },
+    "create": {
+      "description": "手工收支用于房租、工资、水电等；分类保存为稳定键，界面按语言显示。",
+      "help": "手工收支仅管理员可录入；历史分类文本保留原文显示。"
     }
   },
   "warranty": {
@@ -1183,7 +1292,9 @@
     "language": "语言",
     "themeToggle": "切换主题",
     "themeLight": "切换到浅色主题",
-    "themeDark": "切换到深色主题"
+    "themeDark": "切换到深色主题",
+    "updateAvailable": "有新版本",
+    "updateAvailableHint": "线上已更新到 v{{version}}，点击刷新以加载最新版本。"
   },
   "states": {
     "loadFailed": "数据加载失败",
@@ -1192,5 +1303,113 @@
     "empty": "暂无数据",
     "noResults": "没有符合条件的结果",
     "searching": "正在查询…"
+  },
+  "device_models": "机型库",
+  "unsavedChanges": {
+    "title": "有未保存的修改",
+    "description": "离开当前页面会丢失尚未保存的内容。",
+    "ok": "放弃修改并离开",
+    "cancel": "继续编辑"
+  },
+  "staff": {
+    "errors": {
+      "title": "创建账号失败",
+      "emailRequired": "请填写邮箱",
+      "emailInvalid": "邮箱格式不正确",
+      "passwordLength": "密码需要 8–72 位",
+      "passwordStrength": "密码需同时包含字母和数字",
+      "nameRequired": "请填写员工名称",
+      "nameTooLong": "员工名称不能超过 120 个字符",
+      "roleInvalid": "角色不在允许范围内",
+      "unauthorized": "登录状态已失效，请重新登录",
+      "forbidden": "只有管理员可以创建账号",
+      "emailExists": "该邮箱已存在，请换一个邮箱或直接编辑已有账号",
+      "invalidInput": "提交内容不合法，请检查后重试",
+      "profileFailed": "账号已创建但档案写入失败，已自动回滚，请重试",
+      "notDeployed": "建号服务（create-user）未部署或不可达，请联系运维部署后重试",
+      "createFailed": "创建账号失败，请稍后重试"
+    },
+    "create": {
+      "emailSent": "账号已创建，欢迎邮件已发送给员工。",
+      "emailNotSent": "账号已创建，但欢迎邮件未发送（邮件服务未配置）。请把密码通过安全渠道交给员工。"
+    }
+  },
+  "backup": {
+    "title": "系统设置",
+    "description": "备份与恢复业务数据。备份为 JSON 快照；恢复只新增、不覆盖。",
+    "refresh": "刷新",
+    "tabs": {
+      "backup": "备份",
+      "restore": "恢复"
+    },
+    "scope": {
+      "title": "备份范围",
+      "selectAll": "全选（全量备份）",
+      "selectDocuments": "仅业务单据",
+      "clear": "清空",
+      "hint": "全量备份 = 勾选全部表；按需备份 = 只勾选需要的表。客户、机型、品牌、分类、供应商等主数据会按外键依赖自动带上。",
+      "selected": "已选择 {{count}} 张表（其中主数据表 {{reference}} 张）",
+      "reference": "主数据",
+      "export": "导出 JSON",
+      "loadFailed": "无法读取可备份表"
+    },
+    "restore": {
+      "title": "从备份文件恢复",
+      "warning": "恢复为合并模式：只插入备份中、当前库里没有的行；已存在的主键会跳过，不会覆盖或删除现有数据。恢复期间业务触发器关闭，不会重复记账或扣库存。",
+      "dropHint": "点击或拖拽备份 JSON 文件到这里",
+      "dropSubHint": "仅支持本系统导出的 .json 快照（schema v1）",
+      "invalidFile": "备份文件无法使用",
+      "createdAt": "备份时间",
+      "tableCount": "表数量",
+      "rowCount": "记录数",
+      "start": "开始恢复",
+      "confirmTitle": "确认恢复这些数据？",
+      "confirmBody": "将合并导入 {{tables}} 张表、{{rows}} 条记录。已存在的主键会被跳过，不会覆盖现有数据。",
+      "reportTitle": "恢复结果",
+      "inserted": "新增",
+      "skipped": "跳过（已存在）",
+      "patched": "回填关联",
+      "errors": "错误",
+      "errorList": "以下内容未能导入",
+      "noErrors": "没有错误"
+    },
+    "messages": {
+      "exported": "备份已导出",
+      "exportedDesc": "包含 {{tables}} 张表、{{rows}} 条记录，文件已保存到下载目录。",
+      "exportFailed": "导出失败",
+      "restored": "恢复完成",
+      "restoredDesc": "新增 {{inserted}} 条，跳过 {{skipped}} 条。",
+      "restoreFailed": "恢复失败"
+    },
+    "errors": {
+      "notObject": "文件内容不是有效的备份对象",
+      "notOurBackup": "这不是本系统导出的备份文件",
+      "unsupportedVersion": "备份格式版本不受支持",
+      "noTables": "备份文件里没有任何表",
+      "badRows": "备份文件里的记录格式不正确",
+      "invalidJson": "文件不是有效的 JSON",
+      "readFailed": "读取文件失败"
+    },
+    "tables": {
+      "brands": "品牌",
+      "categories": "产品分类",
+      "suppliers": "供应商",
+      "customers": "客户",
+      "faults": "故障类型",
+      "models": "机型",
+      "inventory_components": "维修零件",
+      "inventory_items": "零售商品",
+      "component_compatibility": "配件兼容机型",
+      "purchase_orders": "进货单",
+      "purchase_order_items": "进货单明细",
+      "stock_entries": "入库单",
+      "stock_entry_items": "入库单明细",
+      "repair_orders": "维修工单",
+      "repair_order_parts": "维修配件明细",
+      "warranties": "保修",
+      "sales_orders": "销售单",
+      "sales_order_items": "销售单明细",
+      "transactions": "财务流水"
+    }
   }
 }

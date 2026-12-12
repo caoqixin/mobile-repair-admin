@@ -35,7 +35,7 @@ export const QuickItemModal = forwardRef<
     pagination: { mode: "off" },
   });
 
-  const { modalProps, formProps, show, close, open } = useModalForm({
+  const { modalProps, formProps, show, close } = useModalForm({
     resource: "inventory_items",
     action: "create",
     redirect: false,
@@ -52,19 +52,26 @@ export const QuickItemModal = forwardRef<
     },
   });
 
-  useImperativeHandle(ref, () => ({ show: () => show() }), [show]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      show: () => {
+        formProps.form?.resetFields();
+        show();
+      },
+    }),
+    [show, formProps.form],
+  );
 
-  // 关闭时不渲染：避免同名字段 id 污染主表单
-  if (!open) return null;
-
+  // 始终挂载 + 表单 name 前缀：既消除 useForm 连接警告，也避免 id 冲突
   return (
     <Modal
       {...modalProps}
+      forceRender
       title={translate("inventory_items.titles.create")}
       onCancel={() => close()}
-      destroyOnHidden
     >
-      <Form {...formProps} layout="vertical">
+      <Form {...formProps} name="quick-item" layout="vertical">
         <Row gutter={24}>
           <Col span={12}>
             <Form.Item

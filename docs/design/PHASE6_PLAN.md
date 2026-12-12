@@ -5,7 +5,7 @@
 同时**不改**技术栈、业务规则、权限、统计口径与数据库事务语义。
 
 - 设计规范：[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)
-- 前后对比截图：`docs/ui-review/phase6/{before,after}/`（每页另有 `report.json` 记录尺寸、溢出与控制台错误）
+- 前后对比截图：`docs/ui-review/phase6/{before,after}/`（每页另有 `report.json` 记录尺寸、溢出与控制台错误）。截图属于可再生产物，**不提交到 git**。
 - 采集脚本：`node scripts/capture-ui.mjs --label before|after`
 
 范围声明：只改前端（`src/`、`public/locales`）与文档、测试；**没有**新增数据库迁移，

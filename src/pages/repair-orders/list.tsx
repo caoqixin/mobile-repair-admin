@@ -25,6 +25,7 @@ import { MoneyText, PageShell, SectionCard, StatCard, StatusTag } from "../../co
 import { repairStatusTone } from "../../components/ui/status-tone";
 import {
   CancelRepairButton,
+  DeliverRepairButton,
   VoidRepairButton,
 } from "../../components/buttons";
 import { REPAIR_STATUS_OPTIONS } from "../../constants";
@@ -69,8 +70,9 @@ export const RepairOrderList = () => {
   } = useTable<IRepairOrder, HttpError, { q?: string }>({
     syncWithLocation: true,
     meta: {
-      select:
-        "*, repair_orders_search_text, customers(full_name, phone), models(name)",
+      // 搜索走 search_text 存储列（20260403 迁移维护，带 trigram 索引）；
+      // 不再 select 计算函数 repair_orders_search_text（逐行 join，代价高）。
+      select: "*, customers(full_name, phone), models(name)",
     },
     sorters: { initial: [{ field: "created_at", order: "desc" }] },
     filters: {
@@ -84,7 +86,7 @@ export const RepairOrderList = () => {
     },
     onSearch: (params) => [
       {
-        field: "repair_orders_search_text",
+        field: "search_text",
         operator: "contains",
         value: params.q,
       },
@@ -375,17 +377,13 @@ export const RepairOrderList = () => {
               render: (_, record) => (
                 <Space size={0} wrap>
                   {isRepairEditable(record.status ?? undefined) && (
-                    <EditButton
-                      hideText
-                      size="small"
-                      recordItemId={record.id}
-                      onClick={(event) => event.stopPropagation()}
-                    />
+                    <EditButton hideText size="small" recordItemId={record.id} />
                   )}
                   <Tooltip title={translate("buttons.show")}>
                     <ShowButton hideText size="small" recordItemId={record.id} />
                   </Tooltip>
                   <span onClick={(event) => event.stopPropagation()}>
+                    <DeliverRepairButton record={record} iconOnly />
                     <CancelRepairButton record={record} iconOnly />
                     <VoidRepairButton record={record} iconOnly />
                   </span>

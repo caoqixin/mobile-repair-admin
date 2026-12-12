@@ -2,6 +2,12 @@
 
 2026-12-10 · 基线 `3965bf0`。本登记包含 28 项，优先级按故障后果和当前路径判断。P0 有 7 项，P1 有 14 项，P2 有 5 项，P3 有 2 项。条目中的文件位置均相对于仓库根目录，区间含首尾行。
 
+> **第七阶段更新（2026-12-11）**　性能与生产准备完成（见 [PHASE7_PLAN](../design/PHASE7_PLAN.md)、
+> [PERFORMANCE](../PERFORMANCE.md)、[SECURITY_REVIEW](../SECURITY_REVIEW.md)、
+> [生产迁移指南](../migrations/PRODUCTION_MIGRATION_GUIDE.md)）：新增 53 个索引、维修搜索改为可索引存储列
+> （95–134×）、**A25 残余（单号超过 9999 截断）已修复并用 24k 单验证**、客户端 TRUNCATE/视图写权限收口；
+> 列表/详情/RLS 查询提升 20–475×（合成数据实测）。**A20 部分解决**（聚合视图未预聚合，需架构变更）；
+> A26 仍未处理。新增 4 个迁移（本地已验证），未执行生产迁移/备份/推送。
 > **第六阶段更新（2026-12-11）**　UI/UX 全面重构已在本地完成并验证（见 [PHASE6_PLAN](../design/PHASE6_PLAN.md)、[DESIGN_SYSTEM](../design/DESIGN_SYSTEM.md)）：统一设计令牌与组件（`src/theme`、`src/components/ui`）、分组导航与顶栏、维修/收银/Dashboard/财务/报价页重排、三态反馈与响应式。**A21 已处理**（收银台分页与键盘/触屏效率、伙伴价在窄屏可见、复制失败明确提示、移动端导航遮挡修复）；**A22 的空/失败区分扩展到全站**；A19 的“超大页面”中维修建单已拆分为 4 个步骤组件。A20（真实体量性能）与 A26（故障自由文本建模）未处理。ESLint 0/0，单元 126，Playwright 29/29（新增响应式/主题/角色 6 例），pgTAP 184、集成 14、纯 PG 109、容器验收通过；未新增迁移、未推送、未改生产。
 
 > **第五阶段更新（2026-12-11）**　A19 / A22 / A23 已在本地完成并验证（详见 [第五阶段计划与复核](../design/PHASE5_PLAN.md)、[进展记录](../PROGRESS.md)）：新增 `supabase gen types` 生成类型与四层类型分离（数据库行/业务实体/表单模型/写入载荷），RPC 参数与返回走生成的 `Functions` 并在运行时校验响应包；`lib/` 下沉购物车、采购明细、库存变动、Dashboard 派生与故障统计解析（新增 42 条单测）；采购页两处重复的快速建档弹窗抽成共享组件；统一事务后缓存失效；Dashboard/收银/故障统计区分“查询失败”与“确实为 0”。清理：未接入的注册页与 `register` 分支、`@uiw/react-md-editor`/`react-live` 及 292 个传递依赖、`vendor-editor` 强制分块、`bundle-stats.html`、死语言键。ESLint **0 错误 / 0 警告**（基线 106），业务层显式 `any` 与 `as never` 均为 0；单元 124、pgTAP 184、集成 14、纯 PG 109、Playwright 23/23、容器验收全部通过。**未新增迁移、未推送、未改生产。**
@@ -242,7 +248,7 @@
 
 **P1 · 已确认版本和键名不符；线上行为待核 · 实施复杂度中。**
 
-**第二阶段状态**：Node 统一为 20（`engines`、`.nvmrc`、`.node-version`、Dockerfile、CI）；Dockerfile 改为多阶段并校验 `VITE_SUPABASE_*` 构建参数；新增 `.dockerignore`；静态服务改为 `serve -s` 并提供 `public/_redirects`；容器已在隔离环境验收（首页、两个深链、静态资源、镜像内无 `.env`）。Cloudflare Workers 的 `not_found_handling` 配置需要线上一并确认（`wrangler.jsonc.example` + 部署说明），仓库未添加真实 `wrangler.jsonc` 以避免覆盖未知的 Worker 名称。线上深链仍待部署后验证。
+**第二阶段状态**：Node 统一为 20（`engines`、`.nvmrc`、`.node-version`、Dockerfile、CI）；Dockerfile 改为多阶段并校验 `VITE_SUPABASE_*` 构建参数；新增 `.dockerignore`；静态服务改为 `serve -s` 并提供 `public/_redirects`；容器已在隔离环境验收（首页、两个深链、静态资源、镜像内无 `.env`）。部署方式为 **Cloudflare Pages**（`public/_redirects` 提供 SPA 回退、`public/_headers` 提供缓存/安全头），线上深链与缓存头仍需部署后验证（见 `docs/deploy/CLOUDFLARE_PAGES.md`）。
 
 - **证据位置**　`Dockerfile:4–13,21–37`、`package-lock.json:2099,2709,12147`、`src/providers/supabase-client.ts:4–12`、`README.MD:128–129`、`src/App.tsx:21,333–365`。
 - **成因**　容器 Node 18 低于几项锁定依赖声明的 Node ≥20；README 键名与代码不同。镜像用 COPY . . 且仓库没有 .dockerignore，开发机上下文可覆盖已安装依赖/包含本地配置。serve 没有显式 SPA 回退。
@@ -281,6 +287,13 @@
 <a id="a25"></a>
 
 ### A25 · 业务单号可能碰撞并影响维修出库去重
+
+**第七阶段状态**：格式/约束/截断问题已解决，历史重复仍待生产只读核对。
+
+- 唯一索引（P4）、UUID 事件键（P0）、A02 函数加固已完成；
+- **本轮修复残余**：`lpad` 在序号超过 `digits` 时截断（`10000→1000`），24k 单基准复现冲突；
+  `20260401` 改为按实际长度补齐，≤9999 输出不变；pgTAP + runner + 基准验证；
+- 生产是否存在历史重复：`scripts/prod/readonly-audit.sql` 第 10 节（只读），未执行。
 
 **P1 · 已确认格式与约束；触发量和既有重复待核 · 实施复杂度中。**
 
@@ -331,6 +344,16 @@
 <a id="a20"></a>
 
 ### A20 · 首屏预加载和全量查询缺少性能边界
+
+**第七阶段状态**：主要瓶颈已解决（合成数据实测，见 [PERFORMANCE](../PERFORMANCE.md)）。
+
+- **索引**：新增 53 个（外键、`created_at desc`、状态组合、trigram 文本搜索）。24k 单规模：
+  维修列表 19ms→0.47ms、流水列表 30ms→0.59ms、维修明细 9.7ms→0.07ms、RLS 页面 191ms→0.40ms。
+- **维修搜索**：计算函数（全表 join）→ `search_text` 存储列 + 触发器 + trigram：240ms→1.8ms；
+  原函数保留给旧前端，语义一致（pgTAP/对账锁定）。
+- **收银台**：搜索防抖、加载更多分页；列表/详情不再 select 计算字段。
+- **未解决**：Dashboard 月度/状态聚合仍全表扫描（24k 单 20–60ms），预聚合属架构变更，未做；
+  真实生产体量下的查询计划需按指南复核。
 
 **P2 · 已确认资源/查询形态；真实瓶颈待测 · 实施复杂度中。**
 

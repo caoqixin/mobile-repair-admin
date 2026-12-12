@@ -1,4 +1,4 @@
-import { Edit, useForm, useSelect } from "@refinedev/antd";
+import { SaveButton, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useDeleteMany,
@@ -24,7 +24,12 @@ import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PURCHASE_STATUS_OPTIONS } from "../../constants";
 import type { IInventoryComponent, IPurchaseOrder } from "../../interface";
-import { FormLoader } from "../../components/loadings";
+import {
+  FormActions,
+  FormCard,
+  FormPage,
+} from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { deepEqual, formatCurrency } from "../../lib/utils";
 import {
   allowedPurchaseStatuses,
@@ -55,6 +60,7 @@ export const PurchaseOrderEdit = () => {
   const translate = useTranslate();
   const { list } = useNavigation();
   const { open } = useNotification();
+  const navigateAfterSave = useSaveNavigation();
 
   const componentModalRef = useRef<QuickCreateHandle>(null);
   const itemModalRef = useRef<QuickCreateHandle>(null);
@@ -159,7 +165,7 @@ export const PurchaseOrderEdit = () => {
           type: "success",
           message: translate("purchase_orders.message.success"),
         });
-        list("purchase_orders");
+        navigateAfterSave("/supply-chain/orders");
       } catch (error) {
         open?.({
           type: "error",
@@ -214,16 +220,28 @@ export const PurchaseOrderEdit = () => {
     onClick: () => form.submit(),
     "data-testid": "purchase-edit-save",
   };
-  if (query?.isLoading) return <FormLoader />;
 
   return (
     <>
-      <Edit
-        saveButtonProps={saveProps}
+      <FormPage
         title={translate("purchase_orders.titles.edit", {
           id: record?.readable_id,
         })}
+        description={translate("purchase_orders.edit.description")}
+        resource="purchase_orders"
+        backLabel={translate("buttons.backList")}
+        loading={query?.isLoading}
       >
+        <FormCard
+          footer={
+            <FormActions note={translate("purchase_orders.edit.help")}>
+              <Button type="text" onClick={() => list("purchase_orders")}>
+                {translate("buttons.cancel")}
+              </Button>
+              <SaveButton {...saveProps} />
+            </FormActions>
+          }
+        >
         <Form
           {...formProps}
           layout="vertical"
@@ -415,7 +433,8 @@ export const PurchaseOrderEdit = () => {
             </div>
           </Row>
         </Form>
-      </Edit>
+        </FormCard>
+      </FormPage>
 
       {isDraft && <QuickComponentModal ref={componentModalRef} />}
       {isDraft && <QuickItemModal ref={itemModalRef} />}

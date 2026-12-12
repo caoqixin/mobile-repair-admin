@@ -6,7 +6,7 @@ import {
   useLogin,
   useTranslate,
 } from "@refinedev/core";
-import { ThemedTitle } from "@refinedev/antd";
+import { AuthBrand, AuthPreferences } from "./auth-chrome";
 import {
   bodyStyles,
   containerStyles,
@@ -57,8 +57,10 @@ export const LoginPage: React.FC<LoginProps> = ({
 
   const { mutate: login, isPending } = useLogin<LoginFormTypes>();
 
+  // 只在显式传入 title 时渲染：不显示 refine 自带的标题/Logo，
+  // 登录页的身份标识使用下方系统自有品牌区块。
   const PageTitle =
-    title === false ? null : (
+    !title ? null : (
       <div
         style={{
           display: "flex",
@@ -67,7 +69,7 @@ export const LoginPage: React.FC<LoginProps> = ({
           fontSize: "20px",
         }}
       >
-        {title ?? <ThemedTitle collapsed={false} />}
+        {title}
       </div>
     );
 
@@ -277,6 +279,7 @@ export const LoginPage: React.FC<LoginProps> = ({
 
   return (
     <Layout style={layoutStyles} {...(wrapperProps ?? {})}>
+      <AuthPreferences />
       <Row
         justify="center"
         align={hideForm ? "top" : "middle"}
@@ -287,41 +290,7 @@ export const LoginPage: React.FC<LoginProps> = ({
         }}
       >
         <Col xs={22}>
-          {/* 品牌区块：登录是第一屏，保持与系统内一致的身份标识 */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 10,
-              marginBottom: 20,
-            }}
-          >
-            <span
-              aria-hidden
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 9,
-                background: token.colorPrimary,
-                color: "#fff",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-              }}
-            >
-              LT
-            </span>
-            <div style={{ lineHeight: 1.25 }}>
-              <Typography.Text strong style={{ display: "block", fontSize: 15 }}>
-                {import.meta.env.VITE_APP_NAME || "Luna Tech"}
-              </Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {import.meta.env.VITE_APP_STORE_NAME || ""}
-              </Typography.Text>
-            </div>
-          </div>
+          <AuthBrand />
           {renderContent ? (
             renderContent(CardContent, PageTitle)
           ) : (

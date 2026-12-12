@@ -68,12 +68,15 @@ export const repairTransition = async (input: {
   expectedVersion: number;
   toStatus: string;
   reason?: string;
+  /** 仅交付（delivered）时允许：取机时由店员选择支付方式。 */
+  paymentMethod?: PaymentMethod | null;
 }): Promise<RpcEnvelope> =>
   callRpc("api_repair_transition", {
     p_id: input.id,
     p_expected_version: input.expectedVersion,
     p_to_status: input.toStatus,
     p_reason: input.reason,
+    p_payment_method: input.paymentMethod ?? undefined,
   });
 
 export const repairCreateReturn = async (input: {

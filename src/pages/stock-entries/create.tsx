@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Create, useForm, useSelect } from "@refinedev/antd";
+import { SaveButton, useForm, useSelect } from "@refinedev/antd";
 import {
   useCreateMany,
   useGetIdentity,
@@ -37,6 +37,8 @@ import {
   type StockEntryFormValues,
 } from "../../lib/stock-entry";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
+import { FormActions, FormCard, PageShell } from "../../components/ui";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { isRpcEnabled } from "../../services/flags";
 import { stockAdjust } from "../../services/business";
 import { toServiceError } from "../../services/errors";
@@ -48,6 +50,7 @@ export const StockEntriesCreate = () => {
   const { list } = useNavigation();
   const itemsRef = useRef<Array<Record<string, unknown>>>([]);
   const { afterStockAdjust } = useTxInvalidation();
+  const navigateAfterSave = useSaveNavigation();
 
   // 用于批量创建子项
   const { mutate: createItems } = useCreateMany();
@@ -114,7 +117,7 @@ export const StockEntriesCreate = () => {
           type: "success",
           message: translate("stock_entries.message.success"),
         });
-        list("stock_entries");
+        navigateAfterSave("/supply-chain/entries");
       } catch (error) {
         open?.({ type: "error", message: translate(toServiceError(error).translationKey) });
       }
@@ -146,16 +149,26 @@ export const StockEntriesCreate = () => {
   };
 
   return (
-    <Create
-      saveButtonProps={
-        {
-          ...saveButtonProps,
-          onClick: form.submit,
-          "data-testid": "stock-entry-save",
-        } as never
-      }
+    <PageShell
       title={translate("stock_entries.titles.create")}
+      description={translate("stock_entries.create.description")}
+      onBack={() => list("stock_entries")}
+      backLabel={translate("buttons.backList")}
     >
+      <FormCard
+        footer={
+          <FormActions note={translate("stock_entries.create.help")}>
+            <Button type="text" onClick={() => list("stock_entries")}>
+              {translate("buttons.cancel")}
+            </Button>
+            <SaveButton
+              {...saveButtonProps}
+              onClick={form.submit}
+              data-testid="stock-entry-save"
+            />
+          </FormActions>
+        }
+      >
       <Form
         {...formProps}
         layout="vertical"
@@ -391,6 +404,7 @@ export const StockEntriesCreate = () => {
           </div>
         </Row>
       </Form>
-    </Create>
+      </FormCard>
+    </PageShell>
   );
 };

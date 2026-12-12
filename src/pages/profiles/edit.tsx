@@ -1,65 +1,75 @@
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input, Select } from "antd";
-import { useTranslate } from "@refinedev/core";
-import { IProfile } from "../../interface";
+import { SaveButton, useForm } from "@refinedev/antd";
+import { Button, Col, Form, Input, Row, Select } from "antd";
+import { useNavigation, useTranslate } from "@refinedev/core";
+import type { IProfile, UserRole } from "../../interface";
 import { PROFILE_OPTIONS } from "../../constants";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
+import {
+  FormActions,
+  FormCard,
+  FormSection,
+  PageShell,
+} from "../../components/ui";
 
 export const ProfileEdit = () => {
   const translate = useTranslate();
-  const { formProps, saveButtonProps, formLoading } = useForm<IProfile>({
-    warnWhenUnsavedChanges: true,
-  });
-
+  const { list } = useNavigation();
+  const { formProps, saveButtonProps, query, formLoading } =
+    useForm<IProfile>();
   const options = useTranslatedOptions(PROFILE_OPTIONS ?? [], translate);
 
   return (
-    <Edit
-      isLoading={formLoading}
+    <PageShell
       title={translate("profiles.form.edit.title")}
-      saveButtonProps={saveButtonProps}
+      description={translate("profiles.form.edit.description")}
+      onBack={() => list("profiles")}
+      backLabel={translate("buttons.backList")}
+      loading={formLoading}
     >
-      <Form {...formProps} layout="vertical">
-        <Form.Item
-          label={translate("profiles.fields.id")}
-          name={["id"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input readOnly disabled />
-        </Form.Item>
-        <Form.Item
-          label={translate("profiles.fields.email")}
-          name={["email"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input disabled />
-        </Form.Item>
-        <Form.Item
-          label={translate("profiles.fields.full_name")}
-          name={["full_name"]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          label={translate("profiles.fields.role")}
-          name={["role"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Select options={options} />
-        </Form.Item>
-      </Form>
-    </Edit>
+      <FormCard
+        footer={
+          <FormActions note={translate("profiles.form.edit.help")}>
+            <Button type="text" onClick={() => list("profiles")}>
+              {translate("buttons.cancel")}
+            </Button>
+            <SaveButton {...saveButtonProps} />
+          </FormActions>
+        }
+      >
+        <Form {...formProps} layout="vertical">
+          <FormSection title={translate("profiles.sections.profile")}>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item label={translate("profiles.fields.email")} name={["email"]}>
+                  <Input size="large" disabled />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  label={translate("profiles.fields.full_name")}
+                  name={["full_name"]}
+                  rules={[{ required: true }]}
+                >
+                  <Input size="large" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  label={translate("profiles.fields.role")}
+                  name={["role"]}
+                  rules={[{ required: true }]}
+                >
+                  <Select<UserRole>
+                    options={options}
+                    size="large"
+                    disabled={query?.data?.data.id === undefined}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </FormSection>
+        </Form>
+      </FormCard>
+    </PageShell>
   );
 };

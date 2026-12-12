@@ -43,3 +43,18 @@ _.sln
 
 # 构建产物（bundle 分析报告）
 bundle-stats.html
+
+# 生产对账/审计输出（含结构信息，不入库）
+scripts/prod/out/
+
+# 性能基准输出（本地）
+scripts/bench/out/
+
+# UI 截图与人工审查产物（可再生：node scripts/capture-ui.mjs --label after）
+docs/ui-review/
+
+# 本地临时截图（手工核对用）
+.tmp-shots/
+
+# 本地临时脚本/输出（不进库）
+.tmp/

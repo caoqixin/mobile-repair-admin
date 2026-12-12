@@ -30,7 +30,11 @@ import {
   StatusTag,
 } from "../../components/ui";
 import { repairStatusTone } from "../../components/ui/status-tone";
-import { CancelRepairButton, VoidRepairButton } from "../../components/buttons";
+import {
+  CancelRepairButton,
+  DeliverRepairButton,
+  VoidRepairButton,
+} from "../../components/buttons";
 import { WARRANTY_STATUS_META, effectiveWarrantyStatus } from "../../lib/warranty";
 import { isRepairEditable } from "../../lib/repair-status";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
@@ -148,6 +152,7 @@ export const RepairOrderShow = () => {
               {translate("buttons.edit")}
             </EditButton>
           )}
+          {record && <DeliverRepairButton record={record} />}
           {record && <CancelRepairButton record={record} />}
           {record && <VoidRepairButton record={record} />}
         </>

@@ -178,6 +178,7 @@ export const selectOption = async (
   const matched = page.locator(".ant-select-item-option").filter({ hasText: text });
   if ((await matched.count()) > 0) {
     await matched.first().click();
+    await page.keyboard.press("Escape");
     return;
   }
   // 单选 Select 的键盘输入可能已自动选中并关闭下拉，此时无需再点
@@ -185,6 +186,8 @@ export const selectOption = async (
   if ((await fallback.count()) > 0) {
     await fallback.click({ timeout: 5_000 }).catch(() => undefined);
   }
+  // 下拉若仍展开会盖住下方操作条（“下一步/保存”），统一收起
+  await page.keyboard.press("Escape");
 };
 
 export const dbStock = async (

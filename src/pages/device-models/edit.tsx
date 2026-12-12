@@ -1,7 +1,9 @@
-import { Edit, useForm } from "@refinedev/antd";
-import { Form, Input } from "antd";
+import { useForm } from "@refinedev/antd";
 import { useNavigation, useParsed, useTranslate } from "@refinedev/core";
-import { IBrand } from "../../interface";
+import { Form, Input } from "antd";
+import type { IBrand } from "../../interface";
+import { EntityFormPage } from "../../components/ui";
+
 export const DeviceModelEdit = () => {
   const { list } = useNavigation();
   const translate = useTranslate();
@@ -18,26 +20,23 @@ export const DeviceModelEdit = () => {
   });
 
   return (
-    <Edit
-      isLoading={formLoading}
+    <EntityFormPage
       title={translate("brands.titles.brandEdit", {
         name: query?.data?.data.name,
       })}
+      description={translate("brands.edit.description")}
+      resource="device_models"
+      formProps={formProps}
       saveButtonProps={saveButtonProps}
+      loading={formLoading}
     >
-      <Form {...formProps} layout="vertical">
-        <Form.Item
-          label={translate("brands.fields.name")}
-          name={["name"]}
-          rules={[
-            {
-              required: true,
-            },
-          ]}
-        >
-          <Input />
-        </Form.Item>
-      </Form>
-    </Edit>
+      <Form.Item
+        label={translate("brands.fields.name")}
+        name={["name"]}
+        rules={[{ required: true }]}
+      >
+        <Input size="large" style={{ maxWidth: 420 }} />
+      </Form.Item>
+    </EntityFormPage>
   );
 };

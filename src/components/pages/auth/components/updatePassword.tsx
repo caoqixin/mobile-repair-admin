@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslate, useUpdatePassword } from "@refinedev/core";
-import { ThemedTitle } from "@refinedev/antd";
+import { AuthBrand, AuthPreferences } from "./auth-chrome";
 import {
   layoutStyles,
   containerStyles,
@@ -52,8 +52,10 @@ export const UpdatePasswordPage: React.FC<UpdatePasswordProps> = ({
   const { mutate: updatePassword, isPending } =
     useUpdatePassword<UpdatePasswordFormTypes>();
 
+  // 只在显式传入 title 时渲染：不显示 refine 自带的标题/Logo，
+  // 登录页的身份标识使用下方系统自有品牌区块。
   const PageTitle =
-    title === false ? null : (
+    !title ? null : (
       <div
         style={{
           display: "flex",
@@ -62,7 +64,7 @@ export const UpdatePasswordPage: React.FC<UpdatePasswordProps> = ({
           fontSize: "20px",
         }}
       >
-        {title ?? <ThemedTitle collapsed={false} />}
+        {title}
       </div>
     );
 
@@ -175,6 +177,7 @@ export const UpdatePasswordPage: React.FC<UpdatePasswordProps> = ({
 
   return (
     <Layout style={layoutStyles} {...(wrapperProps ?? {})}>
+      <AuthPreferences />
       <Row
         justify="center"
         align="middle"
@@ -184,6 +187,7 @@ export const UpdatePasswordPage: React.FC<UpdatePasswordProps> = ({
         }}
       >
         <Col xs={22}>
+          <AuthBrand />
           {renderContent ? (
             renderContent(CardContent, PageTitle)
           ) : (
