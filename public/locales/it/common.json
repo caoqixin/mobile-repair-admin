@@ -531,7 +531,9 @@
         "category": "Categoria",
         "brand": "Filtra Marca",
         "model": "Modello compatibile",
-        "button": "Cerca"
+        "button": "Cerca",
+        "stock": "Magazzino",
+        "active": "Stato"
       },
       "placeholder": {
         "query": "Cerca nome o SKU...",
@@ -569,7 +571,10 @@
       "saved": "Ricambio salvato",
       "deleted": "Ricambio eliminato",
       "delete_confirm": "Eliminare questo ricambio? L'operazione è irreversibile.",
-      "delete_referenced": "Ricambio usato in documenti storici: eliminazione non consentita"
+      "delete_referenced": "Ricambio usato in documenti storici: eliminazione non consentita",
+      "deactivated": "Componente usato in documenti storici: è stato disattivato (storico conservato, non compare più in elenchi e preventivi)",
+      "activated": "Componente riattivato",
+      "activate_confirm": "Riattivare questo componente?"
     },
     "create": {
       "description": "Anagrafica e modelli compatibili in un solo salvataggio; la giacenza cambia solo con carichi/rettifiche.",
@@ -585,6 +590,17 @@
       "compatibility_desc": "Scegli la marca per elencare i modelli; vengono salvati insieme al ricambio.",
       "pricing": "Qualità e prezzi",
       "pricing_desc": "Costo e prezzo riparazione solo admin; il prezzo partner è usato nel preventivo."
+    },
+    "stock": {
+      "all": "Tutto",
+      "in_stock": "Disponibile",
+      "out_of_stock": "Non disponibile"
+    },
+    "active": {
+      "only": "Solo attivi",
+      "inactive": "Solo disattivati",
+      "all": "Tutti gli stati",
+      "inactive_tag": "Disattivato"
     }
   },
   "inventory_items": {

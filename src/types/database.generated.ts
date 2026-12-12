@@ -128,14 +128,14 @@ isOneToOne: false
                   ]
                 },"inventory_components": {
                   Row: {
-                    "category_id": number | null,"cost_price": number | null,"created_at": string | null,"id": string,"name": string,"partner_repair_price": number | null,"quality": Database["public"]['Enums']["part_quality"] | null,"sku": string | null,"stock_quantity": number | null,"suggested_repair_price": number | null,"supplier_id": string | null
+                    "category_id": number | null,"cost_price": number | null,"created_at": string | null,"deactivated_at": string | null,"id": string,"is_active": boolean,"name": string,"partner_repair_price": number | null,"quality": Database["public"]['Enums']["part_quality"] | null,"sku": string | null,"stock_quantity": number | null,"suggested_repair_price": number | null,"supplier_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: number | null,"cost_price"?: number | null,"created_at"?: string | null,"id"?: string,"name": string,"partner_repair_price"?: number | null,"quality"?: Database["public"]['Enums']["part_quality"] | null,"sku"?: string | null,"stock_quantity"?: number | null,"suggested_repair_price"?: number | null,"supplier_id"?: string | null
+                    "category_id"?: number | null,"cost_price"?: number | null,"created_at"?: string | null,"deactivated_at"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"partner_repair_price"?: number | null,"quality"?: Database["public"]['Enums']["part_quality"] | null,"sku"?: string | null,"stock_quantity"?: number | null,"suggested_repair_price"?: number | null,"supplier_id"?: string | null
                   }
                   Update: {
-                    "category_id"?: number | null,"cost_price"?: number | null,"created_at"?: string | null,"id"?: string,"name"?: string,"partner_repair_price"?: number | null,"quality"?: Database["public"]['Enums']["part_quality"] | null,"sku"?: string | null,"stock_quantity"?: number | null,"suggested_repair_price"?: number | null,"supplier_id"?: string | null
+                    "category_id"?: number | null,"cost_price"?: number | null,"created_at"?: string | null,"deactivated_at"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"partner_repair_price"?: number | null,"quality"?: Database["public"]['Enums']["part_quality"] | null,"sku"?: string | null,"stock_quantity"?: number | null,"suggested_repair_price"?: number | null,"supplier_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1012,6 +1012,9 @@ isOneToOne: true
                            },
 "api_component_save":
 { Args: { "p_header": Json,"p_id": string,"p_model_ids": (number)[],"p_request_key": string }; Returns: Json
+                           },
+"api_component_set_active":
+{ Args: { "p_active": boolean,"p_id": string,"p_request_key": string }; Returns: Json
                            },
 "api_document_void":
 { Args: { "p_entity": string,"p_id": string,"p_reason": string,"p_request_key": string }; Returns: Json

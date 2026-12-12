@@ -18,13 +18,26 @@ import {
   Button,
 } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import { useTranslate, HttpError, useCan } from "@refinedev/core";
+import {
+  useTranslate,
+  HttpError,
+  useCan,
+  type CrudFilters,
+} from "@refinedev/core";
 import { useState } from "react";
 import { IInventoryComponent } from "../../interface";
 import { useInventoryOptions } from "../../hooks/useInventoryOptions";
-import { normalizeModelIds } from "../../lib/component";
+import {
+  buildComponentFilters,
+  normalizeModelIds,
+  type ActiveFilter,
+  type StockFilter,
+} from "../../lib/component";
 import { isRpcEnabled } from "../../services/flags";
-import { ComponentDeleteButton } from "../../components/buttons";
+import {
+  ComponentActivateButton,
+  ComponentDeleteButton,
+} from "../../components/buttons";
 import { ListPage, ResponsiveTable } from "../../components/ui";
 
 type ComponentRow = IInventoryComponent & {
@@ -46,10 +59,18 @@ export const InventoryComponentsList = () => {
     tableQuery: { isLoading, refetch },
     setCurrentPage,
     pageCount,
+    setFilters,
   } = useTable<
     IInventoryComponent,
     HttpError,
-    { q: string; category_id: number; brand_id: number; model_id: number }
+    {
+      q: string;
+      category_id: number;
+      brand_id: number;
+      model_id: number;
+      stock: StockFilter;
+      active: ActiveFilter;
+    }
   >({
     syncWithLocation: true,
     resource: "inventory_components",
@@ -61,10 +82,29 @@ export const InventoryComponentsList = () => {
         `component_compatibility${needsInnerJoin ? "!inner" : ""}(model_id, models(brand_id))`,
     },
     onSearch: (params) => {
-      const { q, category_id, model_id, brand_id } = params;
-      setNeedsInnerJoin(Boolean(brand_id) || Boolean(model_id));
+      setNeedsInnerJoin(Boolean(params.brand_id) || Boolean(params.model_id));
+      return buildFilters(params);
+    },
+  });
 
-      return [
+  /**
+   * 组装列表过滤器（搜索表单 + 库存/启用快捷筛选共用）。
+   *
+   * 快捷筛选必须用 `setFilters(filters, "replace")`：refine 默认 merge，
+   * 会把上一次的 `stock_quantity=lte.0` 留在过滤器里，导致切回“全部”仍为空。
+   */
+  const buildFilters = (params: {
+    q?: string;
+    category_id?: number | null;
+    model_id?: number | null;
+    brand_id?: number | null;
+    stock?: StockFilter;
+    active?: ActiveFilter;
+  }): CrudFilters => {
+    const { q, category_id, model_id, brand_id, stock, active } = params;
+
+    const filters: CrudFilters = [
+        ...buildComponentFilters(stock ?? "all", active ?? "active"),
         {
           operator: "or",
           value: [
@@ -87,9 +127,32 @@ export const InventoryComponentsList = () => {
           operator: "eq",
           value: model_id,
         },
-      ];
-    },
-  });
+    ];
+
+    return filters;
+  };
+
+  const applyQuickFilter = (patch: {
+    stock?: StockFilter;
+    active?: ActiveFilter;
+  }) => {
+    const values = (searchFormProps.form?.getFieldsValue(true) ?? {}) as Record<
+      string,
+      unknown
+    >;
+    searchFormProps.form?.setFieldsValue(patch);
+    setFilters(
+      buildFilters({
+        q: values.q as string | undefined,
+        category_id: values.category_id as number | null,
+        brand_id: values.brand_id as number | null,
+        model_id: values.model_id as number | null,
+        stock: (patch.stock ?? values.stock) as StockFilter,
+        active: (patch.active ?? values.active) as ActiveFilter,
+      }),
+      "replace",
+    );
+  };
 
   const {
     categorySelectProps,
@@ -112,6 +175,8 @@ export const InventoryComponentsList = () => {
             category_id: null,
             brand_id: null,
             model_id: null,
+            stock: "all",
+            active: "active",
           }}
         >
           <Row gutter={[12, 0]}>
@@ -203,6 +268,45 @@ export const InventoryComponentsList = () => {
                 />
               </Form.Item>
             </Col>
+            <Col xs={12} md={4}>
+              <Form.Item
+                label={translate("inventory_components.search.label.stock")}
+                name="stock"
+              >
+                <Select
+                  allowClear
+                  options={[
+                    { value: "all", label: translate("inventory_components.stock.all") },
+                    { value: "in_stock", label: translate("inventory_components.stock.in_stock") },
+                    { value: "out_of_stock", label: translate("inventory_components.stock.out_of_stock") },
+                  ]}
+                  onChange={(value) =>
+                    applyQuickFilter({ stock: (value as StockFilter) ?? "all" })
+                  }
+                  data-testid="component-stock-filter"
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={12} md={4}>
+              <Form.Item
+                label={translate("inventory_components.search.label.active")}
+                name="active"
+              >
+                <Select
+                  options={[
+                    { value: "active", label: translate("inventory_components.active.only") },
+                    { value: "inactive", label: translate("inventory_components.active.inactive") },
+                    { value: "all", label: translate("inventory_components.active.all") },
+                  ]}
+                  onChange={(value) =>
+                    applyQuickFilter({
+                      active: (value as ActiveFilter) ?? "active",
+                    })
+                  }
+                  data-testid="component-active-filter"
+                />
+              </Form.Item>
+            </Col>
             <Col xs={12} md={4} style={{ display: "flex", alignItems: "flex-end" }}>
               <Form.Item>
                 <Button
@@ -229,6 +333,16 @@ export const InventoryComponentsList = () => {
           dataIndex="name"
           title={translate("inventory_components.fields.name")}
           width={250}
+          render={(val, record: ComponentRow) => (
+            <Space size={4} wrap>
+              <span>{val}</span>
+              {record.is_active === false && (
+                <Tag color="default">
+                  {translate("inventory_components.active.inactive_tag")}
+                </Tag>
+              )}
+            </Space>
+          )}
         />
         <Table.Column
           dataIndex={["categories", "name"]}
@@ -313,6 +427,14 @@ export const InventoryComponentsList = () => {
             <Space>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />
+              {canDelete?.can &&
+                record.is_active === false &&
+                isRpcEnabled("catalog") && (
+                  <ComponentActivateButton
+                    record={record}
+                    onActivated={() => refetch?.()}
+                  />
+                )}
               {canDelete?.can &&
                 (isRpcEnabled("catalog") ? (
                   <ComponentDeleteButton

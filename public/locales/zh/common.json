@@ -531,7 +531,9 @@
         "category": "分类",
         "brand": "品牌筛选",
         "model": "适用机型",
-        "button": "查询"
+        "button": "查询",
+        "stock": "库存",
+        "active": "状态"
       },
       "placeholder": {
         "query": "搜索名称或SKU...",
@@ -569,7 +571,10 @@
       "saved": "配件已保存",
       "deleted": "配件已删除",
       "delete_confirm": "确认删除该配件？删除后不可恢复。",
-      "delete_referenced": "该配件已被历史单据引用，不能删除"
+      "delete_referenced": "该配件已被历史单据引用，不能删除",
+      "deactivated": "该配件已被历史单据引用，已改为「停用」（历史保留，列表与报价不再显示）",
+      "activated": "配件已恢复启用",
+      "activate_confirm": "恢复启用这个配件？"
     },
     "create": {
       "description": "配件主档与兼容机型一次保存；库存数量只能通过入库/调整变更。",
@@ -585,6 +590,17 @@
       "compatibility_desc": "选择品牌后列出对应机型；保存时与主档同事务写入。",
       "pricing": "质量与价格",
       "pricing_desc": "成本与维修价仅管理员可改；伙伴价用于合作商报价。"
+    },
+    "stock": {
+      "all": "全部库存",
+      "in_stock": "有货",
+      "out_of_stock": "没货"
+    },
+    "active": {
+      "only": "仅启用",
+      "inactive": "仅已停用",
+      "all": "全部状态",
+      "inactive_tag": "已停用"
     }
   },
   "inventory_items": {

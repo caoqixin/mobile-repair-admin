@@ -220,22 +220,21 @@ select throws_ok(
 
 set local request.jwt.claims = '{"sub":"bbbbbbbb-2222-2222-2222-222222222222","role":"authenticated"}';
 
-select throws_ok(
-  format(
-    $$ select public.api_component_delete(
-         '62000000-0000-0000-0000-000000000008'::uuid, %L::uuid) $$,
-    :'c1'::jsonb->'document'->>'id'
-  ),
-  'BS008',
-  null,
-  '被维修历史引用的配件不能删除'
+-- 7.8 起：被历史引用的配件改为“停用”，不再报 BS008
+select is(
+  (public.api_component_delete(
+     '62000000-0000-0000-0000-000000000008'::uuid,
+     (:'c1'::jsonb->'document'->>'id')::uuid
+   )->'document'->>'deactivated'),
+  'true',
+  '被维修历史引用的配件改为停用'
 );
 
 select is(
-  (select count(*)::int from public.inventory_components
+  (select is_active from public.inventory_components
     where id = (:'c1'::jsonb->'document'->>'id')::uuid),
-  1,
-  '拒绝删除后配件仍存在'
+  false,
+  '停用后配件记录仍在且 is_active=false'
 );
 
 -- 8) 无引用配件可删除，兼容行一并清理

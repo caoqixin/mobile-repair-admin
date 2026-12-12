@@ -11,7 +11,10 @@ type Props = {
 };
 
 /**
- * 配件删除（A15）：走受控 RPC，被历史单据引用时返回 BS008 并保留记录。
+ * 配件删除（A15 / 7.8）：走受控 RPC。
+ *
+ * - 没有任何历史引用 → 物理删除；
+ * - 被维修/进货/入库引用 → 自动改为**停用**（历史保留，列表与报价默认隐藏）。
  */
 export const ComponentDeleteButton = ({ record, onDeleted }: Props) => {
   const translate = useTranslate();
@@ -21,10 +24,12 @@ export const ComponentDeleteButton = ({ record, onDeleted }: Props) => {
   const handleDelete = async () => {
     setLoading(true);
     try {
-      await componentDelete({ id: String(record.id) });
+      const envelope = await componentDelete({ id: String(record.id) });
       open?.({
         type: "success",
-        message: translate("inventory_components.message.deleted"),
+        message: envelope.document?.deactivated
+          ? translate("inventory_components.message.deactivated")
+          : translate("inventory_components.message.deleted"),
       });
       onDeleted?.();
     } catch (error) {

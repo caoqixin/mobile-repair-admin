@@ -191,6 +191,15 @@ export const componentSave = async (input: {
     p_model_ids: input.modelIds,
   });
 
+export const componentSetActive = async (input: {
+  id: string;
+  active: boolean;
+}): Promise<RpcEnvelope> =>
+  callRpc("api_component_set_active", {
+    p_id: input.id,
+    p_active: input.active,
+  });
+
 export const componentDelete = async (input: {
   id: string;
 }): Promise<RpcEnvelope> =>

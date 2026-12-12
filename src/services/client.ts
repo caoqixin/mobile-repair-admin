@@ -63,6 +63,18 @@ export const parseRpcEnvelope = (data: unknown): RpcEnvelope => {
           typeof data.document.warranty_id === "string"
             ? data.document.warranty_id
             : undefined,
+        deleted:
+          typeof data.document.deleted === "boolean"
+            ? data.document.deleted
+            : undefined,
+        deactivated:
+          typeof data.document.deactivated === "boolean"
+            ? data.document.deactivated
+            : undefined,
+        is_active:
+          typeof data.document.is_active === "boolean"
+            ? data.document.is_active
+            : undefined,
       }
     : undefined;
 

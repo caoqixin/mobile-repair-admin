@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildComponentFilters,
   buildComponentHeader,
   diffCompatibility,
   normalizeModelIds,
@@ -109,5 +110,32 @@ describe("diffCompatibility", () => {
     expect(
       diffCompatibility([{ model_id: 1 }, { model_id: 2 }], [2]),
     ).toEqual({ toDeleteIds: [], toInsertModelIds: [] });
+  });
+});
+
+describe("buildComponentFilters", () => {
+  it("默认只看启用、不限库存", () => {
+    expect(buildComponentFilters("all", "active")).toEqual([
+      { field: "is_active", operator: "eq", value: true },
+    ]);
+  });
+
+  it("有货 = stock_quantity > 0", () => {
+    expect(buildComponentFilters("in_stock", "all")).toEqual([
+      { field: "stock_quantity", operator: "gt", value: 0 },
+    ]);
+  });
+
+  it("没货 = stock_quantity <= 0（含负库存）", () => {
+    expect(buildComponentFilters("out_of_stock", "all")).toEqual([
+      { field: "stock_quantity", operator: "lte", value: 0 },
+    ]);
+  });
+
+  it("库存 + 停用组合", () => {
+    expect(buildComponentFilters("in_stock", "inactive")).toEqual([
+      { field: "stock_quantity", operator: "gt", value: 0 },
+      { field: "is_active", operator: "eq", value: false },
+    ]);
   });
 });

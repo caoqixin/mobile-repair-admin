@@ -11,6 +11,11 @@ export type RpcEnvelope = {
     version?: number;
     total_amount?: number;
     warranty_id?: string;
+    /** 配件删除：是否物理删除 / 是否改为停用 */
+    deleted?: boolean;
+    deactivated?: boolean;
+    /** 配件启用状态 */
+    is_active?: boolean;
   };
   effects?: Record<string, unknown>;
 };

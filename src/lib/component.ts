@@ -1,3 +1,5 @@
+import type { CrudFilters } from "@refinedev/core";
+
 /**
  * 配件与兼容机型载荷构造（A15）。
  *
@@ -85,4 +87,40 @@ export const diffCompatibility = (
       .filter((id): id is number | string => id !== undefined && id !== null),
     toInsertModelIds: nextModelIds.filter((id) => !currentModelIds.has(id)),
   };
+};
+
+/** 库存筛选：全部 / 有货 / 没货（与列表页控件一一对应）。 */
+export type StockFilter = "all" | "in_stock" | "out_of_stock";
+
+/** 启用状态筛选：只显示启用 / 只看停用 / 全部。 */
+export type ActiveFilter = "active" | "inactive" | "all";
+
+export type SimpleFilter = CrudFilters[number];
+
+/**
+ * 把配件列表的库存/启用筛选转成 Refine 过滤器。
+ *
+ * - 有货：stock_quantity > 0
+ * - 没货：stock_quantity <= 0（含历史负库存，避免漏掉异常数据）
+ * - 启用状态：active → is_active = true；inactive → false；all → 不加条件
+ */
+export const buildComponentFilters = (
+  stock: StockFilter,
+  active: ActiveFilter,
+): SimpleFilter[] => {
+  const filters: SimpleFilter[] = [];
+
+  if (stock === "in_stock") {
+    filters.push({ field: "stock_quantity", operator: "gt", value: 0 });
+  } else if (stock === "out_of_stock") {
+    filters.push({ field: "stock_quantity", operator: "lte", value: 0 });
+  }
+
+  if (active === "active") {
+    filters.push({ field: "is_active", operator: "eq", value: true });
+  } else if (active === "inactive") {
+    filters.push({ field: "is_active", operator: "eq", value: false });
+  }
+
+  return filters;
 };
