@@ -27,6 +27,7 @@ import {
   useTranslate,
 } from "@refinedev/core";
 import { useI18nChangeLocale } from "../../hooks/useI18nChangeLocale";
+import { bypassUnsavedGuardOnce } from "../../lib/unsaved-guard";
 import { useTranslation as useI18nextTranslation } from "react-i18next";
 import { useContext } from "react";
 import { Link } from "react-router";
@@ -102,7 +103,12 @@ export const AppHeader = ({ onOpenMobileMenu }: AppHeaderProps) => {
       danger: true,
       icon: <LogoutOutlined />,
       label: translate("pages.myProfile.menu.logout"),
-      onClick: () => logout(),
+      onClick: () => {
+        // 退出是导航动作：先放行未保存守卫，避免在列表页（搜索表单 dirty）
+        // 被“放弃修改？”弹窗拦下，导致点了退出却停在原页面
+        bypassUnsavedGuardOnce();
+        logout();
+      },
     },
   ];
 

@@ -68,8 +68,19 @@ jobs:
         with:
           version: 3.6.0
 
+      # CI 上偶发 Docker Hub 限流 / 端口占用：失败时清理后重试，避免误报
       - name: 启动本地 Supabase（一次性、隔离）
-        run: supabase start
+        run: |
+          set -uo pipefail
+          for i in 1 2 3; do
+            if supabase start; then exit 0; fi
+            echo "::warning::supabase start 失败（第 $i 次），清理后重试"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1 || true
+            sleep 15
+          done
+          echo "::error::supabase start 连续失败"
+          exit 1
 
       - name: 从空库应用迁移
         run: supabase db reset
@@ -102,7 +113,18 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.6.0
-      - run: supabase start
+      - name: 启动本地 Supabase（带重试）
+        run: |
+          set -uo pipefail
+          for i in 1 2 3; do
+            if supabase start; then exit 0; fi
+            echo "::warning::supabase start 失败（第 $i 次），清理后重试"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1 || true
+            sleep 15
+          done
+          echo "::error::supabase start 连续失败"
+          exit 1
       - run: supabase db reset
       - name: 导出本地测试连接
         run: |

@@ -50,6 +50,15 @@ export const UnsavedChangesGuard = () => {
 
     const guard = (action: NavFn): NavFn => {
       return (...args) => {
+        // 登录/退出相关跳转不做未保存拦截（退出时表单内容本就该丢弃）
+        const target = args[0];
+        if (
+          typeof target === "string" &&
+          (target.startsWith("/login") || target.startsWith("/forgot-password"))
+        ) {
+          action(...args);
+          return;
+        }
         if (consumeUnsavedGuardBypass()) {
           action(...args);
           return;

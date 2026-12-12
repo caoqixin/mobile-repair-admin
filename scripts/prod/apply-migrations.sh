@@ -83,7 +83,8 @@ batch_files() {
              supabase/migrations/20260407000000_*.sql \
              supabase/migrations/20260408000000_*.sql \
              supabase/migrations/20260409000000_*.sql \
-             supabase/migrations/20260410000000_*.sql ;;
+             supabase/migrations/20260410000000_*.sql \
+             supabase/migrations/20260411000000_*.sql ;;
     *) echo "未知批次: $1（可用 1|2|3|4）" >&2; exit 2 ;;
   esac
 }
