@@ -3,26 +3,29 @@ import {
   EditButton,
   DeleteButton,
   ShowButton,
-  CreateButton,
 } from "@refinedev/antd";
-import { Button, Card, Form, Input, Space, Table } from "antd";
-import { BaseRecord, HttpError, useCan, useTranslate } from "@refinedev/core";
-import { IBrand } from "../../interface";
-import { SearchOutlined } from "@ant-design/icons";
+import { Button, Form, Input, Space, Table, Typography } from "antd";
+import { HttpError, useCan, useTranslate } from "@refinedev/core";
+import { PhoneOutlined, SearchOutlined, RightOutlined } from "@ant-design/icons";
+import type { IBrand } from "../../interface";
 import { ListPage, ResponsiveTable } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
-export const DeviceModelList = () => {
-  const notify = useMutationNotify();
-  const translate = useTranslate();
 
-  const { data: canCreate } = useCan({
-    resource: "device_models",
-    action: "create",
-  });
-  const { data: canEdit } = useCan({
-    resource: "device_models",
-    action: "edit",
-  });
+/** 品牌行（含机型数量）。 */
+type BrandRow = IBrand & { models?: Array<{ count: number }> };
+
+/**
+ * 手机品牌列表。
+ *
+ * 结构：品牌是机型的基础数据（`models.brand_id`）。
+ * 列表展示「品牌 → 机型数」，点「机型管理」进入该品牌的机型增删改。
+ * 新建品牌由 ListPage 依据 `device_models` 的 create 路由自动渲染。
+ */
+export const DeviceModelList = () => {
+  const translate = useTranslate();
+  const notify = useMutationNotify();
+
+  const { data: canEdit } = useCan({ resource: "device_models", action: "edit" });
   const { data: canDelete } = useCan({
     resource: "device_models",
     action: "delete",
@@ -31,104 +34,108 @@ export const DeviceModelList = () => {
   const {
     tableProps,
     searchFormProps,
-    pageCount,
-    setCurrentPage,
     tableQuery: { isLoading },
-  } = useTable<IBrand, HttpError, { name: string }>({
+  } = useTable<BrandRow, HttpError, { name: string }>({
     syncWithLocation: true,
     resource: "brands",
-    sorters: {
-      initial: [
-        {
-          field: "name",
-          order: "asc",
-        },
-      ],
-    },
-    onSearch: (values) => {
-      const { name } = values;
-
-      return [
-        {
-          field: "name",
-          operator: "contains", // Supabase 中对应 ilike %value%
-          value: name,
-        },
-      ];
-    },
+    meta: { select: "id, name, models(count)" },
+    sorters: { initial: [{ field: "name", order: "asc" }] },
+    onSearch: (values) => [
+      { field: "name", operator: "contains", value: values.name },
+    ],
   });
 
+  const modelCount = (record: BrandRow): number =>
+    Number(record.models?.[0]?.count ?? 0);
 
   return (
     <ListPage
-      resource="brands"
+      resource="device_models"
       title={translate("brands.titles.brandList")}
+      description={translate("brands.list.description")}
       loading={isLoading}
-      extra={canCreate?.can ? <CreateButton resource="brands" /> : null}
     >
-      <Card variant="borderless" style={{ marginBottom: "10px" }}>
-        <Form
-          {...searchFormProps}
-          layout="inline"
-          style={{
-            display: "flex",
-            gap: "5px",
-          }}
-        >
-          <Form.Item name="name" noStyle>
+      <div style={{ padding: "12px 16px 0" }}>
+        <Form {...searchFormProps} layout="inline">
+          <Form.Item name="name" style={{ marginBottom: 12 }}>
             <Input
-              placeholder={translate("filters.brands.placeholder")}
+              allowClear
               prefix={<SearchOutlined />}
-              style={{ width: 300 }}
-              allowClear // 允许点击 X 清空，清空后会自动重置表格
+              placeholder={translate("filters.brands.placeholder")}
+              style={{ width: 280 }}
+              onPressEnter={searchFormProps.form?.submit}
               onClear={searchFormProps.form?.submit}
             />
           </Form.Item>
-          <Form.Item noStyle>
-            <Button
-              icon={<SearchOutlined />}
-              type="primary"
-              onClick={searchFormProps.form?.submit}
-            />
+          <Form.Item style={{ marginBottom: 12 }}>
+            <Button type="primary" onClick={searchFormProps.form?.submit}>
+              {translate("buttons.search")}
+            </Button>
           </Form.Item>
         </Form>
-      </Card>
+      </div>
+
       <ResponsiveTable
         {...tableProps}
-        pagination={{
-          ...tableProps.pagination,
-          position: ["bottomRight"],
-          size: "small",
-        }}
         rowKey="id"
+        pagination={{ ...tableProps.pagination, position: ["bottomRight"], size: "small" }}
       >
         <Table.Column
           dataIndex="name"
-          sorter
           title={translate("brands.fields.name")}
+          render={(value: string, record: BrandRow) => (
+            <Space size={8}>
+              <PhoneOutlined />
+              <Typography.Text strong>{value}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {translate("brands.list.modelCount", { count: modelCount(record) })}
+              </Typography.Text>
+            </Space>
+          )}
         />
-
+        <Table.Column
+          dataIndex="models"
+          title={translate("brands.list.modelsColumn")}
+          width={140}
+          render={(value: Array<{ count: number }> | undefined) => (
+            <Typography.Text className="numeric">
+              {value?.[0]?.count ?? 0}
+            </Typography.Text>
+          )}
+          responsive={["md"]}
+        />
         <Table.Column
           title={translate("table.actions")}
           dataIndex="actions"
-          render={(_, record: BaseRecord) => (
-            <Space>
-              <ShowButton hideText size="small" recordItemId={record.id} />
+          width={240}
+          render={(_, record: BrandRow) => (
+            <Space size={4}>
               {canEdit?.can && (
-                <EditButton hideText size="small" recordItemId={record.id} />
+                <ShowButton
+                  hideText={false}
+                  size="small"
+                  resource="device_models"
+                  recordItemId={record.id}
+                >
+                  {translate("brands.list.manageModels")}
+                  <RightOutlined />
+                </ShowButton>
+              )}
+              {canEdit?.can && (
+                <EditButton
+                  hideText
+                  size="small"
+                  resource="device_models"
+                  recordItemId={record.id}
+                />
               )}
               {canDelete?.can && (
                 <DeleteButton
-{...notify.delete("device_models")} 
-                    hideText
+                  {...notify.delete("brands")}
+                  hideText
                   size="small"
                   resource="brands"
                   recordItemId={record.id}
-                  onSuccess={() => {
-                    if (tableProps.dataSource?.length! <= 1) {
-                      setCurrentPage(pageCount - 1);
-                    }
-                  }}
                 />
               )}
             </Space>

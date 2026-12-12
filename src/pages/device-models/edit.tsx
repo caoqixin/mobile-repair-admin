@@ -12,7 +12,7 @@ export const DeviceModelEdit = () => {
   const { id } = useParsed();
 
   const { formProps, saveButtonProps, formLoading, query } = useForm<IBrand>({
-    ...notify.form("device_models"),
+    ...notify.form("brands"),
     resource: "brands",
     action: "edit",
     id,

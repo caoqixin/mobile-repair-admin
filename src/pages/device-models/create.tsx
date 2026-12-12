@@ -10,7 +10,7 @@ export const DeviceModelCreate = () => {
   const translate = useTranslate();
 
   const { formProps, saveButtonProps } = useForm({
-    ...notify.form("device_models"),
+    ...notify.form("brands"),
     resource: "brands",
     action: "create",
     redirect: false,

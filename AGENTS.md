@@ -15,7 +15,7 @@
 
 | 工作内容 | 建议一起阅读 |
 | --- | --- |
-| 页面、菜单或权限 | `src/App.tsx`、`src/resources.tsx`、`src/providers/accessControlProvider.ts`、对应 `src/pages/<module>/`、`schema.sql` 的 RLS。`device_models` 是资源名，底层用 brands 和 models。 |
+| 页面、菜单或权限 | `src/App.tsx`、`src/resources.tsx`、`src/providers/accessControlProvider.ts`、对应 `src/pages/<module>/`、`schema.sql` 的 RLS。`device_models` 是资源名（菜单「手机品牌与机型」）：列表 = `brands`（含机型数），`/settings/models/show/:id` = 该品牌的机型管理（`models`，弹窗增删改）。品牌没有 `created_at` 列，别再查它。产品分类按 `type` 分两个 Tab（`component` 维修配件 / `item` 前台配件），新建时带当前 Tab 的类型。 |
 | 登录、员工建号及 MFA | `src/providers/auth.ts`、`src/providers/supabase-client.ts`、`src/stores/authStore.ts`、`src/components/pages/auth/`、`src/pages/profiles/`、`src/pages/my-profile/`、`src/lib/staff.ts`。认证页品牌/偏好切换在 `src/components/pages/auth/components/auth-chrome.tsx`（`AuthBrand`/`AuthPreferences`）：**不要**使用 refine 的 `ThemedTitle`，登录页只显示本系统品牌，右上角保留语言与主题切换。建号走 `supabase/functions/create-user/`（本仓库实现：网关 `verify_jwt` + 函数内校验 `profiles.role='admin'` + 角色白名单 + 服务端写档案）；本地用 `supabase functions serve create-user --env-file supabase/functions/.env.local`。云端还需关闭公开注册。 |
 | 维修/保修 | `src/pages/repair-orders/`、`src/pages/warranties/`、`src/components/buttons/create-return.tsx`，以及 `schema.sql` 中维修状态、返修及收入触发器。 |
 | 进销存/账务 | `src/pages/purchase-orders/`、`src/pages/stock-entries/`、两种 `inventory-*` 页面、`src/pages/sales-orders/`、`src/pages/transactions/` 及对应 SQL 表、触发器、汇总视图。 |

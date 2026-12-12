@@ -1,17 +1,25 @@
 import { useForm } from "@refinedev/antd";
 import { useTranslate } from "@refinedev/core";
-import { Form, Input, Radio, Row, Col } from "antd";
+import { Col, Form, Input, Row, Segmented, Typography } from "antd";
 import { CATEGORY_OPTIONS } from "../../constants";
 import type { ICategory } from "../../interface";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
 import { EntityFormPage } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
+import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 
 export const CategoryEdit = () => {
-  const notify = useMutationNotify();
   const translate = useTranslate();
-  const { formProps, saveButtonProps, formLoading, query } =
-    useForm<ICategory>({ ...notify.form("categories"), });
+  const notify = useMutationNotify();
+  const navigateAfterSave = useSaveNavigation();
+  const { formProps, saveButtonProps, formLoading, query } = useForm<ICategory>({
+    ...notify.form("categories"),
+    redirect: false,
+    onMutationSuccess: (data) => {
+      const type = data?.data.type;
+      navigateAfterSave(`/settings/categories?type=${type ?? "component"}`);
+    },
+  });
   const options = useTranslatedOptions(CATEGORY_OPTIONS, translate);
 
   return (
@@ -40,8 +48,18 @@ export const CategoryEdit = () => {
             label={translate("categories.fields.type")}
             name={["type"]}
             rules={[{ required: true }]}
+            extra={
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {translate("categories.edit.typeHint")}
+              </Typography.Text>
+            }
           >
-            <Radio.Group options={options} optionType="button" buttonStyle="solid" />
+            <Segmented
+              options={options.map((option) => ({
+                value: String(option.value),
+                label: option.label,
+              }))}
+            />
           </Form.Item>
         </Col>
       </Row>

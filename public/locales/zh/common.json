@@ -357,7 +357,7 @@
     "suppliers": "供应商名录",
     "transactions": "财务收支明细",
     "settings": "系统设置",
-    "deviceModels": "机型库",
+    "deviceModels": "手机品牌与机型",
     "categories": "产品分类",
     "faults": "故障列表",
     "profiles": "员工与权限管理",
@@ -401,10 +401,22 @@
       "edit": "{{name}} | 修改产品分类信息"
     },
     "create": {
-      "description": "分类用于归组配件与商品，类型决定可用入口。"
+      "description": "分类用于归组配件与商品，类型决定可用入口。",
+      "typeHint": "维修配件用于配件档案；前台配件用于零售商品。"
     },
     "edit": {
-      "description": "修改分类名称或类型（已使用中的分类请谨慎调整类型）。"
+      "description": "修改分类名称或类型（已使用中的分类请谨慎调整类型）。",
+      "typeHint": "修改类型会影响该分类在配件/商品建档中的可选范围。"
+    },
+    "list": {
+      "description": "维修配件与前台商品是两套字典，分别在对应 Tab 中维护；类型决定配件/商品建档时可选的分类。"
+    },
+    "tabs": {
+      "component": "维修配件（{{count}}）",
+      "item": "前台配件（{{count}}）"
+    },
+    "search": {
+      "placeholder": "搜索分类名称"
     }
   },
   "customers": {
@@ -442,7 +454,8 @@
   },
   "brands": {
     "fields": {
-      "name": "品牌"
+      "name": "品牌",
+      "id": "品牌编号"
     },
     "titles": {
       "brandList": "手机品牌列表",
@@ -455,7 +468,8 @@
         "name": "手机型号",
         "code": "代号",
         "isTablet": "平板设备?",
-        "year": "发售年份"
+        "year": "发售年份",
+        "deviceType": "设备类型"
       },
       "options": {
         "tablet": "平板",
@@ -480,6 +494,14 @@
             "year": "发售年份"
           }
         }
+      },
+      "searchPlaceholder": "搜索机型名称",
+      "empty": "该品牌下还没有机型，点击右上角「添加手机型号」",
+      "edit": {
+        "title": "修改手机型号"
+      },
+      "create": {
+        "title": "添加手机型号"
       }
     },
     "create": {
@@ -487,6 +509,21 @@
     },
     "edit": {
       "description": "修改品牌名称；关联机型与历史单据不受影响。"
+    },
+    "list": {
+      "description": "品牌 → 机型两级字典：先维护品牌，再为每个品牌维护机型与代号。",
+      "modelCount": "{{count}} 个机型",
+      "manageModels": "机型管理",
+      "modelsColumn": "机型数"
+    },
+    "actions": {
+      "editBrand": "编辑品牌"
+    },
+    "show": {
+      "description": "该品牌下共 {{count}} 个机型；机型用于维修建单与配件兼容。",
+      "brandCard": "品牌信息",
+      "modelCount": "机型数量",
+      "loadFailed": "无法读取品牌信息，请返回列表重试"
     }
   },
   "faults": {
@@ -1477,7 +1514,9 @@
       "stock_entry_item": "入库明细",
       "transaction": "财务流水",
       "event": "操作记录",
-      "generic": "记录"
+      "generic": "记录",
+      "brand": "品牌",
+      "model": "手机型号"
     }
   }
 }

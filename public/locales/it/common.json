@@ -357,7 +357,7 @@
     "suppliers": "Fornitori",
     "transactions": "Movimenti Finanziari",
     "settings": "Impostazioni",
-    "deviceModels": "Modelli Dispositivi",
+    "deviceModels": "Marche e modelli",
     "categories": "Categorie",
     "faults": "Elenco Guasti",
     "profiles": "Staff e Permessi",
@@ -401,10 +401,22 @@
       "edit": "{{name}} | Modifica Categoria"
     },
     "create": {
-      "description": "Le categorie raggruppano ricambi e articoli; il tipo decide dove compaiono."
+      "description": "Le categorie raggruppano ricambi e articoli; il tipo decide dove compaiono.",
+      "typeHint": "Ricambio per le schede componenti; articolo retail per il negozio."
     },
     "edit": {
-      "description": "Modifica nome o tipo (attenzione se la categoria è già usata)."
+      "description": "Modifica nome o tipo (attenzione se la categoria è già usata).",
+      "typeHint": "Cambiare tipo modifica le categorie disponibili nei componenti/articoli."
+    },
+    "list": {
+      "description": "Ricambi e articoli retail sono due dizionari separati: gestiscili nei rispettivi Tab."
+    },
+    "tabs": {
+      "component": "Ricambi ({{count}})",
+      "item": "Articoli retail ({{count}})"
+    },
+    "search": {
+      "placeholder": "Cerca categoria"
     }
   },
   "customers": {
@@ -442,7 +454,8 @@
   },
   "brands": {
     "fields": {
-      "name": "Marca"
+      "name": "Marca",
+      "id": "ID marca"
     },
     "titles": {
       "brandList": "Elenco Marche",
@@ -455,7 +468,8 @@
         "name": "Modello",
         "code": "Codice",
         "isTablet": "Tablet?",
-        "year": "Anno uscita"
+        "year": "Anno uscita",
+        "deviceType": "Tipo dispositivo"
       },
       "options": {
         "tablet": "Tablet",
@@ -480,6 +494,14 @@
             "year": "Anno"
           }
         }
+      },
+      "searchPlaceholder": "Cerca modello",
+      "empty": "Nessun modello per questa marca: usa «Aggiungi modello»",
+      "edit": {
+        "title": "Modifica modello"
+      },
+      "create": {
+        "title": "Aggiungi modello"
       }
     },
     "create": {
@@ -487,6 +509,21 @@
     },
     "edit": {
       "description": "Modifica il nome del brand; modelli e documenti storici non cambiano."
+    },
+    "list": {
+      "description": "Dizionario a due livelli: prima le marche, poi modelli e codici per ogni marca.",
+      "modelCount": "{{count}} modelli",
+      "manageModels": "Gestisci modelli",
+      "modelsColumn": "Modelli"
+    },
+    "actions": {
+      "editBrand": "Modifica marca"
+    },
+    "show": {
+      "description": "{{count}} modelli in questa marca; i modelli servono per le schede e le compatibilità.",
+      "brandCard": "Dati marca",
+      "modelCount": "Numero modelli",
+      "loadFailed": "Impossibile leggere la marca: torna all’elenco e riprova"
     }
   },
   "faults": {
@@ -1477,7 +1514,9 @@
       "stock_entry_item": "Riga carico",
       "transaction": "Movimento",
       "event": "Registro operazioni",
-      "generic": "Record"
+      "generic": "Record",
+      "brand": "Marca",
+      "model": "Modello"
     }
   }
 }

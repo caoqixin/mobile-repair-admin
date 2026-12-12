@@ -1,314 +1,351 @@
+import { useState } from "react";
 import {
-  Show,
+  useModalForm,
   useTable,
   DeleteButton,
-  EditButton as RefineEditButton, // 避免与 Antd 命名冲突
+  EditButton as BrandEditButton,
 } from "@refinedev/antd";
 import {
-  Typography,
-  Table,
-  Space,
   Button,
-  Modal,
+  Col,
   Form,
   Input,
-  Checkbox,
   InputNumber,
-  Card,
+  Modal,
+  Row,
+  Segmented,
+  Space,
+  Table,
+  Typography,
 } from "antd";
 import {
-  useShow,
-  useTranslate,
-  useParsed,
   HttpError,
   useCan,
+  useNavigation,
+  useParsed,
+  useShow,
+  useTranslate,
 } from "@refinedev/core";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { useModalForm } from "@refinedev/antd";
-import { IDeviceModel } from "../../interface";
+import type { IDeviceModel } from "../../interface";
+import {
+  ErrorState,
+  PageShell,
+  ResponsiveTable,
+  SectionCard,
+  StatusTag,
+} from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
-const { Title, Text } = Typography;
-
+/**
+ * 品牌详情：品牌信息 + 该品牌下的机型管理。
+ *
+ * 设计意图（8.x 重构）：列表页只负责「品牌」，进入品牌后集中管理机型，
+ * 避免把品牌和机型混在同一张表里（原名“设备型号”容易误解）。
+ */
 export const DeviceModelShow = () => {
-  const notify = useMutationNotify();
   const translate = useTranslate();
+  const notify = useMutationNotify();
+  const { list } = useNavigation();
+  const { id } = useParsed();
 
-  const { data: canCreate } = useCan({
+  const { data: canManage } = useCan({
     resource: "device_models",
-    action: "create",
+    action: "edit",
   });
-  const { data: canEdit } = useCan({
-    resource: "device_models",
-    action: "create",
-  });
-  const { data: canDelete } = useCan({
-    resource: "device_models",
-    action: "create",
-  });
-  const { id } = useParsed(); // 获取当前 URL 中的 Brand ID
 
-  // 获取主表数据 (Brand)
-  const { query: queryResult } = useShow({
+  const { query } = useShow({
     resource: "brands",
-    id: id,
+    id,
   });
-  const { data, isLoading } = queryResult;
-  const brand = data?.data;
+  const brand = query?.data?.data as { id?: number; name?: string } | undefined;
 
-  // 获取从表数据 (Models)
-  // resource="models"
-  // 过滤条件：只显示属于当前 Brand 的 models
-  const { tableProps, searchFormProps, pageCount, setCurrentPage } = useTable<
-    IDeviceModel,
-    HttpError,
-    { name: string }
-  >({
+  const [search, setSearch] = useState("");
+
+  const { tableProps, tableQuery } = useTable<IDeviceModel, HttpError>({
     resource: "models",
-    liveMode: "auto",
+    syncWithLocation: false,
+    pagination: { pageSize: 20 },
     filters: {
       permanent: [
-        {
-          field: "brand_id",
-          operator: "eq",
-          value: id,
-        },
+        { field: "brand_id", operator: "eq", value: id },
+        ...(search
+          ? [{ field: "name", operator: "contains" as const, value: search }]
+          : []),
       ],
     },
-    onSearch: (values) => {
-      const { name } = values;
-
-      return [
-        {
-          field: "name",
-          operator: "contains", // Supabase 中对应 ilike %value%
-          value: name,
-        },
-      ];
-    },
+    sorters: { initial: [{ field: "name", order: "asc" }] },
   });
 
-  // Create Modal Form 配置
-  const {
-    modalProps: createModalProps,
-    formProps: createFormProps,
-    show: showCreateModal,
-  } = useModalForm({
+  const createModal = useModalForm({
     resource: "models",
     action: "create",
     defaultVisible: false,
     redirect: false,
+    ...notify.create("models"),
+    onMutationSuccess: () => tableQuery.refetch(),
   });
 
-  // 4. Edit Modal Form 配置
-  const {
-    modalProps: editModalProps,
-    formProps: editFormProps,
-    show: showEditModal,
-  } = useModalForm({
+  const editModal = useModalForm({
     resource: "models",
     action: "edit",
     redirect: false,
+    ...notify.update("models"),
+    onMutationSuccess: () => tableQuery.refetch(),
   });
 
+  const openCreate = () => {
+    createModal.form.setFieldsValue({
+      brand_id: Number(id),
+      name: undefined,
+      code: undefined,
+      is_tablet: false,
+      release_year: undefined,
+    });
+    createModal.show();
+  };
+
+  const total = tableProps.dataSource?.length ?? 0;
+
   return (
-    <Show
-      canEdit={canEdit?.can}
-      isLoading={isLoading}
-      title={`${brand?.name} | ${translate("brands.models.title")}`}
+    <PageShell
+      title={brand?.name ?? translate("brands.titles.brandList")}
+      description={translate("brands.show.description", { count: total })}
+      onBack={() => list("device_models")}
+      backLabel={translate("buttons.backList")}
+      loading={query?.isLoading}
+      extra={
+        canManage?.can ? (
+          <BrandEditButton
+            size="middle"
+            resource="device_models"
+            recordItemId={id}
+          >
+            {translate("brands.actions.editBrand")}
+          </BrandEditButton>
+        ) : null
+      }
     >
-      {/* --- A. Brand 基础信息区域 --- */}
-      <Title level={5}>{translate("brands.fields.name")}</Title>
-      <Text>{brand?.name}</Text>
+      {query?.isError ? (
+        <SectionCard title={translate("brands.show.brandCard")}>
+          <ErrorState
+            title={translate("errors.not_found")}
+            description={translate("brands.show.loadFailed")}
+            onRetry={() => query?.refetch()}
+          />
+        </SectionCard>
+      ) : (
+        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <SectionCard title={translate("brands.show.brandCard")}>
+            <Row gutter={[24, 12]}>
+              <Col xs={24} md={8}>
+                <Typography.Text type="secondary">
+                  {translate("brands.fields.name")}
+                </Typography.Text>
+                <div>
+                  <Typography.Text strong style={{ fontSize: 16 }}>
+                    {brand?.name ?? "—"}
+                  </Typography.Text>
+                </div>
+              </Col>
+              <Col xs={12} md={8}>
+                <Typography.Text type="secondary">
+                  {translate("brands.show.modelCount")}
+                </Typography.Text>
+                <div className="numeric">{total}</div>
+              </Col>
+              <Col xs={12} md={8}>
+                <Typography.Text type="secondary">
+                  {translate("brands.fields.id")}
+                </Typography.Text>
+                <div className="numeric">{brand?.id ?? "—"}</div>
+              </Col>
+            </Row>
+          </SectionCard>
 
-      <Card
-        variant="borderless"
-        style={{
-          marginBottom: "10px",
-        }}
-        styles={{
-          body: {
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          },
-        }}
-      >
-        <Form
-          {...searchFormProps}
-          layout="inline"
-          style={{
-            display: "flex",
-            gap: "5px",
-          }}
-        >
-          <Form.Item name="name" noStyle>
-            <Input
-              placeholder={translate("brands.models.fields.name") + " 搜索..."}
-              prefix={<SearchOutlined />}
-              style={{ width: 300 }}
-              allowClear // 允许点击 X 清空，清空后会自动重置表格
-              onClear={searchFormProps.form?.submit}
-            />
-          </Form.Item>
-          <Form.Item noStyle>
-            <Button
-              icon={<SearchOutlined />}
-              type="primary"
-              onClick={searchFormProps.form?.submit}
-            />
-          </Form.Item>
-        </Form>
-
-        {canCreate?.can && (
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => showCreateModal()}
-          >
-            {translate("buttons.create")}{" "}
-            {translate("brands.models.fields.name")}
-          </Button>
-        )}
-      </Card>
-
-      {/* --- B. Models 列表区域 --- */}
-      <Table
-        {...tableProps}
-        rowKey="id"
-        pagination={{
-          ...tableProps.pagination,
-          position: ["bottomRight"],
-          size: "small",
-        }}
-      >
-        <Table.Column
-          dataIndex="name"
-          title={translate("brands.models.fields.name")}
-        />
-        <Table.Column
-          dataIndex="code"
-          title={translate("brands.models.fields.code")}
-        />
-        <Table.Column
-          dataIndex="release_year"
-          title={translate("brands.models.fields.year")}
-        />
-        <Table.Column
-          dataIndex="is_tablet"
-          title={translate("brands.models.fields.isTablet")}
-          render={(val) =>
-            val
-              ? translate("brands.models.options.tablet")
-              : translate("brands.models.options.phone")
-          }
-        />
-        <Table.Column
-          title={translate("table.actions")}
-          dataIndex="actions"
-          render={(_, record: IDeviceModel) => (
-            <Space>
-              {/* 点击编辑按钮，触发 Edit Modal */}
-              {canEdit?.can && (
-                <RefineEditButton
-                  hideText
-                  size="small"
-                  recordItemId={record.id}
-                  onClick={() => showEditModal(record.id)}
+          <SectionCard
+            title={translate("brands.models.title")}
+            extra={
+              <Space size={8} wrap>
+                <Input
+                  allowClear
+                  value={search}
+                  prefix={<SearchOutlined />}
+                  placeholder={translate("brands.models.searchPlaceholder")}
+                  style={{ width: 240 }}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onPressEnter={() => tableQuery.refetch()}
+                  onClear={() => setSearch("")}
+                  data-testid="model-search"
                 />
-              )}
-              {canDelete?.can && (
-                <DeleteButton
-{...notify.delete("device_models")} 
-                    hideText
-                  size="small"
-                  resource="models"
-                  recordItemId={record.id}
-                  onSuccess={() => {
-                    if (tableProps.dataSource?.length! <= 1) {
-                      setCurrentPage(pageCount - 1);
-                    }
-                  }}
-                />
-              )}
-            </Space>
-          )}
-        />
-      </Table>
+                {canManage?.can && (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={openCreate}
+                    data-testid="model-create"
+                  >
+                    {translate("brands.models.create.title")}
+                  </Button>
+                )}
+              </Space>
+            }
+          >
+            <ResponsiveTable
+              {...tableProps}
+              rowKey="id"
+              pagination={{ ...tableProps.pagination, position: ["bottomRight"], size: "small" }}
+              loading={tableQuery.isLoading}
+              locale={{ emptyText: translate("brands.models.empty") }}
+            >
+              <Table.Column
+                dataIndex="name"
+                title={translate("brands.models.fields.name")}
+                render={(value: string) => (
+                  <Typography.Text strong>{value}</Typography.Text>
+                )}
+              />
+              <Table.Column
+                dataIndex="code"
+                title={translate("brands.models.fields.code")}
+                width={140}
+                responsive={["md"]}
+                render={(value: string | null) =>
+                  value ? <span className="numeric">{value}</span> : "—"
+                }
+              />
+              <Table.Column
+                dataIndex="is_tablet"
+                title={translate("brands.models.fields.deviceType")}
+                width={110}
+                render={(value: boolean) => (
+                  <StatusTag
+                    label={translate(
+                      value ? "brands.models.options.tablet" : "brands.models.options.phone",
+                    )}
+                    tone={value ? "info" : "neutral"}
+                    compact
+                  />
+                )}
+              />
+              <Table.Column
+                dataIndex="release_year"
+                title={translate("brands.models.fields.year")}
+                width={110}
+                responsive={["lg"]}
+                render={(value: number | null) =>
+                  value ? <span className="numeric">{value}</span> : "—"
+                }
+              />
+              <Table.Column
+                title={translate("table.actions")}
+                dataIndex="actions"
+                width={150}
+                render={(_, record: IDeviceModel) => (
+                  <Space size={4}>
+                    {canManage?.can && (
+                      <Button
+                        size="small"
+                        onClick={() => editModal.show(String(record.id))}
+                        data-testid="model-edit"
+                      >
+                        {translate("buttons.edit")}
+                      </Button>
+                    )}
+                  </Space>
+                )}
+              />
+              <Table.Column
+                title=""
+                width={60}
+                render={(_, record: IDeviceModel) =>
+                  canManage?.can ? (
+                    <DeleteButton
+                      {...notify.delete("models")}
+                      hideText
+                      size="small"
+                      resource="models"
+                      recordItemId={record.id}
+                      onSuccess={() => tableQuery.refetch()}
+                    />
+                  ) : null
+                }
+              />
+            </ResponsiveTable>
+          </SectionCard>
+        </Space>
+      )}
 
-      {/* --- C. Create Modal --- */}
       <Modal
-        {...createModalProps}
-        title={translate("brands.models.form.create.title")}
+        {...createModal.modalProps}
+        title={translate("brands.models.create.title")}
+        okText={translate("buttons.save")}
+        cancelText={translate("buttons.cancel")}
+        destroyOnHidden
       >
-        <Form {...createFormProps} layout="vertical">
-          <Form.Item name="brand_id" initialValue={id} hidden>
-            <Input />
-          </Form.Item>
-
-          <Form.Item
-            label={translate("brands.models.form.create.fields.modelName")}
-            name="name"
-            rules={[{ required: true }]}
-          >
-            <Input placeholder="e.g. iPhone 14 Pro" />
-          </Form.Item>
-          <Form.Item
-            label={translate("brands.models.form.create.fields.code")}
-            name="code"
-          >
-            <Input placeholder="e.g. A2890" />
-          </Form.Item>
-          <Form.Item
-            label={translate("brands.models.form.create.fields.year")}
-            name="release_year"
-          >
-            <InputNumber style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="is_tablet" valuePropName="checked">
-            <Checkbox>
-              {translate("brands.models.form.create.fields.isTablet")}
-            </Checkbox>
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* --- D. Edit Modal --- */}
-      <Modal
-        {...editModalProps}
-        title={translate("brands.models.form.edit.title")}
-      >
-        <Form {...editFormProps} layout="vertical">
+        <Form {...createModal.formProps} layout="vertical">
           <Form.Item name="brand_id" hidden>
-            <Input />
+            <InputNumber />
           </Form.Item>
-
           <Form.Item
-            label={translate("brands.models.form.edit.fields.modelName")}
+            label={translate("brands.models.fields.name")}
             name="name"
             rules={[{ required: true }]}
           >
-            <Input />
+            <Input size="large" autoFocus data-testid="model-name" />
+          </Form.Item>
+          <Form.Item label={translate("brands.models.fields.code")} name="code">
+            <Input size="large" placeholder="A2890" data-testid="model-code" />
           </Form.Item>
           <Form.Item
-            label={translate("brands.models.form.edit.fields.code")}
-            name="code"
+            label={translate("brands.models.fields.deviceType")}
+            name="is_tablet"
+            initialValue={false}
           >
-            <Input />
+            <Segmented
+              options={[
+                { value: false, label: translate("brands.models.options.phone") },
+                { value: true, label: translate("brands.models.options.tablet") },
+              ]}
+            />
           </Form.Item>
-          <Form.Item
-            label={translate("brands.models.form.edit.fields.year")}
-            name="release_year"
-          >
-            <InputNumber style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="is_tablet" valuePropName="checked">
-            <Checkbox>
-              {translate("brands.models.form.edit.fields.isTablet")}
-            </Checkbox>
+          <Form.Item label={translate("brands.models.fields.year")} name="release_year">
+            <InputNumber size="large" min={1990} max={2100} style={{ width: 160 }} />
           </Form.Item>
         </Form>
       </Modal>
-    </Show>
+
+      <Modal
+        {...editModal.modalProps}
+        title={translate("brands.models.edit.title")}
+        okText={translate("buttons.save")}
+        cancelText={translate("buttons.cancel")}
+        destroyOnHidden
+      >
+        <Form {...editModal.formProps} layout="vertical">
+          <Form.Item
+            label={translate("brands.models.fields.name")}
+            name="name"
+            rules={[{ required: true }]}
+          >
+            <Input size="large" autoFocus data-testid="model-edit-name" />
+          </Form.Item>
+          <Form.Item label={translate("brands.models.fields.code")} name="code">
+            <Input size="large" data-testid="model-edit-code" />
+          </Form.Item>
+          <Form.Item label={translate("brands.models.fields.deviceType")} name="is_tablet">
+            <Segmented
+              options={[
+                { value: false, label: translate("brands.models.options.phone") },
+                { value: true, label: translate("brands.models.options.tablet") },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label={translate("brands.models.fields.year")} name="release_year">
+            <InputNumber size="large" min={1990} max={2100} style={{ width: 160 }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </PageShell>
   );
 };
