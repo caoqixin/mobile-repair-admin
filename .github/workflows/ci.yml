@@ -73,7 +73,7 @@ jobs:
         run: |
           set -uo pipefail
           for i in 1 2 3; do
-            if supabase start; then exit 0; fi
+            if supabase start -x studio,imgproxy,storage-api,realtime,logflare,vector,mailpit,edge-runtime,postgres-meta; then exit 0; fi
             echo "::warning::supabase start 失败（第 $i 次），清理后重试"
             supabase stop --no-backup >/dev/null 2>&1 || true
             docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1 || true
@@ -117,7 +117,7 @@ jobs:
         run: |
           set -uo pipefail
           for i in 1 2 3; do
-            if supabase start; then exit 0; fi
+            if supabase start -x studio,imgproxy,storage-api,realtime,logflare,vector,mailpit,edge-runtime,postgres-meta; then exit 0; fi
             echo "::warning::supabase start 失败（第 $i 次），清理后重试"
             supabase stop --no-backup >/dev/null 2>&1 || true
             docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1 || true
