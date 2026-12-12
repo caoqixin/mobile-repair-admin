@@ -79,6 +79,10 @@ begin
     jsonb_build_object('reason', p_reason)
   );
 
+  -- 交给我们自己管理副作用：关闭 legacy 状态机触发器（delivered 是终态，
+  -- 只有 RPC 才能把它改成 cancelled）。
+  perform set_config('app.rpc_managed', 'on', true);
+
   -- 连带作废：由该保修产生的已交付维修单 → 回退收入 + 置为已取消
   for v_order in
     select * from public.repair_orders

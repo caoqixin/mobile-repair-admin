@@ -51,6 +51,7 @@ P7_SEARCH="supabase/migrations/20260403000000_p7_repair_search_index.sql"
 P7_SEC="supabase/migrations/20260404000000_p7_security_hardening.sql"
 P75_PAY="supabase/migrations/20260405000000_p7_5_deliver_payment.sql"
 P76_BACKUP="supabase/migrations/20260406000000_p7_6_backup_restore.sql"
+P77_CASCADE="supabase/migrations/20260407000000_p7_7_warranty_void_cascade.sql"
 
 apply_p0_p4() {
     local db="$1"
@@ -73,6 +74,7 @@ apply_p0_p4() {
     db_apply "$db" "$P7_SEC"
     db_apply "$db" "$P75_PAY"
     db_apply "$db" "$P76_BACKUP"
+    db_apply "$db" "$P77_CASCADE"
 }
 A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
 SHIM="supabase/harness/00_supabase_shim.sql"

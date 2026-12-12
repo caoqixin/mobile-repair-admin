@@ -1,7 +1,8 @@
 import React from "react";
 import { Authenticated, I18nProvider, Refine } from "@refinedev/core";
 
-import { ErrorComponent, useNotificationProvider } from "@refinedev/antd";
+import { ErrorComponent } from "@refinedev/antd";
+import { useNotificationProvider } from "./providers/notificationProvider";
 import "@ant-design/v5-patch-for-react-19";
 import "@refinedev/antd/dist/reset.css";
 
