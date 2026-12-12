@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useTable, useSelect } from "@refinedev/antd";
-import { Table, Divider, Select, Typography, Space, Button, Tooltip, Empty } from "antd";
+import { Table, Divider, Select, Typography, Space, Button, Tooltip, Empty, Tag } from "antd";
 import {
   SearchOutlined,
   CopyOutlined,
@@ -11,6 +11,11 @@ import { useNotification, useTranslate } from "@refinedev/core";
 import { formatCurrency } from "../../lib/utils";
 import { PageShell, SectionCard, ResponsiveTable, StatusTag } from "../../components/ui";
 import { useAuthStore } from "../../stores/authStore";
+import {
+  filterQuoteRows,
+  quoteCategoryOptions,
+  type QuoteStockFilter,
+} from "../../lib/quote";
 
 const { Text } = Typography;
 
@@ -20,6 +25,8 @@ type PartnerQuoteRow = {
   component_name?: string | null;
   quality?: string | null;
   in_stock?: boolean;
+  category_id?: number | null;
+  category_name?: string | null;
   price?: number | null;
   brand_name?: string | null;
   model_name?: string | null;
@@ -58,6 +65,8 @@ export const Quote = () => {
 
   const [selectedModel, setSelectedModel] = useState<number | null>(null);
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
+  const [stockFilter, setStockFilter] = useState<QuoteStockFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
 
   // --- 1. 机型搜索 (Select)：伙伴与员工都可读 models（RLS 允许） ---
   const { selectProps: modelSelectProps } = useSelect({
@@ -112,12 +121,34 @@ export const Quote = () => {
     meta: isPartner
       ? undefined
       : {
-          select: "*, inventory_components(*, categories(name))",
+          select: "*, inventory_components(*, categories(id, name))",
         },
     queryOptions: {
       enabled: !!selectedModel, // 只有选了型号才发请求
     },
   });
+
+  const dataSource = tableProps.dataSource;
+  const rows = useMemo(
+    () => (dataSource ?? []) as QuoteRow[],
+    [dataSource],
+  );
+
+  const categoryOptions = useMemo(
+    () => quoteCategoryOptions(rows, isPartner),
+    [rows, isPartner],
+  );
+
+  const filteredRows = useMemo(
+    () =>
+      filterQuoteRows(rows, { stock: stockFilter, categoryId: categoryFilter }, isPartner),
+    [rows, stockFilter, categoryFilter, isPartner],
+  );
+
+  const resetFilters = () => {
+    setStockFilter("all");
+    setCategoryFilter(null);
+  };
 
   // --- 交互逻辑 ---
 
@@ -169,7 +200,10 @@ export const Quote = () => {
             style={{ width: "100%" }}
             filterOption={false}
             suffixIcon={<SearchOutlined />}
-            onChange={(val) => setSelectedModel(Number(val) || null)}
+            onChange={(val) => {
+              setSelectedModel(Number(val) || null);
+              resetFilters();
+            }}
             notFoundContent={null}
             autoFocus
           />
@@ -184,15 +218,59 @@ export const Quote = () => {
             style={{ paddingBlock: 24 }}
           />
         ) : (
-          <ResponsiveTable
-            {...tableProps}
-            rowKey={(record) =>
-              isPartner ? String(record.component_id) : String(record.id)
-            }
-            pagination={false}
-            loading={isLoading}
-            locale={{ emptyText: translate("quote.emptyResult") }}
-          >
+          <>
+            <Space size={12} wrap style={{ marginBottom: 16 }}>
+              <Space size={6}>
+                <Text type="secondary">
+                  {translate("quote.filters.stock")}
+                </Text>
+                <Select
+                  size="middle"
+                  style={{ width: 150 }}
+                  value={stockFilter}
+                  onChange={(value) => setStockFilter(value as QuoteStockFilter)}
+                  options={[
+                    { value: "all", label: translate("quote.filters.stockAll") },
+                    { value: "in_stock", label: translate("quote.fields.inStock") },
+                    { value: "out_of_stock", label: translate("quote.fields.outStock") },
+                  ]}
+                  data-testid="quote-stock-filter"
+                />
+              </Space>
+              <Space size={6}>
+                <Text type="secondary">
+                  {translate("quote.filters.category")}
+                </Text>
+                <Select
+                  size="middle"
+                  style={{ width: 190 }}
+                  allowClear
+                  value={categoryFilter ?? undefined}
+                  onChange={(value) => setCategoryFilter(value ?? null)}
+                  placeholder={translate("quote.filters.categoryAll")}
+                  options={categoryOptions}
+                  data-testid="quote-category-filter"
+                />
+              </Space>
+              <Tag className="numeric" data-testid="quote-result-count">
+                {translate("quote.filters.count", { count: filteredRows.length })}
+              </Tag>
+              {(stockFilter !== "all" || categoryFilter !== null) && (
+                <Button type="link" size="small" onClick={resetFilters}>
+                  {translate("quote.filters.reset")}
+                </Button>
+              )}
+            </Space>
+            <ResponsiveTable
+              {...tableProps}
+              dataSource={filteredRows}
+              rowKey={(record) =>
+                isPartner ? String(record.component_id) : String(record.id)
+              }
+              pagination={false}
+              loading={isLoading}
+              locale={{ emptyText: translate("quote.emptyResult") }}
+            >
             {/* 配件名称 */}
             <Table.Column
               title={translate("quote.fields.name")}
@@ -314,7 +392,8 @@ export const Quote = () => {
                 </Tooltip>
               )}
             />
-          </ResponsiveTable>
+            </ResponsiveTable>
+          </>
         )}
       </SectionCard>
     </PageShell>

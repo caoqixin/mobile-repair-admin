@@ -5,7 +5,7 @@ create extension if not exists pgtap;
 
 begin;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values ('b8000000-1111-1111-1111-111111111111', 'cd-admin@example.test', '{"full_name":"CD Admin"}'::jsonb),
@@ -113,7 +113,23 @@ select is(
   '无引用记录已被移除'
 );
 
--- 6) 非管理员不能停用
+-- 6) 报价视图补充分类字段（7.9）
+select is(
+  (select count(*)::int from information_schema.columns
+    where table_name = 'partner_inventory_view'
+      and column_name in ('category_id', 'category_name')),
+  2,
+  '报价视图含 category_id / category_name'
+);
+
+select is(
+  (select category_name from public.partner_inventory_view
+    where component_id = 'b8000000-5555-5555-5555-555555555555' limit 1),
+  null,
+  '无分类配件在视图中为 NULL（不报错）'
+);
+
+-- 7) 非管理员不能停用
 select set_config('request.jwt.claims',
   '{"sub":"b8000000-2222-2222-2222-222222222222","role":"authenticated"}', true);
 

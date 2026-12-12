@@ -687,11 +687,17 @@ isOneToOne: true
                   ]
                 },"partner_inventory_view": {
                   Row: {
-                    "brand_id": number | null,"brand_name": string | null,"component_id": string,"component_name": string,"in_stock": boolean | null,"model_id": number | null,"model_name": string | null,"price": number | null,"quality": Database["public"]['Enums']["part_quality"] | null
+                    "brand_id": number | null,"brand_name": string | null,"category_id": number | null,"category_name": string | null,"component_id": string,"component_name": string,"in_stock": boolean | null,"model_id": number | null,"model_name": string | null,"price": number | null,"quality": Database["public"]['Enums']["part_quality"] | null
                   }
                   ComputedFields: never
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "inventory_components_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"pg_all_foreign_keys": {
                   Row: {

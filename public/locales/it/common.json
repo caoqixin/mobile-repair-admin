@@ -789,7 +789,15 @@
       "inStock": "Sì",
       "outStock": "No"
     },
-    "copyTooltip": "Copia il preventivo"
+    "copyTooltip": "Copia il preventivo",
+    "filters": {
+      "stock": "Magazzino",
+      "stockAll": "Tutto",
+      "category": "Categoria",
+      "categoryAll": "Tutte le categorie",
+      "count": "{{count}} componenti",
+      "reset": "Azzera filtri"
+    }
   },
   "repair_orders": {
     "titles": {

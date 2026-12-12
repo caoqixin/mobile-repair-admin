@@ -789,7 +789,15 @@
       "inStock": "有货",
       "outStock": "缺货"
     },
-    "copyTooltip": "复制报价信息"
+    "copyTooltip": "复制报价信息",
+    "filters": {
+      "stock": "库存",
+      "stockAll": "全部库存",
+      "category": "分类",
+      "categoryAll": "全部分类",
+      "count": "共 {{count}} 个配件",
+      "reset": "清除筛选"
+    }
   },
   "repair_orders": {
     "titles": {
