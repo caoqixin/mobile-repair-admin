@@ -155,7 +155,24 @@ export const login = async (page: Page, role: E2ERole): Promise<void> => {
   await expect(page.getByTestId("user-menu")).toBeVisible();
 };
 
+/**
+ * 关掉右上角通知。
+ *
+ * AntD 通知默认 4 秒消失，但 CI 慢机器上可能还在，正好盖住顶栏的用户菜单，
+ * 导致点击被拦截（历史上造成过 E2E 偶发超时）。
+ */
+export const dismissNotifications = async (page: Page): Promise<void> => {
+  await page
+    .locator(".ant-notification-notice-close")
+    .evaluateAll((els) => {
+      for (const el of els) (el as HTMLElement).click();
+    })
+    .catch(() => undefined);
+  await page.waitForTimeout(150);
+};
+
 export const logout = async (page: Page): Promise<void> => {
+  await dismissNotifications(page);
   await page.getByTestId("user-menu").click();
   await page
     .locator(".ant-dropdown-menu")

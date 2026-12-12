@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { adminClient, login, seedUsers } from "./helpers";
+import { adminClient, dismissNotifications, login, seedUsers } from "./helpers";
 
 /**
  * 响应式、主题与可访问性验收（第六阶段 6.7）。
@@ -178,6 +178,7 @@ test.describe("角色导航", () => {
     await expect(partnerNav.getByRole("link", { name: "Preventivatore" })).toBeVisible();
     await expect(partnerNav.getByRole("link", { name: "Ordini di Riparazione" })).toHaveCount(0);
 
+    await dismissNotifications(page);
     await page.getByTestId("user-menu").click();
     await page.locator(".ant-dropdown-menu").getByText(/Logout|Esci|退出/).click();
     await expect(page).toHaveURL(/\/login/);
