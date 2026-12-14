@@ -848,3 +848,11 @@ AntD 通知 4 秒自动关闭并下移，避免遮挡顶栏；CI 的 `supabase s
 | 产品分类 | 维修配件与前台配件混在一张表 | 两个 Tab（带数量，`维修配件（5）/前台配件（2）`），按 `type` 服务端过滤；新建自动带当前 Tab 类型；表单类型改分段控件并加说明 |
 
 顺带修复：`brands` 没有 `created_at` 列导致品牌列表查询 400（列表为空）；通知实体名补 `brands`（品牌）/`models`（手机型号），不再显示「记录已创建」。
+
+## 8.1 · 维修建单向导快速新建修复（2026-12-12）
+
+- **重复通知**：客户/机型/故障的 `useModalForm` 未关闭 refine 默认通知，页面又弹了自定义提示 → 两条。
+  现设 `successNotification: false / errorNotification: false`，只保留页面提示（“客户创建成功并已选中”）。
+- **核对页不显示新客户**：`ReviewStep` 只在 `useSelect` 的 options 里查名称，新建记录还不在选项里 → 显示“—”。
+  现把新建的客户/机型/故障存为 `newCustomerOption/newModelOption/newFaultOptions`，同时合并进
+  `DeviceStep` 下拉与 `ReviewStep` 回显；机型/故障新建后自动选中。

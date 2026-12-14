@@ -109,11 +109,16 @@ export const DeviceStep = ({
   canCreateFault,
   onCreateModel,
   onCreateFault,
+  newModelOption,
+  newFaultOptions,
 }: {
   modelSelectProps: RefineSelectProps;
   faultSelectProps: RefineSelectProps;
   onCreateModel: () => void;
   onCreateFault: () => void;
+  /** 弹窗里新建、尚未出现在下拉选项里的机型/故障，先合并显示 */
+  newModelOption?: { label: string; value: string } | null;
+  newFaultOptions?: Array<{ label: string; value: number }>;
 } & OptionCounts) => {
   const translate = useTranslate();
 
@@ -128,6 +133,10 @@ export const DeviceStep = ({
           >
             <Select
               {...modelSelectProps}
+              options={[
+                ...(newModelOption ? [newModelOption] : []),
+                ...(modelSelectProps.options || []),
+              ]}
               showSearch
               placeholder={translate("repair_orders.form.device.modelPlaceholder")}
               size="large"
@@ -174,6 +183,10 @@ export const DeviceStep = ({
       >
         <Select
           {...faultSelectProps}
+          options={[
+            ...(newFaultOptions ?? []),
+            ...(faultSelectProps.options || []),
+          ]}
           labelInValue
           mode="multiple"
           placeholder={translate("repair_orders.form.device.problemPlaceholder")}
@@ -401,6 +414,9 @@ export const ReviewStep = ({
   componentSelectProps,
   statusOptions,
   onEditStep,
+  newCustomerOption,
+  newModelOption,
+  newFaultOptions,
 }: {
   values: Record<string, unknown>;
   customerSelectProps: RefineSelectProps;
@@ -409,25 +425,36 @@ export const ReviewStep = ({
   componentSelectProps: RefineSelectProps;
   statusOptions: Array<{ label: string; value: string }>;
   onEditStep: (step: number) => void;
+  /** 本向导内新建的客户/机型/故障：下拉选项里还没有，核对页要能显示 */
+  newCustomerOption?: { label: string; value: string } | null;
+  newModelOption?: { label: string; value: string } | null;
+  newFaultOptions?: Array<{ label: string; value: number }>;
 }) => {
   const translate = useTranslate();
   const { token } = theme.useToken();
 
-  const customer = customerSelectProps.options
-    ?.find((option) => option.value === values.customer_id)
-    ?.label?.toString()
-    ?.split("/");
+  const customerLabel =
+    customerSelectProps.options
+      ?.find((option) => option.value === values.customer_id)
+      ?.label?.toString() ??
+    (newCustomerOption && newCustomerOption.value === values.customer_id
+      ? newCustomerOption.label
+      : undefined);
+  const customer = customerLabel?.split("/");
   const modelLabel =
     modelSelectProps.options?.find((option) => option.value === values.model_id)
-      ?.label || translate("repair_orders.form.check.unknownModel");
+      ?.label ||
+    (newModelOption && newModelOption.value === String(values.model_id ?? "")
+      ? newModelOption.label
+      : undefined) ||
+    translate("repair_orders.form.check.unknownModel");
+  const faultLabel = (value?: number | string) =>
+    faultSelectProps.options?.find((option) => option.value === value)?.label ??
+    newFaultOptions?.find((option) => option.value === Number(value))?.label;
   const faultLabels = (
     (values.problem_description as Array<{ value?: number | string }> | undefined) ?? []
   )
-    .map(
-      (problem) =>
-        faultSelectProps.options?.find((option) => option.value === problem.value)
-          ?.label,
-    )
+    .map((problem) => faultLabel(problem.value))
     .filter(Boolean)
     .join(", ");
   const parts = (values.parts as RepairOrderPartInput[] | undefined) ?? [];

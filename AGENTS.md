@@ -72,6 +72,7 @@ node scripts/capture-ui.mjs --label after   # UI 截图（需先启动带 RPC �
 - 关键写操作已收敛到 `public.api_*`（幂等请求键 + 唯一事件键 + 状态机 + 版本）。新增写路径必须沿用同一模式，不要再自行组合多次表写入。
 - 新增/修改业务逻辑时：**先写 `src/lib/` 纯函数 + 单测**，页面只做取值与渲染；不要使用显式 `any`、`as never` 或双重断言，`as unknown as` 仅允许在 i18next 重载、`import.meta.env` 等类型边界并注明原因。
 - **备份/恢复（系统设置）**：只导出 `app_backup_tables()` 白名单内的业务表；恢复必须是合并且幂等（`p_request_key`），不得改成“清表重灌”；不要在导入时开启业务触发器（会重复记账/扣库存）。新增业务表要同步 `app_backup_tables()`、`api_backup_restore` 的顺序清单与 `src/pages/settings/system.tsx` 的展示名。
+- **向导内“快速新建”弹窗**（维修建单里新建客户/机型/故障）：`useModalForm` 要设 `successNotification: false, errorNotification: false`，由页面弹一条更具体的提示（否则 refine 默认通知 + 页面提示会弹两条）；同时把新建的记录存进 `newCustomerOption/newModelOption/newFaultOptions`，传给 `DeviceStep`（合并进下拉）与 `ReviewStep`（核对页回显），否则最后一步显示“—/未知机型”。
 - **CRUD 通知统一走 `useMutationNotify()`**（`src/hooks/useMutationNotify.ts`）：页面给 `useForm/useCreate/useUpdate` 注入 `...notify.form|create|update|delete("<resource>")`，`<DeleteButton>` 也要传同样属性。不要在页面里直接写 refine 默认提示（会拼出 `sales_order` 这类资源标识与英文原始错误）。新增资源要在 `src/lib/notify.ts` 的 `ENTITY_KEYS` + 两套语言 `notify.entities.*` 补名称；错误文案靠 `toServiceError()` 映射（数据库约束码 23503/23505/23502 已映射）。
 - **生产操作脚本默认只读/演练**：`scripts/prod/*` 拒绝 supabase.co/pooler 主机名；生产备份、迁移、repair、推送必须逐项获得授权，禁止把连接串/密钥写入仓库或日志。
 - 维修列表搜索字段是 `repair_orders.search_text`（触发器维护，20260403）；不要改回计算函数 `repair_orders_search_text` 作为筛选条件（会退化为全表扫描）。新增搜索列必须同步触发器与回填脚本。

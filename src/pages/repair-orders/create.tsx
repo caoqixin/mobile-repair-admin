@@ -77,6 +77,13 @@ export const RepairOrderCreate = () => {
   const { open } = useNotification();
   const { list } = useNavigation();
   const { data: userData } = useGetIdentity();
+  const [newModelOption, setNewModelOption] = useState<{
+    label: string;
+    value: string;
+  } | null>(null);
+  const [newFaultOptions, setNewFaultOptions] = useState<
+    Array<{ label: string; value: number }>
+  >([]);
   const [newCustomerOption, setNewCustomerOption] = useState<{
     label: string;
     value: string;
@@ -157,10 +164,15 @@ export const RepairOrderCreate = () => {
       action: "create",
       redirect: false,
       warnWhenUnsavedChanges: false,
+      // 页面自己有更具体的提示（“客户创建成功并已选中”），关闭 refine 默认通知
+      successNotification: false,
+      errorNotification: false,
       onMutationSuccess: (data) => {
-        formProps.form?.setFieldValue("customer_id", data.data.id);
+        const phone = String(data.data.phone ?? "");
+        const name = String(data.data.full_name ?? "");
+        formProps.form?.setFieldValue("customer_id", String(data.data.id));
         setNewCustomerOption({
-          label: String(data.data.full_name ?? ""),
+          label: phone ? `${name}/${phone}` : name,
           value: String(data.data.id),
         });
         open?.({
@@ -175,7 +187,15 @@ export const RepairOrderCreate = () => {
       resource: "models",
       action: "create",
       redirect: false,
-      onMutationSuccess: () => {
+      successNotification: false,
+      errorNotification: false,
+      onMutationSuccess: (data) => {
+        const option = {
+          label: String(data.data.name ?? ""),
+          value: String(data.data.id),
+        };
+        setNewModelOption(option);
+        formProps.form?.setFieldValue("model_id", option.value);
         open?.({ type: "success", message: translate("repair_orders.message.model") });
       },
     });
@@ -185,7 +205,27 @@ export const RepairOrderCreate = () => {
       resource: "faults",
       action: "create",
       redirect: false,
-      onMutationSuccess: () => {
+      successNotification: false,
+      errorNotification: false,
+      onMutationSuccess: (data) => {
+        const option = {
+          label: String(data.data.name ?? ""),
+          value: Number(data.data.id),
+        };
+        setNewFaultOptions((current) => [
+          option,
+          ...current.filter((item) => item.value !== option.value),
+        ]);
+        const selected =
+          (formProps.form?.getFieldValue("problem_description") as
+            | Array<{ label?: string; value?: number | string }>
+            | undefined) ?? [];
+        if (!selected.some((item) => Number(item.value) === option.value)) {
+          formProps.form?.setFieldValue("problem_description", [
+            ...selected,
+            { label: option.label, value: option.value },
+          ]);
+        }
         open?.({ type: "success", message: translate("repair_orders.message.fault") });
       },
     });
@@ -310,6 +350,8 @@ export const RepairOrderCreate = () => {
               canCreateFault={canCreateFault?.can}
               onCreateModel={() => showModelModal()}
               onCreateFault={() => showFaultModal()}
+              newModelOption={newModelOption}
+              newFaultOptions={newFaultOptions}
             />
           )}
           {current === 2 && (
@@ -328,6 +370,9 @@ export const RepairOrderCreate = () => {
               componentSelectProps={componentSelectProps}
               statusOptions={statusOptions}
               onEditStep={(step) => gotoStep(step)}
+              newCustomerOption={newCustomerOption}
+              newModelOption={newModelOption}
+              newFaultOptions={newFaultOptions}
             />
           )}
         </Form>
