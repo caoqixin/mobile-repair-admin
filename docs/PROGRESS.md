@@ -856,3 +856,16 @@ AntD 通知 4 秒自动关闭并下移，避免遮挡顶栏；CI 的 `supabase s
 - **核对页不显示新客户**：`ReviewStep` 只在 `useSelect` 的 options 里查名称，新建记录还不在选项里 → 显示“—”。
   现把新建的客户/机型/故障存为 `newCustomerOption/newModelOption/newFaultOptions`，同时合并进
   `DeviceStep` 下拉与 `ReviewStep` 回显；机型/故障新建后自动选中。
+
+## 8.2 · 库存出库（不绑定维修单）原因分类 + 列表操作区统一（2026-12-15）
+
+| 项 | 内容 |
+| --- | --- |
+| 出库入口 | 维修配件库 / 零售商品库列表新增「出库」按钮（`StockOutButton`，仅管理员、仅 RPC 模式）：填数量 + 原因分类 + 原因说明 → `api_stock_adjust`（direction=out）扣库存并生成 `stock_entries(type=adjust)`，**不关联维修单**、不影响收入/保修 |
+| 原因落库 | 此前 `api_stock_adjust` 只校验 `reason` 必填但没保存。现迁移 `20260412000000_p7_12_stock_adjust_reason`：`stock_entries` 增加 `reason_code`（报废 scrap / 领用 internal_use / 维修 repair_use / 退货 supplier_return / 外借 loan / 其他 other，带 CHECK），并把 `reason` 写入 `note`、分类写入 `reason_code`；缺省 other，非法值 BS004 |
+| 入库/出库表单 | 方向文案补齐中/意（Carico / Scarico），非管理员禁用「出库」选项并给出提示；原因拆成「原因分类 + 原因说明」 |
+| 入库记录列表 | 手工调整区分「库存出库 / 库存盘盈」，新增原因分类与原因说明两列 |
+| 列表操作区 | 新增 `RowActions`（统一 6px 间距、可换行），15 个列表/详情页操作列改用它；全局 CSS 把表格操作按钮统一为 32px（图标 32×32、文字高 32），旧表格兜底 30px；维修单操作列宽 168→230 |
+| 规则不变 | 出库仅 admin（BS005）、数量不得超过库存（BS003）、幂等键与审计事件沿用原逻辑 |
+
+验证：单元 **17 文件 / 158 用例**、pgTAP **21 文件 / 292 断言**（新增 210：12 条）、纯 PG **203 PASS**、E2E 29/29、CI 5/5；生产已应用第 27 个迁移，指纹与全新建库零差异。
