@@ -12,7 +12,6 @@ import {
   Input,
   Select,
   Card,
-  Space,
   Tag,
   Row,
   Col,
@@ -21,7 +20,8 @@ import {
 import { SearchOutlined } from "@ant-design/icons";
 import { useTranslate, HttpError, useCan } from "@refinedev/core";
 import { IInventoryItem } from "../../interface";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
+import { StockOutButton } from "../../components/buttons";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const InventoryItemsList = () => {
@@ -38,7 +38,7 @@ export const InventoryItemsList = () => {
     searchFormProps,
     setCurrentPage,
     pageCount,
-    tableQuery: { isLoading },
+    tableQuery: { isLoading, refetch },
   } = useTable<IInventoryItem, HttpError, { q: string; category_id: number }>({
     syncWithLocation: true,
     resource: "inventory_items",
@@ -176,9 +176,14 @@ export const InventoryItemsList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: IInventoryItem) => (
-            <Space>
+            <RowActions>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />
+              <StockOutButton
+                kind="item"
+                record={record}
+                onDone={() => refetch?.()}
+              />
               {canDelete?.can && (
                 <DeleteButton
 {...notify.delete("inventory_items")} 
@@ -192,7 +197,7 @@ export const InventoryItemsList = () => {
                   }}
                 />
               )}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

@@ -65,6 +65,15 @@ export type PurchaseLineInput = {
   unit_cost: number;
 };
 
+/** 库存调整原因分类（与数据库 stock_entries.reason_code CHECK 一致）。 */
+export type StockReasonCode =
+  | "scrap"
+  | "internal_use"
+  | "repair_use"
+  | "supplier_return"
+  | "loan"
+  | "other";
+
 export type StockAdjustLineInput = {
   component_id?: string | null;
   item_id?: string | null;
@@ -72,6 +81,8 @@ export type StockAdjustLineInput = {
   quantity: number;
   unit_cost?: number;
   reason: string;
+  /** 原因分类：报废/领用/维修/退货/外借/其他 */
+  reason_code?: StockReasonCode;
 };
 
 export type ComponentHeaderInput = {

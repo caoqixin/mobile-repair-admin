@@ -372,7 +372,7 @@ export const RepairOrderList = () => {
             {
               key: "actions",
               title: translate("table.actions"),
-              width: 168,
+              width: 230,
               align: "right",
               render: (_, record) => (
                 <Space size={0} wrap>

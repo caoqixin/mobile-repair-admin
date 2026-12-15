@@ -6,10 +6,10 @@ import {
   DateField,
   TextField,
 } from "@refinedev/antd";
-import { Table, Space } from "antd";
+import { Table } from "antd";
 import { IProfile, UserRole } from "../../interface";
 import { USER_ROLE_MAP } from "../../constants";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 
 export const ProfileList = () => {
   const translate = useTranslate();
@@ -61,9 +61,9 @@ export const ProfileList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
-            <Space>
+            <RowActions>
               <EditButton hideText size="small" recordItemId={record.id} />
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

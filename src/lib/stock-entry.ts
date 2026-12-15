@@ -28,8 +28,25 @@ export interface StockEntryFormValues {
   type?: string | null;
   direction?: string | null;
   reason?: string | null;
+  /** 原因分类：scrap / internal_use / repair_use / supplier_return / loan / other */
+  reason_code?: string | null;
   items?: StockLineFormValue[] | null;
 }
+
+/** 出库/入库原因分类选项（顺序与业务约定一致）。 */
+export const STOCK_REASON_OPTIONS = [
+  { value: "scrap", label: "stock_entries.reason.scrap" },
+  { value: "internal_use", label: "stock_entries.reason.internal_use" },
+  { value: "repair_use", label: "stock_entries.reason.repair_use" },
+  { value: "supplier_return", label: "stock_entries.reason.supplier_return" },
+  { value: "loan", label: "stock_entries.reason.loan" },
+  { value: "other", label: "stock_entries.reason.other" },
+] as const;
+
+const isReasonCode = (
+  value: string | null | undefined,
+): value is (typeof STOCK_REASON_OPTIONS)[number]["value"] =>
+  STOCK_REASON_OPTIONS.some((option) => option.value === value);
 
 const num = (value: number | null | undefined): number =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -48,6 +65,9 @@ export const toStockAdjustEntries = (
 ): StockAdjustLineInput[] => {
   const direction = values.direction === "out" ? "out" : "in";
   const reason = values.reason?.trim() ?? "";
+  const reasonCode = isReasonCode(values.reason_code)
+    ? values.reason_code
+    : "other";
 
   return (values.items ?? [])
     .map((item) => {
@@ -60,6 +80,7 @@ export const toStockAdjustEntries = (
         quantity: num(item?.quantity),
         unit_cost: num(item?.cost_price),
         reason,
+        reason_code: reasonCode,
       } satisfies StockAdjustLineInput;
     })
     .filter((line) => line.component_id !== null || line.item_id !== null);

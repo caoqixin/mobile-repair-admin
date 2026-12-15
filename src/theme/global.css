@@ -273,3 +273,27 @@ body {
   padding: 16px !important;
   background: var(--ant-color-fill-alter);
 }
+
+
+/* =============================================================================
+ * 列表页行内操作区（8.2）
+ * 统一「操作」列按钮尺寸与间距：图标按钮 32×32，文字按钮高 32，间隙 6px。
+ * 旧页面里未替换成 <RowActions> 的表格操作也一并兜底（仅作用于表格内按钮）。
+ * ========================================================================== */
+.row-actions .ant-btn {
+  min-width: 32px;
+  height: 32px;
+  padding-inline: 10px;
+}
+.row-actions .ant-btn.ant-btn-icon-only {
+  width: 32px;
+  padding-inline: 0;
+}
+.ant-table-tbody td .ant-btn-sm {
+  min-height: 30px;
+  min-width: 30px;
+}
+.ant-table-tbody td .ant-space.row-actions {
+  column-gap: 6px !important;
+  row-gap: 6px !important;
+}

@@ -28,13 +28,7 @@ import {
 } from "@refinedev/core";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import type { IDeviceModel } from "../../interface";
-import {
-  ErrorState,
-  PageShell,
-  ResponsiveTable,
-  SectionCard,
-  StatusTag,
-} from "../../components/ui";
+import { ErrorState, PageShell, ResponsiveTable, RowActions, SectionCard, StatusTag } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
@@ -242,7 +236,7 @@ export const DeviceModelShow = () => {
                 dataIndex="actions"
                 width={150}
                 render={(_, record: IDeviceModel) => (
-                  <Space size={4}>
+                  <RowActions>
                     {canManage?.can && (
                       <Button
                         size="small"
@@ -252,7 +246,7 @@ export const DeviceModelShow = () => {
                         {translate("buttons.edit")}
                       </Button>
                     )}
-                  </Space>
+                  </RowActions>
                 )}
               />
               <Table.Column

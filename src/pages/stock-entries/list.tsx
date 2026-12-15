@@ -2,6 +2,8 @@ import { useTable, ShowButton, DateField } from "@refinedev/antd";
 import { Table, Tag, Space, Input, Form, Button } from "antd";
 import { SearchOutlined, UserOutlined } from "@ant-design/icons";
 import { IStockEntry } from "../../interface";
+
+type StockEntryRow = IStockEntry;
 import { HttpError, useTranslate } from "@refinedev/core";
 import { getTypeTag } from "../../lib/utils";
 import { ListPage, ResponsiveTable } from "../../components/ui";
@@ -72,10 +74,40 @@ export const StockEntriesList = () => {
         <Table.Column
           dataIndex="type"
           title={translate("stock_entries.fields.type")}
-          render={(val) => {
+          render={(val, record: StockEntryRow) => {
+            // 手工调整：区分入库（盘盈）与出库（盘亏/报废），不再统一显示“库存盘盈”
+            if (record.source_kind === "manual_adjust_out") {
+              return <Tag color="red">{translate("stock_entries.options.adjust_out")}</Tag>;
+            }
+            if (record.source_kind === "manual_return") {
+              return <Tag color="green">{translate("stock_entries.options.adjust_in")}</Tag>;
+            }
             const tag = getTypeTag(val);
             return <Tag color={tag.color}>{translate(tag.label)}</Tag>;
           }}
+        />
+
+        <Table.Column
+          dataIndex="reason_code"
+          title={translate("stock_entries.fields.reason_code")}
+          width={130}
+          responsive={["md"]}
+          render={(val: string | null) =>
+            val ? (
+              <Tag>{translate(`stock_entries.reason.${val}`)}</Tag>
+            ) : (
+              <span>—</span>
+            )
+          }
+        />
+
+        <Table.Column
+          dataIndex="note"
+          title={translate("stock_entries.fields.reason")}
+          responsive={["lg"]}
+          render={(val: string | null) =>
+            val ? <span>{val}</span> : <span>—</span>
+          }
         />
 
         <Table.Column

@@ -1105,17 +1105,25 @@
       "reference_number": "关联单号 / 备注",
       "type": "类型",
       "operator": "操作人",
-      "created_at": "入库时间"
+      "created_at": "入库时间",
+      "direction": "方向（入库 / 出库）",
+      "reason": "原因说明",
+      "reason_code": "原因分类"
     },
     "options": {
       "adjust": "库存盘盈",
       "return": "客户退货",
       "purchase": "采购入库",
       "repair": "维修订单",
-      "sale": "零售出库"
+      "sale": "零售出库",
+      "adjust_in": "库存盘盈",
+      "adjust_out": "库存出库"
     },
     "message": {
-      "success": "入库单及明细创建成功！"
+      "success": "入库单及明细创建成功！",
+      "out_success": "已出库 {{quantity}} 件：{{name}}",
+      "out_failed": "出库失败",
+      "out_no_stock": "没有库存可出库"
     },
     "rules": {
       "reference_number": "请填写备注，如'盘盈'或'退货单号'"
@@ -1124,7 +1132,8 @@
       "reference_number": "例如: ADJ-2026-001 或 退货-Mario"
     },
     "placeholder": {
-      "reference_number": "输入单号..."
+      "reference_number": "输入单号...",
+      "reason": "例如：屏幕碎裂报废 / 门店领用 / 借给同行"
     },
     "detail": {
       "title": "入库明细",
@@ -1149,8 +1158,29 @@
       }
     },
     "create": {
-      "description": "手工库存变动（盘盈/退货）：方向决定加或减，原因必填并记入流水。",
+      "description": "手工库存变动：方向决定加或减；必须填写原因与分类，会记入库存流水与单据备注。",
       "help": "已过账的入库单不可删除；如需纠正请用冲销/调整。"
+    },
+    "direction": {
+      "in": "入库（盘盈 / 退货入库）",
+      "out": "出库（报废 / 领用 / 退货给供应商）",
+      "help": "出库会直接扣减库存，不关联维修单，仅管理员可操作。",
+      "adminOnlyOut": "出库仅管理员可操作；当前账号只能入库。"
+    },
+    "reason": {
+      "scrap": "报废",
+      "internal_use": "门店领用",
+      "repair_use": "维修使用",
+      "supplier_return": "退供应商",
+      "loan": "外借",
+      "other": "其他"
+    },
+    "actions": {
+      "out": "出库"
+    },
+    "out": {
+      "title": "库存出库（不关联维修单）",
+      "currentStock": "当前库存：{{count}}"
     }
   },
   "suppliers": {

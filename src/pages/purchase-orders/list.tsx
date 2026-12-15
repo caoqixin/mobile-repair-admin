@@ -5,13 +5,13 @@ import {
   TagField,
   useTable,
 } from "@refinedev/antd";
-import { Space, Table } from "antd";
+import { Table } from "antd";
 import { formatCurrency, getStatusColor } from "../../lib/utils";
 import { useTranslate } from "@refinedev/core";
 import { PURCHASE_STATUS_OPTIONS } from "../../constants";
 import type { IPurchaseOrder } from "../../interface";
 import { useTranslatedOptions } from "../../hooks/useTranslatedOptions";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 
 export const PurchaseOrderList = () => {
   const translate = useTranslate();
@@ -76,14 +76,14 @@ export const PurchaseOrderList = () => {
         <Table.Column
           title={translate("table.actions")}
           render={(_, record: IPurchaseOrder) => (
-            <Space>
+            <RowActions>
               {record.status !== "received" &&
                 record.status !== "cancelled" && (
                   <EditButton hideText size="small" recordItemId={record.id} />
                 )}
 
               <ShowButton hideText size="small" recordItemId={record.id} />
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

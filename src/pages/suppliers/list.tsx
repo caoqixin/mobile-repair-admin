@@ -7,8 +7,8 @@ import {
   DeleteButton,
   TagField,
 } from "@refinedev/antd";
-import { Table, Space } from "antd";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { Table } from "antd";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const SupplierList = () => {
@@ -52,7 +52,7 @@ export const SupplierList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
-            <Space>
+            <RowActions>
               <EditButton hideText size="small" recordItemId={record.id} />
               <DeleteButton
 {...notify.delete("suppliers")} 
@@ -65,7 +65,7 @@ export const SupplierList = () => {
                   }
                 }}
               />
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

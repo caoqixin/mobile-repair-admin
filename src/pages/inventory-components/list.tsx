@@ -37,8 +37,9 @@ import { isRpcEnabled } from "../../services/flags";
 import {
   ComponentActivateButton,
   ComponentDeleteButton,
+  StockOutButton,
 } from "../../components/buttons";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 type ComponentRow = IInventoryComponent & {
@@ -426,9 +427,14 @@ export const InventoryComponentsList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: IInventoryComponent) => (
-            <Space>
+            <RowActions>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />
+              <StockOutButton
+                kind="component"
+                record={record}
+                onDone={() => refetch?.()}
+              />
               {canDelete?.can &&
                 record.is_active === false &&
                 isRpcEnabled("catalog") && (
@@ -456,7 +462,7 @@ export const InventoryComponentsList = () => {
                     }}
                   />
                 ))}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

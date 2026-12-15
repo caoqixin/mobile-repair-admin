@@ -33,8 +33,24 @@ describe("手工库存变动载荷", () => {
         quantity: 2,
         unit_cost: 5,
         reason: "盘点盘盈",
+        reason_code: "other",
       },
     ]);
+  });
+
+  it("透传原因分类（报废/领用/维修/退货/外借/其他）", () => {
+    const [entry] = toStockAdjustEntries(
+      baseValues({ direction: "out", reason_code: "scrap" }),
+    );
+    expect(entry.reason_code).toBe("scrap");
+  });
+
+  it("非法或缺失的原因分类回落到 other", () => {
+    expect(
+      toStockAdjustEntries(baseValues({ reason_code: "not_a_code" }))[0]
+        .reason_code,
+    ).toBe("other");
+    expect(toStockAdjustEntries(baseValues())[0].reason_code).toBe("other");
   });
 
   it("direction=out 表示盘亏/出库", () => {

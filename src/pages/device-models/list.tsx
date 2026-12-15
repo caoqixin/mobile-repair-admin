@@ -8,7 +8,7 @@ import { Button, Form, Input, Space, Table, Typography } from "antd";
 import { HttpError, useCan, useTranslate } from "@refinedev/core";
 import { PhoneOutlined, SearchOutlined, RightOutlined } from "@ant-design/icons";
 import type { IBrand } from "../../interface";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /** 品牌行（含机型数量）。 */
@@ -109,7 +109,7 @@ export const DeviceModelList = () => {
           dataIndex="actions"
           width={240}
           render={(_, record: BrandRow) => (
-            <Space size={4}>
+            <RowActions>
               {canEdit?.can && (
                 <ShowButton
                   hideText={false}
@@ -138,7 +138,7 @@ export const DeviceModelList = () => {
                   recordItemId={record.id}
                 />
               )}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

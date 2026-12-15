@@ -113,7 +113,16 @@ test("库存调整：盘盈入库与盘亏（管理员）", async ({ page }) => 
   await page.goto("/supply-chain/entries/create");
   await page.locator("#reference_number").fill("E2E 盘亏");
   await page.locator("#reason").fill("E2E 盘亏");
-  await selectOption(page, "[data-testid=stock-direction]", "OUT / 出库");
+  // 方向选项文案随语言变化（E2E 为 it-IT）：按关键字匹配「出库/Scarico」
+  await page.locator("[data-testid=stock-direction]").click({ force: true });
+  await page.waitForTimeout(300);
+  await page
+    .locator(".ant-select-item-option")
+    .filter({ hasText: /Scarico|出库/ })
+    .first()
+    .click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
   await selectOption(page, "#items_0_product_id", `E2E Part ${fixtures.suffix}`);
   await page.locator("#items_0_quantity").fill("1");
   await page.getByTestId("stock-entry-save").click();

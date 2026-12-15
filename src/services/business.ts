@@ -144,6 +144,7 @@ export const purchaseReceive = async (input: {
 export const stockAdjust = async (input: {
   entries: StockAdjustLineInput[];
   reason: string;
+  reasonCode?: StockAdjustLineInput["reason_code"];
 }): Promise<RpcEnvelope> => {
   const entries = input.entries.map((entry) => ({
     component_id: entry.component_id ?? null,
@@ -152,6 +153,7 @@ export const stockAdjust = async (input: {
     quantity: entry.quantity,
     unit_cost: entry.unit_cost ?? 0,
     reason: entry.reason || input.reason,
+    reason_code: entry.reason_code ?? input.reasonCode ?? "other",
   }));
 
   return callRpc("api_stock_adjust", { p_entries: entries });

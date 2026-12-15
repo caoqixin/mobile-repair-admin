@@ -6,7 +6,7 @@ import {
   DateField,
   DeleteButton,
 } from "@refinedev/antd";
-import { Button, Form, Input, Space, Table, Tabs, Typography } from "antd";
+import { Button, Form, Input, Table, Tabs, Typography } from "antd";
 import {
   HttpError,
   useCan,
@@ -16,7 +16,7 @@ import {
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import type { CategoryType, ICategory } from "../../interface";
 import { CATEGORY_TYPE_MAP } from "../../constants";
-import { ListPage, ResponsiveTable, StatusTag } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions, StatusTag } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 /**
@@ -172,7 +172,7 @@ export const CategoryList = () => {
           dataIndex="actions"
           width={130}
           render={(_, record: ICategory) => (
-            <Space size={4}>
+            <RowActions>
               {canEdit?.can && (
                 <EditButton
                   hideText
@@ -197,7 +197,7 @@ export const CategoryList = () => {
                   }}
                 />
               )}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

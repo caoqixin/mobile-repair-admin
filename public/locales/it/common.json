@@ -1105,17 +1105,25 @@
       "reference_number": "N. Riferimento / Note",
       "type": "Tipo",
       "operator": "Operatore",
-      "created_at": "Data carico"
+      "created_at": "Data carico",
+      "direction": "Direzione (carico / scarico)",
+      "reason": "Motivo",
+      "reason_code": "Categoria motivo"
     },
     "options": {
       "adjust": "Rettifica Inventario",
       "return": "Reso Cliente",
       "purchase": "Carico Acquisto",
       "repair": "Ordine Riparazione",
-      "sale": "Scarico vendita"
+      "sale": "Scarico vendita",
+      "adjust_in": "Rettifica carico",
+      "adjust_out": "Scarico"
     },
     "message": {
-      "success": "Carico registrato con successo!"
+      "success": "Carico registrato con successo!",
+      "out_success": "Scaricati {{quantity}} pz: {{name}}",
+      "out_failed": "Scarico non riuscito",
+      "out_no_stock": "Nessuna giacenza da scaricare"
     },
     "rules": {
       "reference_number": "Inserisci una nota (es. Rettifica o N. Reso)"
@@ -1124,7 +1132,8 @@
       "reference_number": "es: ADJ-2026-001 o Reso-Mario"
     },
     "placeholder": {
-      "reference_number": "Inserisci riferimento..."
+      "reference_number": "Inserisci riferimento...",
+      "reason": "Es. display rotto / uso interno / prestito"
     },
     "detail": {
       "title": "Dettagli Carico",
@@ -1149,8 +1158,29 @@
       }
     },
     "create": {
-      "description": "Movimento manuale di magazzino (eccedenza/reso): la direzione decide il segno, la causale è obbligatoria.",
+      "description": "Variazione manuale di magazzino: la direzione decide carico o scarico; motivo e categoria sono obbligatori.",
       "help": "I carichi registrati non si eliminano: usa storni o rettifiche."
+    },
+    "direction": {
+      "in": "Carico (rettifica / reso)",
+      "out": "Scarico (rottame / uso interno / reso fornitore)",
+      "help": "Lo scarico riduce lo stock, non è legato a una scheda riparazione; solo amministratore.",
+      "adminOnlyOut": "Lo scarico è riservato all’amministratore: questo account può solo caricare."
+    },
+    "reason": {
+      "scrap": "Rottame",
+      "internal_use": "Uso interno",
+      "repair_use": "Uso riparazione",
+      "supplier_return": "Reso fornitore",
+      "loan": "Prestito",
+      "other": "Altro"
+    },
+    "actions": {
+      "out": "Scarico"
+    },
+    "out": {
+      "title": "Scarico di magazzino (senza scheda)",
+      "currentStock": "Giacenza attuale: {{count}}"
     }
   },
   "suppliers": {

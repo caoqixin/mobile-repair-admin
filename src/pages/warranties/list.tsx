@@ -25,7 +25,7 @@ import {
   warrantyProgress,
 } from "../../lib/warranty";
 import type { IWarranty } from "../../interface";
-import { ListPage, ResponsiveTable, StatusTag } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions, StatusTag } from "../../components/ui";
 import { warrantyStatusTone } from "../../components/ui/status-tone";
 
 const { Text } = Typography;
@@ -216,11 +216,11 @@ export const WarrantyList = () => {
         <Table.Column
           title={translate("table.actions")}
           render={(_, record: IWarranty) => (
-            <Space>
+            <RowActions>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <CreateReturnButton record={record} />
               <VoidWarrantyButton record={record} />
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

@@ -436,14 +436,14 @@ isOneToOne: false
                   ]
                 },"stock_entries": {
                   Row: {
-                    "apply_to_stock": boolean,"created_at": string | null,"created_by": string | null,"event_key": string | null,"id": string,"note": string | null,"reference_number": string | null,"source_id": string | null,"source_kind": string | null,"type": Database["public"]['Enums']["stock_entry_type"]
+                    "apply_to_stock": boolean,"created_at": string | null,"created_by": string | null,"event_key": string | null,"id": string,"note": string | null,"reason_code": string | null,"reference_number": string | null,"source_id": string | null,"source_kind": string | null,"type": Database["public"]['Enums']["stock_entry_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "apply_to_stock"?: boolean,"created_at"?: string | null,"created_by"?: string | null,"event_key"?: string | null,"id"?: string,"note"?: string | null,"reference_number"?: string | null,"source_id"?: string | null,"source_kind"?: string | null,"type": Database["public"]['Enums']["stock_entry_type"]
+                    "apply_to_stock"?: boolean,"created_at"?: string | null,"created_by"?: string | null,"event_key"?: string | null,"id"?: string,"note"?: string | null,"reason_code"?: string | null,"reference_number"?: string | null,"source_id"?: string | null,"source_kind"?: string | null,"type": Database["public"]['Enums']["stock_entry_type"]
                   }
                   Update: {
-                    "apply_to_stock"?: boolean,"created_at"?: string | null,"created_by"?: string | null,"event_key"?: string | null,"id"?: string,"note"?: string | null,"reference_number"?: string | null,"source_id"?: string | null,"source_kind"?: string | null,"type"?: Database["public"]['Enums']["stock_entry_type"]
+                    "apply_to_stock"?: boolean,"created_at"?: string | null,"created_by"?: string | null,"event_key"?: string | null,"id"?: string,"note"?: string | null,"reason_code"?: string | null,"reference_number"?: string | null,"source_id"?: string | null,"source_kind"?: string | null,"type"?: Database["public"]['Enums']["stock_entry_type"]
                   }
                   Relationships: [
                     {

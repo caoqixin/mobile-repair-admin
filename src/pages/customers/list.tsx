@@ -6,9 +6,9 @@ import {
   DateField,
   DeleteButton,
 } from "@refinedev/antd";
-import { Table, Space, Form, Input, Button } from "antd";
+import { Table, Form, Input, Button } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 export const CustomerList = () => {
   const notify = useMutationNotify();
@@ -83,7 +83,7 @@ export const CustomerList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
-            <Space>
+            <RowActions>
               <ShowButton hideText size="small" recordItemId={record.id} />
               <EditButton hideText size="small" recordItemId={record.id} />
               {canDelete?.can && (
@@ -99,7 +99,7 @@ export const CustomerList = () => {
                   }}
                 />
               )}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

@@ -6,9 +6,9 @@ import {
   DeleteButton,
   ExportButton,
 } from "@refinedev/antd";
-import { Table, Space } from "antd";
+import { Table } from "antd";
 import { IFault } from "../../interface";
-import { ListPage, ResponsiveTable } from "../../components/ui";
+import { ListPage, ResponsiveTable, RowActions } from "../../components/ui";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
 
 export const FaultList = () => {
@@ -76,7 +76,7 @@ export const FaultList = () => {
           title={translate("table.actions")}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
-            <Space>
+            <RowActions>
               {canEdit?.can && (
                 <EditButton hideText size="small" recordItemId={record.id} />
               )}
@@ -93,7 +93,7 @@ export const FaultList = () => {
                   }}
                 />
               )}
-            </Space>
+            </RowActions>
           )}
         />
       </ResponsiveTable>

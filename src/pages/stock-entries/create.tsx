@@ -31,11 +31,13 @@ import { IInventoryComponent } from "../../interface";
 import { STOCK_ENTRY_OPTIONS } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
 import {
+  STOCK_REASON_OPTIONS,
   stockEntryTotalCost,
   toStockAdjustEntries,
   toStockEntryItemRows,
   type StockEntryFormValues,
 } from "../../lib/stock-entry";
+import { useAuthStore } from "../../stores/authStore";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { FormActions, FormCard, PageShell } from "../../components/ui";
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
@@ -49,6 +51,9 @@ export const StockEntriesCreate = () => {
   const translate = useTranslate();
   const { open } = useNotification();
   const { data: user } = useGetIdentity();
+  const role = useAuthStore((state) => state.user?.role);
+  // 出库（盘亏/报废）仅管理员：api_stock_adjust 会校验，这里提前不让选
+  const canStockOut = role === "admin";
   const { list } = useNavigation();
   const itemsRef = useRef<Array<Record<string, unknown>>>([]);
   const { afterStockAdjust } = useTxInvalidation();
@@ -114,6 +119,7 @@ export const StockEntriesCreate = () => {
         await stockAdjust({
           entries,
           reason: values.reason?.trim() ?? "",
+          reasonCode: entries[0]?.reason_code,
         });
         await afterStockAdjust();
         open?.({
@@ -228,26 +234,59 @@ export const StockEntriesCreate = () => {
         <Row gutter={24}>
           <Col span={12}>
             <Form.Item
-              label={translate("stock_entries.fields.type")}
+              label={translate("stock_entries.fields.direction")}
               name="direction"
               initialValue="in"
+              extra={
+                canStockOut
+                  ? translate("stock_entries.direction.help")
+                  : translate("stock_entries.direction.adminOnlyOut")
+              }
             >
               <Select
                 data-testid="stock-direction"
                 options={[
-                  { value: "in", label: "IN / 入库" },
-                  { value: "out", label: "OUT / 出库" },
+                  {
+                    value: "in",
+                    label: translate("stock_entries.direction.in"),
+                  },
+                  {
+                    value: "out",
+                    label: translate("stock_entries.direction.out"),
+                    disabled: !canStockOut,
+                  },
                 ]}
               />
             </Form.Item>
           </Col>
           <Col span={12}>
             <Form.Item
-              label={translate("stock_entries.fields.reference_number")}
+              label={translate("stock_entries.fields.reason")}
               name="reason"
               rules={[{ required: true }]}
             >
-              <Input />
+              <Input
+                placeholder={translate("stock_entries.placeholder.reason")}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={24}>
+          <Col span={12}>
+            <Form.Item
+              label={translate("stock_entries.fields.reason_code")}
+              name="reason_code"
+              initialValue="other"
+              rules={[{ required: true }]}
+            >
+              <Select
+                data-testid="stock-reason-code"
+                options={STOCK_REASON_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: translate(option.label),
+                }))}
+              />
             </Form.Item>
           </Col>
         </Row>
