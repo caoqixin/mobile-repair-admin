@@ -81,6 +81,8 @@ export const CustomerList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={130}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
             <RowActions>

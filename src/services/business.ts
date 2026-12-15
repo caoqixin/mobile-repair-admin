@@ -154,6 +154,8 @@ export const stockAdjust = async (input: {
     unit_cost: entry.unit_cost ?? 0,
     reason: entry.reason || input.reason,
     reason_code: entry.reason_code ?? input.reasonCode ?? "other",
+    income_amount: entry.income_amount ?? 0,
+    payment_method: entry.payment_method ?? "cash",
   }));
 
   return callRpc("api_stock_adjust", { p_entries: entries });

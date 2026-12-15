@@ -47,10 +47,10 @@ export const ComponentActivateButton = ({ record, onActivated }: Props) => {
       cancelText={translate("buttons.cancel")}
     >
       <Button
-        type="text"
         size="small"
         loading={loading}
         data-testid="component-activate"
+        aria-label={translate("inventory_components.message.activated")}
       >
         <UndoOutlined />
       </Button>

@@ -6,6 +6,8 @@ import { stockAdjust } from "../../services/business";
 import { toServiceError } from "../../services/errors";
 import { STOCK_REASON_OPTIONS } from "../../lib/stock-entry";
 import type { StockReasonCode } from "../../services/types";
+import { PAYMENT_OPTIONS } from "../../constants";
+import type { PaymentMethod } from "../../interface";
 import { useTxInvalidation } from "../../hooks/useTxInvalidation";
 import { isRpcEnabled } from "../../services/flags";
 import { useAuthStore } from "../../stores/authStore";
@@ -27,6 +29,8 @@ interface FormValues {
   quantity: number;
   reason_code: StockReasonCode;
   note: string;
+  income_amount?: number | null;
+  payment_method?: PaymentMethod;
 }
 
 /**
@@ -44,7 +48,9 @@ export const StockOutButton = ({ kind, record, onDone }: Props) => {
   const role = useAuthStore((state) => state.user?.role);
   const [visible, setVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [reasonCode, setReasonCode] = useState<StockReasonCode>("scrap");
   const [form] = Form.useForm<FormValues>();
+  const isRepairUse = reasonCode === "repair_use";
 
   if (role !== "admin" || !isRpcEnabled("stock")) return null;
 
@@ -64,17 +70,33 @@ export const StockOutButton = ({ kind, record, onDone }: Props) => {
             unit_cost: 0,
             reason: values.note.trim(),
             reason_code: values.reason_code,
+            // 维修使用（不录维修单）时可选记一笔维修收入
+            income_amount:
+              values.reason_code === "repair_use"
+                ? Number(values.income_amount ?? 0)
+                : 0,
+            payment_method:
+              values.reason_code === "repair_use"
+                ? (values.payment_method ?? "cash")
+                : undefined,
           },
         ],
         reason: values.note.trim(),
       });
       await afterStockAdjust();
+      const income = Number(values.income_amount ?? 0);
       open?.({
         type: "success",
         message: translate("stock_entries.message.out_success", {
           name: record.name ?? record.sku ?? "",
           quantity: values.quantity,
         }),
+        description:
+          values.reason_code === "repair_use" && income > 0
+            ? translate("stock_entries.message.out_income", {
+                amount: income.toFixed(2),
+              })
+            : undefined,
       });
       setVisible(false);
       form.resetFields();
@@ -97,7 +119,14 @@ export const StockOutButton = ({ kind, record, onDone }: Props) => {
         icon={<ExportOutlined />}
         disabled={disabled}
         onClick={() => {
-          form.setFieldsValue({ quantity: 1, reason_code: "scrap", note: "" });
+          form.setFieldsValue({
+            quantity: 1,
+            reason_code: "scrap",
+            note: "",
+            income_amount: null,
+            payment_method: "cash",
+          });
+          setReasonCode("scrap");
           setVisible(true);
         }}
         data-testid="stock-out"
@@ -148,6 +177,7 @@ export const StockOutButton = ({ kind, record, onDone }: Props) => {
           >
             <Select
               data-testid="stock-out-reason-code"
+              onChange={(value) => setReasonCode(value as StockReasonCode)}
               options={STOCK_REASON_OPTIONS.map((option) => ({
                 value: option.value,
                 label: translate(option.label),
@@ -165,6 +195,41 @@ export const StockOutButton = ({ kind, record, onDone }: Props) => {
               data-testid="stock-out-note"
             />
           </Form.Item>
+
+          {isRepairUse && (
+            <>
+              <Typography.Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
+                {translate("stock_entries.out.incomeHint")}
+              </Typography.Text>
+              <Form.Item
+                label={translate("stock_entries.out.incomeAmount")}
+                name="income_amount"
+                extra={translate("stock_entries.out.incomeAmountHelp")}
+              >
+                <InputNumber
+                  min={0}
+                  step={1}
+                  precision={2}
+                  prefix="€"
+                  style={{ width: "100%" }}
+                  data-testid="stock-out-income"
+                />
+              </Form.Item>
+              <Form.Item
+                label={translate("stock_entries.out.paymentMethod")}
+                name="payment_method"
+                initialValue="cash"
+              >
+                <Select
+                  data-testid="stock-out-payment"
+                  options={PAYMENT_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: translate(option.label),
+                  }))}
+                />
+              </Form.Item>
+            </>
+          )}
         </Form>
       </Modal>
     </>

@@ -233,6 +233,7 @@ export const DeviceModelShow = () => {
               />
               <Table.Column
                 title={translate("table.actions")}
+                align="center"
                 dataIndex="actions"
                 width={150}
                 render={(_, record: IDeviceModel) => (
@@ -246,24 +247,18 @@ export const DeviceModelShow = () => {
                         {translate("buttons.edit")}
                       </Button>
                     )}
+                    {canManage?.can && (
+                      <DeleteButton
+                        {...notify.delete("models")}
+                        hideText
+                        size="small"
+                        resource="models"
+                        recordItemId={record.id}
+                        onSuccess={() => tableQuery.refetch()}
+                      />
+                    )}
                   </RowActions>
                 )}
-              />
-              <Table.Column
-                title=""
-                width={60}
-                render={(_, record: IDeviceModel) =>
-                  canManage?.can ? (
-                    <DeleteButton
-                      {...notify.delete("models")}
-                      hideText
-                      size="small"
-                      resource="models"
-                      recordItemId={record.id}
-                      onSuccess={() => tableQuery.refetch()}
-                    />
-                  ) : null
-                }
               />
             </ResponsiveTable>
           </SectionCard>

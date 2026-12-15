@@ -169,6 +169,7 @@ export const CategoryList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
           dataIndex="actions"
           width={130}
           render={(_, record: ICategory) => (

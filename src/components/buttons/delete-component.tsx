@@ -54,7 +54,13 @@ export const ComponentDeleteButton = ({ record, onDeleted }: Props) => {
       cancelText={translate("buttons.cancel")}
       okButtonProps={{ danger: true }}
     >
-      <Button danger type="text" size="small" loading={loading} data-testid="component-delete">
+      <Button
+        danger
+        size="small"
+        loading={loading}
+        data-testid="component-delete"
+        aria-label={translate("buttons.delete")}
+      >
         <DeleteOutlined />
       </Button>
     </Popconfirm>

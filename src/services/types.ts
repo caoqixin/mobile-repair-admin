@@ -83,6 +83,9 @@ export type StockAdjustLineInput = {
   reason: string;
   /** 原因分类：报废/领用/维修/退货/外借/其他 */
   reason_code?: StockReasonCode;
+  /** 维修使用（不录维修单）时可同时记一笔维修收入 */
+  income_amount?: number;
+  payment_method?: PaymentMethod;
 };
 
 export type ComponentHeaderInput = {

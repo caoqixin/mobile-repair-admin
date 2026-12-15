@@ -111,7 +111,7 @@ export const CancelRepairButton = ({
       <Tooltip title={iconOnly ? translate("repair_orders.cancel.button") : undefined}>
         <Button
           danger
-          type={iconOnly ? "text" : "default"}
+          type="default"
           size="small"
           icon={<CloseCircleOutlined />}
           loading={loading || mutation.isPending}
@@ -191,7 +191,7 @@ export const DeliverRepairButton = ({
     <>
       <Tooltip title={iconOnly ? translate("repair_orders.deliver.button") : undefined}>
         <Button
-          type={iconOnly ? "text" : "primary"}
+          type="primary"
           size="small"
           icon={<CheckCircleOutlined />}
           onClick={() => setIsOpen(true)}
@@ -314,7 +314,7 @@ export const VoidRepairButton = ({
       <Tooltip title={iconOnly ? translate("repair_orders.void.button") : undefined}>
         <Button
           danger
-          type={iconOnly ? "text" : "default"}
+          type="default"
           size="small"
           icon={<RollbackOutlined />}
           onClick={() => setIsOpen(true)}

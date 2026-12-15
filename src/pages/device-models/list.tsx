@@ -106,6 +106,7 @@ export const DeviceModelList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
           dataIndex="actions"
           width={240}
           render={(_, record: BrandRow) => (

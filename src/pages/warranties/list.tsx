@@ -215,6 +215,8 @@ export const WarrantyList = () => {
 
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={250}
           render={(_, record: IWarranty) => (
             <RowActions>
               <ShowButton hideText size="small" recordItemId={record.id} />

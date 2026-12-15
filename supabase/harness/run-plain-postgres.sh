@@ -57,6 +57,7 @@ P79_PARTNER_CATEGORY="supabase/migrations/20260409000000_p7_9_partner_view_categ
 P710_VIEWGRANTS="supabase/migrations/20260410000000_p7_10_view_grant_hardening.sql"
 P711_ANON="supabase/migrations/20260411000000_p7_11_revoke_anon_writes.sql"
 P712_REASON="supabase/migrations/20260412000000_p7_12_stock_adjust_reason.sql"
+P713_INCOME="supabase/migrations/20260413000000_p7_13_stock_out_income.sql"
 
 apply_p0_p4() {
     local db="$1"
@@ -85,6 +86,7 @@ apply_p0_p4() {
     db_apply "$db" "$P710_VIEWGRANTS"
     db_apply "$db" "$P711_ANON"
     db_apply "$db" "$P712_REASON"
+    db_apply "$db" "$P713_INCOME"
 }
 A01="supabase/proposals/20260103000000_a01_signup_role_hardening.proposed.sql"
 SHIM="supabase/harness/00_supabase_shim.sql"

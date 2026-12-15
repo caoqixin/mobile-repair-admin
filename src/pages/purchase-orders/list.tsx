@@ -75,6 +75,8 @@ export const PurchaseOrderList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={130}
           render={(_, record: IPurchaseOrder) => (
             <RowActions>
               {record.status !== "received" &&

@@ -74,6 +74,8 @@ export const FaultList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={110}
           dataIndex="actions"
           render={(_, record: BaseRecord) => (
             <RowActions>

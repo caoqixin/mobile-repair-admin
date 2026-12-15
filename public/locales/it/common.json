@@ -163,7 +163,8 @@
     "next": "Avanti",
     "previous": "Indietro",
     "backList": "Torna all'elenco",
-    "generate": "Genera password"
+    "generate": "Genera password",
+    "search": "Cerca"
   },
   "warnWhenUnsavedChanges": "Sei sicuro di voler uscire? Le modifiche non sono state salvate.",
   "notifications": {
@@ -803,10 +804,12 @@
       "confirmText": "Ricevuto"
     },
     "create": {
-      "description": "Salva come bozza, poi invia l'ordine; la ricezione si completa dal dettaglio e blocca le righe."
+      "description": "Salva come bozza, poi invia l'ordine; la ricezione si completa dal dettaglio e blocca le righe.",
+      "help": "Salva come bozza per modificare; solo dopo l’ordine è possibile ricevere."
     },
     "edit": {
-      "description": "Le bozze si modificano; dopo l'invio è possibile solo ricevere, le righe restano come snapshot."
+      "description": "Le bozze si modificano; dopo l'invio è possibile solo ricevere, le righe restano come snapshot.",
+      "help": "Gli ordini già ricevuti non sono modificabili: usa reso o rettifica di magazzino."
     }
   },
   "quote": {
@@ -1108,7 +1111,8 @@
       "created_at": "Data carico",
       "direction": "Direzione (carico / scarico)",
       "reason": "Motivo",
-      "reason_code": "Categoria motivo"
+      "reason_code": "Categoria motivo",
+      "quantity": "Quantità"
     },
     "options": {
       "adjust": "Rettifica Inventario",
@@ -1123,7 +1127,8 @@
       "success": "Carico registrato con successo!",
       "out_success": "Scaricati {{quantity}} pz: {{name}}",
       "out_failed": "Scarico non riuscito",
-      "out_no_stock": "Nessuna giacenza da scaricare"
+      "out_no_stock": "Nessuna giacenza da scaricare",
+      "out_income": "Registrato anche il ricavo €{{amount}}"
     },
     "rules": {
       "reference_number": "Inserisci una nota (es. Rettifica o N. Reso)"
@@ -1180,7 +1185,11 @@
     },
     "out": {
       "title": "Scarico di magazzino (senza scheda)",
-      "currentStock": "Giacenza attuale: {{count}}"
+      "currentStock": "Giacenza attuale: {{count}}",
+      "incomeHint": "Se il motivo è «Uso riparazione» senza scheda, puoi registrare qui il ricavo di riparazione.",
+      "incomeAmount": "Ricavo riparazione (opzionale)",
+      "incomeAmountHelp": "Vuoto o 0 = solo scarico, nessun ricavo.",
+      "paymentMethod": "Metodo di incasso"
     }
   },
   "suppliers": {

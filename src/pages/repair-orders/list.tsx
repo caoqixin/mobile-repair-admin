@@ -21,7 +21,7 @@ import {
   ToolOutlined,
 } from "@ant-design/icons";
 import type { IRepairOrder, IStatusStats } from "../../interface";
-import { MoneyText, PageShell, SectionCard, StatCard, StatusTag } from "../../components/ui";
+import { MoneyText, PageShell, RowActions, SectionCard, StatCard, StatusTag } from "../../components/ui";
 import { repairStatusTone } from "../../components/ui/status-tone";
 import {
   CancelRepairButton,
@@ -373,21 +373,24 @@ export const RepairOrderList = () => {
               key: "actions",
               title: translate("table.actions"),
               width: 230,
-              align: "right",
+              align: "center",
               render: (_, record) => (
-                <Space size={0} wrap>
+                <RowActions>
                   {isRepairEditable(record.status ?? undefined) && (
                     <EditButton hideText size="small" recordItemId={record.id} />
                   )}
                   <Tooltip title={translate("buttons.show")}>
                     <ShowButton hideText size="small" recordItemId={record.id} />
                   </Tooltip>
-                  <span onClick={(event) => event.stopPropagation()}>
+                  <span
+                    onClick={(event) => event.stopPropagation()}
+                    style={{ display: "inline-flex", gap: 6 }}
+                  >
                     <DeliverRepairButton record={record} iconOnly />
                     <CancelRepairButton record={record} iconOnly />
                     <VoidRepairButton record={record} iconOnly />
                   </span>
-                </Space>
+                </RowActions>
               ),
             },
           ]}

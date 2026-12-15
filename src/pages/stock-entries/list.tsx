@@ -132,6 +132,8 @@ export const StockEntriesList = () => {
 
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={110}
           render={(_, record: IStockEntry) => (
             // ⚠️ 严禁删除，只提供查看功能
             <ShowButton hideText size="small" recordItemId={record.id} />

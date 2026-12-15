@@ -174,6 +174,8 @@ export const InventoryItemsList = () => {
         />
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={250}
           dataIndex="actions"
           render={(_, record: IInventoryItem) => (
             <RowActions>

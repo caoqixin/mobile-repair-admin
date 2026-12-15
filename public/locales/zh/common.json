@@ -163,7 +163,8 @@
     "next": "下一步",
     "previous": "上一步",
     "backList": "返回列表",
-    "generate": "生成密码"
+    "generate": "生成密码",
+    "search": "搜索"
   },
   "warnWhenUnsavedChanges": "确定离开吗？您的更改尚未保存。",
   "notifications": {
@@ -803,10 +804,12 @@
       "confirmText": "确认收货"
     },
     "create": {
-      "description": "先保存草稿，再下单；收货在详情页完成，收货后明细锁定。"
+      "description": "先保存草稿，再下单；收货在详情页完成，收货后明细锁定。",
+      "help": "保存草稿后可继续修改；下单（ordered）后才允许收货。"
     },
     "edit": {
-      "description": "草稿可改明细与供应商；下单后只能收货，历史明细以快照显示。"
+      "description": "草稿可改明细与供应商；下单后只能收货，历史明细以快照显示。",
+      "help": "已收货的进货单不可再改；如需更正请用退货/库存调整。"
     }
   },
   "quote": {
@@ -1108,7 +1111,8 @@
       "created_at": "入库时间",
       "direction": "方向（入库 / 出库）",
       "reason": "原因说明",
-      "reason_code": "原因分类"
+      "reason_code": "原因分类",
+      "quantity": "数量"
     },
     "options": {
       "adjust": "库存盘盈",
@@ -1123,7 +1127,8 @@
       "success": "入库单及明细创建成功！",
       "out_success": "已出库 {{quantity}} 件：{{name}}",
       "out_failed": "出库失败",
-      "out_no_stock": "没有库存可出库"
+      "out_no_stock": "没有库存可出库",
+      "out_income": "已同时记维修收入 €{{amount}}"
     },
     "rules": {
       "reference_number": "请填写备注，如'盘盈'或'退货单号'"
@@ -1180,7 +1185,11 @@
     },
     "out": {
       "title": "库存出库（不关联维修单）",
-      "currentStock": "当前库存：{{count}}"
+      "currentStock": "当前库存：{{count}}",
+      "incomeHint": "原因为「维修使用」且未录维修单时，可在这里补记一笔维修收入（与工单收入同口径）。",
+      "incomeAmount": "维修收入（可选）",
+      "incomeAmountHelp": "留空或 0 表示只出库、不记收入。",
+      "paymentMethod": "收款方式"
     }
   },
   "suppliers": {

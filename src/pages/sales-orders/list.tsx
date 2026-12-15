@@ -83,6 +83,8 @@ export const SalesOrderList = () => {
 
         <Table.Column
           title={translate("table.actions")}
+          align="center"
+          width={110}
           render={(_, record: ISalesOrder) => (
             <ShowButton hideText size="small" recordItemId={record.id} />
           )}
