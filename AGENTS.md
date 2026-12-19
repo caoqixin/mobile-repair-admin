@@ -43,7 +43,7 @@
 - 已安装依赖时，可在仓库根执行以下检查（`lint:fix`、依赖安装和构建产物会写文件）：
 
 ```sh
-npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 0 警告，158 用例）
+npm run check       # typecheck + lint + 单元测试（当前基线：0 错误 / 0 警告，161 用例）
 npm run build       # 生产构建
 npm test            # 仅单元测试
 npm run db:verify   # 纯 PostgreSQL：安装/重放/增量/回滚/并发/原子性/权限/生产升级演练（208 断言）
