@@ -191,8 +191,15 @@ export const selectOption = async (
   // AntD 已选中的内容会覆盖输入框，用 force 打开下拉
   await select.click({ force: true });
   await page.keyboard.type(text, { delay: 20 });
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(600);
+
+  // 服务端搜索（如配件按名称/SKU）是异步的：轮询等待匹配项出现，最多 6 秒。
+  // CI 慢机器上固定 1.5 秒可能还没返回，会导致误点第一条无关选项。
   const matched = page.locator(".ant-select-item-option").filter({ hasText: text });
+  const deadline = Date.now() + 6000;
+  while ((await matched.count()) === 0 && Date.now() < deadline) {
+    await page.waitForTimeout(250);
+  }
   if ((await matched.count()) > 0) {
     await matched.first().click();
     await page.keyboard.press("Escape");
