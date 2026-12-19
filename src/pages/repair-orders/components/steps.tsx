@@ -350,7 +350,9 @@ export const PriceStep = ({
                       placeholder={translate("repair_orders.form.price.component")}
                       style={{ width: "100%" }}
                       showSearch
+                      filterOption={false}
                       optionFilterProp="label"
+                      notFoundContent={null}
                     />
                   </Form.Item>
                 </Col>

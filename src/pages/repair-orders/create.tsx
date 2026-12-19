@@ -56,6 +56,10 @@ import {
   PriceStep,
   ReviewStep,
 } from "./components/steps";
+import {
+  componentOptionLabel,
+  componentSearchFilters,
+} from "../../lib/component";
 
 const { Text } = Typography;
 
@@ -272,17 +276,14 @@ export const RepairOrderCreate = () => {
 
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
     resource: "inventory_components",
+    optionLabel: (item) => componentOptionLabel(item),
     optionValue: (item) => String(item.id),
-    onSearch: (value) => [
-      {
-        operator: "or",
-        value: [
-          { field: "name", operator: "contains", value },
-          { field: "sku", operator: "contains", value },
-        ],
-      },
-    ],
+    onSearch: (value) =>
+      componentSearchFilters(value).length > 0
+        ? [{ operator: "or", value: componentSearchFilters(value) }]
+        : [],
     filters: [{ field: "stock_quantity", operator: "gt", value: 0 }],
+    pagination: { pageSize: 20 },
     queryOptions: { enabled: current === 2 },
   });
 

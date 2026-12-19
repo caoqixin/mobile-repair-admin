@@ -54,6 +54,10 @@ import {
 import { useSaveNavigation } from "../../hooks/useSaveNavigation";
 import { repairStatusTone } from "../../components/ui/status-tone";
 import { useMutationNotify } from "../../hooks/useMutationNotify";
+import {
+  componentOptionLabel,
+  componentSearchFilters,
+} from "../../lib/component";
 
 /** 编辑页表单值：故障描述是文本、可改付款方式（与建单页的 labelInValue 不同）。 */
 interface RepairOrderEditFormValues extends RepairOrderFormValues {
@@ -115,17 +119,12 @@ export const RepairOrderEdit = () => {
   // 2. Select 数据 (配件)
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
     resource: "inventory_components",
-    optionLabel: (item) => `${item.sku} --- ${item.name}`,
+    optionLabel: (item) => componentOptionLabel(item),
     optionValue: "id",
-    onSearch: (value) => [
-      {
-        operator: "or",
-        value: [
-          { field: "name", operator: "contains", value },
-          { field: "sku", operator: "contains", value },
-        ],
-      },
-    ],
+    onSearch: (value) =>
+      componentSearchFilters(value).length > 0
+        ? [{ operator: "or", value: componentSearchFilters(value) }]
+        : [],
     filters: [
       {
         field: "stock_quantity",

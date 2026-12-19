@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildComponentFilters,
   buildComponentHeader,
+  componentOptionLabel,
+  componentSearchFilters,
   diffCompatibility,
   normalizeModelIds,
 } from "../../src/lib/component";
@@ -136,6 +138,31 @@ describe("buildComponentFilters", () => {
     expect(buildComponentFilters("in_stock", "inactive")).toEqual([
       { field: "stock_quantity", operator: "gt", value: 0 },
       { field: "is_active", operator: "eq", value: false },
+    ]);
+  });
+});
+
+describe("componentOptionLabel", () => {
+  it("显示 名称 · SKU（缺一项时只显示存在的那一项）", () => {
+    expect(componentOptionLabel({ name: "Display iPhone 13", sku: "DSP-IP13" })).toBe(
+      "Display iPhone 13 · DSP-IP13",
+    );
+    expect(componentOptionLabel({ name: "  ", sku: "SKU-1" })).toBe("SKU-1");
+    expect(componentOptionLabel({ name: "电池", sku: null })).toBe("电池");
+    expect(componentOptionLabel({})).toBe("");
+  });
+});
+
+describe("componentSearchFilters", () => {
+  it("空关键字不生成过滤条件", () => {
+    expect(componentSearchFilters(undefined)).toEqual([]);
+    expect(componentSearchFilters("   ")).toEqual([]);
+  });
+
+  it("按名称与 SKU 同时 contains 匹配", () => {
+    expect(componentSearchFilters(" IP13 ")).toEqual([
+      { field: "name", operator: "contains", value: "IP13" },
+      { field: "sku", operator: "contains", value: "IP13" },
     ]);
   });
 });

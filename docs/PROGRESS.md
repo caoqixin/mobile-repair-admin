@@ -880,3 +880,11 @@ AntD 通知 4 秒自动关闭并下移，避免遮挡顶栏；CI 的 `supabase s
 | 操作区 | `RowActions` 改为单行不换行 + 列头/单元格 `align="center"`；15 个列表操作列补宽度（配件/商品 250、保修 250 等）；维修列表取消/交付/冲销按钮统一为带边框 32px；配件删除/恢复按钮同步；行内按钮高度统一 32px |
 
 验证：单元 158、pgTAP **22 文件 / 304 断言**（新增 220：12 条）、纯 PG **208 PASS**、E2E 29/29、CI 5/5；生产已应用第 28 个迁移，指纹 563 行零差异。
+
+## 8.4 · 维修工单配件下拉显示与搜索修复（2026-12-15）
+
+- **问题**：维修建单第 3 步的配件下拉没有 `optionLabel`，界面只显示配件 UUID，无法辨认；也无法按名称/SKU 搜索。
+- **修复**：新增 `componentOptionLabel`（`名称 · SKU`）与 `componentSearchFilters`（按 `name` / `sku` 做 OR contains，空关键字不发条件）到 `src/lib/component.ts`（+5 条单测）；
+  维修建单、维修编辑、入库登记三处配件下拉统一使用；`Select` 设 `filterOption={false}` 交由服务端搜索。
+- **核对其余表单**：维修编辑原本有 `sku --- name` 但格式不统一，已统一为 `名称 · SKU`；入库表单原来只显示名称，也补上 SKU 与搜索。
+- 浏览器实测：下拉显示 `E2E Partner Part … · E2E-PP-…`；按名称 `Partner`、按 SKU `E2E-PP-` 均能命中；编辑页同样生效。

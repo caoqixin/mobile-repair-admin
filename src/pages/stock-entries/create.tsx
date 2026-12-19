@@ -31,6 +31,10 @@ import { IInventoryComponent } from "../../interface";
 import { STOCK_ENTRY_OPTIONS } from "../../constants";
 import { formatCurrency } from "../../lib/utils";
 import {
+  componentOptionLabel,
+  componentSearchFilters,
+} from "../../lib/component";
+import {
   STOCK_REASON_OPTIONS,
   stockEntryTotalCost,
   toStockAdjustEntries,
@@ -66,9 +70,12 @@ export const StockEntriesCreate = () => {
   // 使用 labelInValue 以便在选中后能显示名称
   const { selectProps: componentSelectProps } = useSelect<IInventoryComponent>({
     resource: "inventory_components",
-    optionLabel: "name",
+    optionLabel: (item) => componentOptionLabel(item),
     optionValue: "id",
-    onSearch: (value) => [{ field: "name", operator: "contains", value }],
+    onSearch: (value) =>
+      componentSearchFilters(value).length > 0
+        ? [{ operator: "or", value: componentSearchFilters(value) }]
+        : [],
   });
 
   // 2. 获取商品数据

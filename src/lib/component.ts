@@ -124,3 +124,35 @@ export const buildComponentFilters = (
 
   return filters;
 };
+
+
+/**
+ * 配件下拉选项文案（8.4）：`名称 · SKU`。
+ *
+ * 修复：维修建单的配件下拉之前没有 optionLabel，界面只显示 UUID，完全无法辨认。
+ * 统一走这个纯函数（create / edit / 入库表单共用）。
+ */
+export const componentOptionLabel = (item: {
+  name?: string | null;
+  sku?: string | null;
+}): string => {
+  const name = (item.name ?? "").trim();
+  const sku = (item.sku ?? "").trim();
+  if (name && sku) return `${name} · ${sku}`;
+  return name || sku;
+};
+
+/**
+ * 配件搜索过滤器：按名称或 SKU 模糊匹配（空关键字返回空数组，
+ * 避免 Refine 把空字符串当成 contains 条件发出去）。
+ */
+export const componentSearchFilters = (
+  value: string | undefined,
+): Array<{ field: string; operator: "contains"; value: string }> => {
+  const keyword = (value ?? "").trim();
+  if (!keyword) return [];
+  return [
+    { field: "name", operator: "contains", value: keyword },
+    { field: "sku", operator: "contains", value: keyword },
+  ];
+};
